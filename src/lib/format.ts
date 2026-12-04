@@ -1,26 +1,8 @@
-import type { BillingMode, MicroField, OrgType } from './data';
+import type { MicroField } from './data';
 
+// 枚举与展示文案只在 src/lib/billing.ts 定义一份（REVIEW 4.8），这里只做转出，保持页面既有的 import 路径
+export { BILLING_MODE_LABELS as MODE_LABELS, DEPLOYMENT_LABELS, ORG_TYPE_LABELS, ORG_TYPE_ORDER } from './billing';
 export const MICRO = 1_000_000;
-
-export const MODE_LABELS: Record<BillingMode, string> = {
-  on_demand: '按量计费',
-  tiered: '阶梯计费',
-  peak_offpeak: '峰谷 / 闲时',
-  batch: 'Batch 批处理',
-  cache: '缓存',
-  subscription: '订阅 / 套餐',
-};
-
-export const ORG_TYPE_LABELS: Record<OrgType, string> = {
-  cloud: '云厂商',
-  model_vendor: '模型厂商',
-  aggregator: '聚合平台',
-  telecom: '运营商',
-  vertical: '行业厂商',
-  third_party_relay: '第三方中转',
-};
-
-export const ORG_TYPE_ORDER: OrgType[] = ['model_vendor', 'cloud', 'aggregator', 'telecom', 'vertical', 'third_party_relay'];
 
 export const FIELD_LABELS: Record<string, string> = {
   input_price_micro: '输入价',
