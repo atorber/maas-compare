@@ -1,8 +1,10 @@
 // 供应商视图的数据聚合层：纯函数，服务端（generateStaticParams）与客户端（切换供应商）共用。
 import { CHANGES, OFFERS, ORGANIZATIONS, type BillingMode, type ChangeEvent, type Organization, type Offer, type OrgType, type ServiceAttrs, type SourceRef } from './data';
 import { ORG_TYPE_ORDER } from './format';
+import { BILLING_MODES } from './billing';
+import { MICRO } from './money';
 
-export const BILLING_MODES: BillingMode[] = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache', 'subscription'];
+export { BILLING_MODES };
 
 export function providerSlug(org: Pick<Organization, 'seed_key'>): string {
   return org.seed_key.replace(/^org:/, '');
@@ -22,14 +24,14 @@ export interface ProviderInfo {
   services: ServiceAttrs[];
   /** 报价引用的来源（按 url 去重） */
   sources: SourceRef[];
-  /** 全部报价中最早的核实时间（保守口径：以最旧的那条为准） */
-  oldestVerifiedAt: string | null;
+  /** 全部报价中最新的核实时间（页面展示「最后核实」，取最新而非最旧，REVIEW 4.8） */
+  latestVerifiedAt: string | null;
   changes: ChangeEvent[];
 }
 
 function toCny(v: number | null, rule: Offer['pricing_rules'][number]): number | null {
   if (v == null) return null;
-  return rule.currency === 'USD' ? v * (rule.fx_rate_micro / 1_000_000) : v;
+  return rule.currency === 'USD' ? Math.round(v * (rule.fx_rate_micro / MICRO)) : v;
 }
 
 export function buildProviderInfo(org: Organization): ProviderInfo {
@@ -58,7 +60,7 @@ export function buildProviderInfo(org: Organization): ProviderInfo {
   const verified = offers.flatMap((o) => o.pricing_rules.map((r) => r.verified_at)).sort();
   const changes = CHANGES.filter((c) => offers.some((o) => o.id === c.offer_id)).sort((a, b) => b.detected_at.localeCompare(a.detected_at));
 
-  return { slug: providerSlug(org), org, offers, billingModes, minInputMicro, minInputOffer, services, sources, oldestVerifiedAt: verified[0] ?? null, changes };
+  return { slug: providerSlug(org), org, offers, billingModes, minInputMicro, minInputOffer, services, sources, latestVerifiedAt: verified.at(-1) ?? null, changes };
 }
 
 /** 全部供应商（含没有任何在售报价的），按类型顺序、再按名称排序 */
@@ -76,23 +78,32 @@ export function getProvider(slug: string): ProviderInfo | undefined {
 
 /** 某计费方式下的价格摘要："输入 / 输出"（元/百万 tokens，CNY）；无价格时返回 null */
 export function modePrice(offer: Offer, mode: BillingMode): { text: string; title: string } | null {
-  const rule = offer.pricing_rules.find((r) => r.billing_mode === mode);
-  if (!rule) return null;
+  // 同一计费方式可能有多条规则（阶梯 / 分时段 / 多渠道）：取输入价最低的一条展示，
+  // 并注明「多档」，避免像以前那样只显示 find() 命中的第一条（REVIEW 4.8）
+  const rules = offer.pricing_rules.filter((r) => r.billing_mode === mode);
+  if (rules.length === 0) return null;
+  const rule = rules.reduce((best, r) => {
+    const bv = toCny(best.input_price_micro, best) ?? Infinity;
+    const rv = toCny(r.input_price_micro, r) ?? Infinity;
+    return rv < bv ? r : best;
+  });
+  const tiered = rules.length > 1;
   const parts: string[] = [];
   const inV = toCny(rule.input_price_micro, rule);
   const outV = toCny(rule.output_price_micro, rule);
-  if (inV != null) parts.push(`${trim(inV / 1_000_000)}`);
-  if (outV != null) parts.push(`${trim(outV / 1_000_000)}`);
+  if (inV != null) parts.push(`${trim(inV / MICRO)}`);
+  if (outV != null) parts.push(`${trim(outV / MICRO)}`);
   const title: string[] = [];
-  if (rule.cache_hit_input_micro != null) title.push(`缓存命中 ${trim(toCny(rule.cache_hit_input_micro, rule)! / 1_000_000)}`);
+  if (rule.cache_hit_input_micro != null) title.push(`缓存命中 ${trim(toCny(rule.cache_hit_input_micro, rule)! / MICRO)}`);
   const batchIn = rule.batch_input_micro ?? (mode === 'batch' ? rule.input_price_micro : null);
   const batchOut = rule.batch_output_micro ?? (mode === 'batch' ? rule.output_price_micro : null);
-  if (batchIn != null) title.push(`Batch 输入 ${trim(toCny(batchIn, rule)! / 1_000_000)}`);
-  if (batchOut != null) title.push(`Batch 输出 ${trim(toCny(batchOut, rule)! / 1_000_000)}`);
-  if (rule.peak_multiplier_micro != null) title.push(`高峰 ${trim(rule.peak_multiplier_micro / 1_000_000)}×`);
-  if (rule.offpeak_multiplier_micro != null) title.push(`闲时 ${trim(rule.offpeak_multiplier_micro / 1_000_000)}×`);
+  if (batchIn != null) title.push(`Batch 输入 ${trim(toCny(batchIn, rule)! / MICRO)}`);
+  if (batchOut != null) title.push(`Batch 输出 ${trim(toCny(batchOut, rule)! / MICRO)}`);
+  if (rule.peak_multiplier_micro != null) title.push(`高峰 ${trim(rule.peak_multiplier_micro / MICRO)}×`);
+  if (rule.offpeak_multiplier_micro != null) title.push(`闲时 ${trim(rule.offpeak_multiplier_micro / MICRO)}×`);
   if (rule.free_quota_desc) title.push(rule.free_quota_desc);
-  const text = parts.length ? parts.join(' / ') : rule.free_quota_desc ?? '—';
+  if (tiered) title.push(`共 ${rules.length} 档，此处为最低档`);
+  const text = parts.length ? `${parts.join(' / ')}${tiered ? ' 起' : ''}` : rule.free_quota_desc ?? '—';
   return { text, title: title.join('；') };
 }
 

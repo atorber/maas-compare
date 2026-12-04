@@ -7,6 +7,7 @@ import { CAP_COMPONENTS, DEFAULT_SCENARIO, DEFAULT_W_COST, SCENARIOS, scoreOffer
 import { fmtDate, fmtMult, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER, fmtPrice } from '@/lib/format';
 import { NullText, OrgTypeTag, OfferLink } from './ui';
 import { useCurrency } from './currency';
+import { cnyToDisplay, currencySymbol, MICRO } from '@/lib/money';
 import { IconLink } from './icons';
 
 type Scored = ReturnType<typeof scoreOffers>[number];
@@ -17,7 +18,8 @@ const MAX_PICK = 4;
 export function CalculatorPage() {
   const { currency, fx } = useCurrency();
   const modelsWithOffers = useMemo(() => MODELS.filter((m) => OFFERS.some((o) => o.model.id === m.id && o.status === 'active')), []);
-  const [modelId, setModelId] = useState<number>(modelsWithOffers[0]?.id ?? ALL_MODELS);
+  // 默认「全部模型」：单个模型预选会让用户以为只能比较这一个（REVIEW 4.8）
+  const [modelId, setModelId] = useState<number>(ALL_MODELS);
   const [scenarioKey, setScenarioKey] = useState(DEFAULT_SCENARIO.key);
   const [inputTokensM, setInputTokensM] = useState(DEFAULT_SCENARIO.inputTokensM);
   const [outputTokensM, setOutputTokensM] = useState(DEFAULT_SCENARIO.outputTokensM);
@@ -83,8 +85,9 @@ export function CalculatorPage() {
     const set = (k: string, v: string | number) => {
       if (q.get(k) !== String(v)) q.set(k, String(v));
     };
-    set('model', modelId === ALL_MODELS ? 'all' : modelId);
-    set('scenario', scenarioKey);
+    // 默认值不写进地址栏：只有用户改了模型才带 model 参数，分享链接更像「全部模型」的默认视图
+    if (modelId === ALL_MODELS) q.delete('model');
+    else set('model', modelId);
     set('in', inputTokensM);
     set('out', outputTokensM);
     set('cache', cacheRatio);
@@ -140,11 +143,13 @@ export function CalculatorPage() {
     setTimeout(() => setCopied(false), 1500);
   };
 
-  // 金额显示：内部一律按 CNY 计算，按头部币种换算展示
-  const sym = currency === 'CNY' ? '¥' : '$';
-  const yuan = (v: number | null | undefined, digits = 0) =>
-    v == null ? null : sym + (currency === 'CNY' ? v : v / fx).toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const micro = (v: number | null | undefined) => (v == null ? null : yuan(v / 1e6, 3));
+  // 金额显示：内部一律按 CNY 计算，按头部币种与全局汇率换算展示（REVIEW 4.5：换算只在 money.ts 实现）
+  const sym = currencySymbol(currency);
+  const yuan = (v: number | null | undefined, digits = 0) => {
+    const shown = cnyToDisplay(v, currency, fx);
+    return shown == null ? null : sym + shown.toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  };
+  const micro = (v: number | null | undefined) => (v == null ? null : yuan(v / MICRO, 3));
 
   const currentModelUnsupported = modelId !== ALL_MODELS && !supportsModality(scenario, modelId);
   const wCostPct = Math.round(wCost);

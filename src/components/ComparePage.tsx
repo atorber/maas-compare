@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { BillingMode, MicroField, Offer, OrgType, PricingRule } from '@/lib/data';
 import { META, MODELS, OFFERS, usdToCny } from '@/lib/data';
 import { fmtDate, fmtInt, fmtMult, fmtPrice, MICRO, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER } from '@/lib/format';
+import { convertMicro as convertMoneyMicro, fmtYuan, currencySymbol } from '@/lib/money';
 import { DEFAULT_SCENARIO, scoreOffers } from '@/lib/pricing';
 import { NullText, OfferLink, OrgTypeTag, ProviderLink, SourceLink } from './ui';
 import { useCurrency } from './currency';
@@ -29,20 +30,17 @@ const COST_PRESETS = [
   { key: 'batch', label: '高并发批处理 · 500M tokens/月', inM: 500, outM: 150, batch: 0.8, peak: 0 },
 ];
 
-/** 规则字段换算为当前币种的数值（微单位）；Batch 行允许只填 input/output_price_micro，缺 batch_*_micro 时回退 */
+/** 规则字段换算为当前展示币种的数值（微单位）；Batch 行允许只填 input/output_price_micro，缺 batch_*_micro 时回退 */
 function convertMicro(r: PricingRule | null | undefined, f: MicroField, currency: 'CNY' | 'USD', fx: number): number | null {
   if (!r) return null;
   const fallback = f === 'batch_input_micro' ? 'input_price_micro' : f === 'batch_output_micro' ? 'output_price_micro' : null;
   const raw = r[f] ?? (fallback ? r[fallback] : null);
-  if (raw == null) return null;
-  const cny = r.currency === 'USD' ? raw * (r.fx_rate_micro / MICRO) : raw;
-  return currency === 'CNY' ? cny : cny / fx;
+  return convertMoneyMicro(raw, r, currency, fx);
 }
 
-/** 金额（单位：元，不是微单位）按当前币种格式化 */
+/** 金额（单位：元，不是微单位）按当前展示币种格式化 */
 function formatYuan(v: number, currency: 'CNY' | 'USD', fx: number): string {
-  const shown = currency === 'CNY' ? v : v / fx;
-  return `${currency === 'CNY' ? '¥' : '$'}${shown.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
+  return fmtYuan(v, currency, fx);
 }
 
 export function ComparePage() {
@@ -157,7 +155,7 @@ export function ComparePage() {
 
   /** 规则字段换算为当前币种的数值（微单位）；Batch 行允许只填 input/output_price_micro，缺 batch_*_micro 时回退 */
   const conv = (r: PricingRule | null | undefined, f: MicroField) => convertMicro(r, f, currency, fx);
-  const sym = currency === 'CNY' ? '¥' : '$';
+  const sym = currencySymbol(currency);
   const money = (micro: number | null, digits = 2) => (micro == null ? <NullText /> : `${sym}${fmtPrice(micro, digits)}`);
   /** 纯文本版本（用于拼接字符串，避免把 JSX 塞进模板字符串） */
   const moneyText = (micro: number | null, digits = 2): string | null => (micro == null ? null : `${sym}${fmtPrice(micro, digits)}`);
@@ -619,10 +617,12 @@ export function ComparePage() {
         <section className="flex flex-col gap-gutter-md" aria-label="按模型聚合对比">
           {Object.entries(
             sorted.reduce<Record<string, Row[]>>((acc, r) => {
-              (acc[r.offer.model.display_name] ??= []).push(r);
+              // 按模型主键聚合：同名不同模型不应被合并（REVIEW 4.8）
+              (acc[String(r.offer.model.id)] ??= []).push(r);
               return acc;
             }, {}),
-          ).map(([modelName, list]) => {
+          ).map(([modelId, list]) => {
+            const modelName = list[0]?.offer.model.display_name ?? modelId;
             const minInput = list.reduce<number | null>((m, r) => {
               const v = conv(r.base, 'input_price_micro');
               return v != null && (m == null || v < m) ? v : m;
@@ -773,7 +773,7 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
 
 /** 并排对比矩阵：核心单价 / 高阶计费 / 企业采购与合规，自动高亮同维度最优项 */
 function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[]; currency: 'CNY' | 'USD'; fx: number; diffOnly: boolean; preset: (typeof COST_PRESETS)[number] }) {
-  const sym = currency === 'CNY' ? '¥' : '$';
+  const sym = currencySymbol(currency);
   const money = (micro: number | null, digits = 2) => (micro == null ? NA : `${sym}${fmtPrice(micro, digits)}`);
   const conv = (r: PricingRule | null | undefined, f: MicroField) => convertMicro(r, f, currency, fx);
   const rule = (o: Offer, m: BillingMode) => o.pricing_rules.find((r) => r.billing_mode === m) ?? null;
@@ -829,7 +829,7 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
     { label: '数据留存', cells: offers.map((o) => ({ v: o.data_retention ?? NA })) },
   ];
   const sections: { title: string; rows: R[] }[] = [
-    { title: '核心单价（元 / 百万 tokens）', rows: core },
+    { title: `核心单价（${currency === 'CNY' ? '元' : '美元'} / 百万 tokens）`, rows: core },
     { title: '高阶计费与折扣', rows: advanced },
     { title: '企业采购与合规', rows: compliance },
   ];

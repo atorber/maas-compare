@@ -8,6 +8,7 @@ import { META } from '@/lib/data';
 import { FIELD_LABELS, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER, fmtDate, fmtDateTime, fmtFieldValue, fmtInt, fmtPercent, fmtPrice } from '@/lib/format';
 import type { BillingMode, ChangeEvent, MicroField, Offer, OrgType } from '@/lib/data';
 import { NullText, OfferLink, RelayWarning, SourceLink } from './ui';
+import { cnyToDisplay, convertMicro, currencySymbol } from '@/lib/money';
 import { useCurrency } from './currency';
 import { IconNorthEast, IconSearch, IconVerified, IconWarning } from './icons';
 
@@ -52,13 +53,10 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
     }
   };
 
-  const sym = currency === 'CNY' ? '¥' : '$';
+  const sym = currencySymbol(currency);
   const conv = (o: Offer, m: BillingMode, f: MicroField): number | null => {
     const r = o.pricing_rules.find((x) => x.billing_mode === m);
-    if (!r || r[f] == null) return null;
-    const v = r[f]!;
-    const cny = r.currency === 'USD' ? v * (r.fx_rate_micro / 1e6) : v;
-    return currency === 'CNY' ? cny : cny / fx;
+    return r ? convertMicro(r[f], r, currency, fx) : null;
   };
   const money = (micro: number | null) => (micro == null ? null : `${sym}${fmtPrice(micro)}`);
   /** 单元格：按当前币种显示「输入 / 输出」，title 沿用 modePrice 的口径说明 */
@@ -79,7 +77,8 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
   const allDirect = offers.length > 0 && offers.every((o) => o.direct_connect_cn === 1);
   const allInvoice = offers.length > 0 && offers.every((o) => o.invoice_support === 1);
   const anyInvoice = offers.some((o) => o.invoice_support === 1);
-  const minInput = current.minInputMicro == null ? null : currency === 'CNY' ? current.minInputMicro : current.minInputMicro / fx;
+  // minInputMicro 是人民币微单位；人民币→美元展示用全局汇率，线性换算后仍是微单位
+  const minInput = cnyToDisplay(current.minInputMicro, currency, fx);
 
   return (
     <div className="grid grid-cols-12 items-start gap-gutter-lg">
@@ -148,10 +147,10 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
             </div>
             <p className="text-body-sm text-on-surface-variant">
               在售报价 {offers.length} 条 · 模型 {modelCount} 个 · 计费方式 {billingModes.length} 种
-              {current.oldestVerifiedAt && (
+              {current.latestVerifiedAt && (
                 <>
                   {' '}
-                  · 报价最早核实于 <span className="num">{fmtDate(current.oldestVerifiedAt)}</span>
+                  · 报价最后核实于 <span className="num">{fmtDate(current.latestVerifiedAt)}</span>
                 </>
               )}
             </p>
