@@ -6,6 +6,7 @@ import { REPO } from '@/lib/data';
 
 const LINKS = [
   { href: '/compare/', label: '比价总览' },
+  { href: '/providers/', label: '供应商' },
   { href: '/calculator/', label: '场景计算器' },
   { href: '/changes/', label: '变更日志' },
 ];
@@ -13,7 +14,7 @@ const LINKS = [
 export function Nav() {
   const pathname = usePathname();
   const path = pathname.replace(/\/$/, '') + '/';
-  const isActive = (href: string) => (href === '/compare/' ? path === '/' || path === href : path === href);
+  const isActive = (href: string) => (href === '/compare/' ? path === '/' || path === href : href === '/providers/' ? path.startsWith(href) : path === href);
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-[1400px] items-center gap-6 px-4 py-2.5">

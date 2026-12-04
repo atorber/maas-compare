@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Offer, PricingRule } from '@/lib/data';
 import { FIELD_LABELS, fmtDate, fmtDateTime, fmtMult, fmtPercent, fmtInt, MODE_LABELS, PRICE_FIELDS, MICRO, NA } from '@/lib/format';
 import { effectivePrices, DEFAULT_SCENARIO } from '@/lib/pricing';
-import { Card, ExternalLink, NullText, OfferLink, OrgTypeTag, RelayWarning, SectionTitle, SourceLink } from './ui';
+import { Card, ExternalLink, NullText, OfferLink, OrgTypeTag, ProviderLink, RelayWarning, SectionTitle, SourceLink } from './ui';
 import { CHANGES, OFFERS } from '@/lib/data';
 
 const DEPLOYMENT_LABEL = { public_api: '公有 API', hybrid: '混合部署', private: '私有化部署' } as const;
@@ -35,6 +35,9 @@ export function OfferDetail({ offer }: { offer: Offer }) {
         </div>
         <div className="text-right text-sm">
           <ExternalLink href={offer.provider.official_site}>前往官方：{offer.provider.name}</ExternalLink>
+          <div className="mt-1 text-sm text-muted">
+            供应商主页 <ProviderLink seedKey={offer.provider.seed_key}>{offer.provider.name} 的模型与计费方式</ProviderLink>
+          </div>
           <div className="mt-1 text-xs text-muted">{DEPLOYMENT_LABEL[offer.deployment]} · 国内直连 {offer.direct_connect_cn ? '是' : '否'} · 可开票 {offer.invoice_support ? '是' : '否'}</div>
         </div>
       </div>

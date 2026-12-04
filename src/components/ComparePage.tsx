@@ -5,7 +5,7 @@ import type { BillingMode, MicroField, Offer, OrgType, PricingRule } from '@/lib
 import { MODELS, OFFERS, usdToCny } from '@/lib/data';
 import { fmtDate, fmtMult, fmtPrice, MICRO, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER } from '@/lib/format';
 import { effectiveUnitPrice, DEFAULT_SCENARIO } from '@/lib/pricing';
-import { NullText, OfferLink, OrgTypeTag, SourceLink, VerifiedBadge } from './ui';
+import { NullText, OfferLink, OrgTypeTag, ProviderLink, SourceLink, VerifiedBadge } from './ui';
 
 type SortKey = 'effective' | 'input' | 'output' | 'cache' | 'batch' | 'provider' | 'model' | 'verified';
 
@@ -335,6 +335,9 @@ export function ComparePage() {
                     </div>
                     {offer.provider.type === 'third_party_relay' && <div className="text-[11px] text-rose-600">非官方渠道</div>}
                     {offer.deployment !== 'public_api' && <div className="text-[11px] text-muted">{offer.deployment === 'private' ? '私有化' : '混合部署'}</div>}
+                    <ProviderLink seedKey={offer.provider.seed_key} className="text-[11px]">
+                      供应商页
+                    </ProviderLink>
                   </td>
                   <td className="px-2 py-2">
                     <div>{offer.model.display_name}</div>

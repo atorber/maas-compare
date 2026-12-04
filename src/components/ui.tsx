@@ -98,6 +98,16 @@ export function OfferLink({ slug, children }: { slug: string; children: ReactNod
   );
 }
 
+/** 供应商视图链接（slug = seed_key 去掉 "org:" 前缀） */
+export function ProviderLink({ seedKey, children, className }: { seedKey: string; children: ReactNode; className?: string }) {
+  const slug = seedKey.replace(/^org:/, '');
+  return (
+    <Link href={`/providers/${slug}/`} className={`text-accent hover:underline ${className ?? ''}`}>
+      {children}
+    </Link>
+  );
+}
+
 export function RelayWarning({ name }: { name: string }) {
   return (
     <div className="mb-4 rounded-md border border-amber-300 bg-warn-bg px-3 py-2 text-[13px] text-warn-ink">
