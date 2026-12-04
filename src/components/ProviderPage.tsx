@@ -79,24 +79,26 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
   const minInput = current.minInputMicro == null ? null : currency === 'CNY' ? current.minInputMicro : current.minInputMicro / fx;
 
   return (
-    <div className="flex flex-col gap-gutter-lg">
-      {/* 顶部：供应商标签（全部厂商平铺展示，无需滚动） */}
-      <section aria-label="供应商列表" className="rounded border border-line bg-surface-lowest">
-        <div className="flex flex-wrap items-center gap-gutter-md border-b border-line p-gutter-md">
-          <div className="relative w-full sm:max-w-sm sm:flex-1">
+    <div className="grid grid-cols-12 items-start gap-gutter-lg">
+      {/* 左侧：供应商标签（按类型分组平铺，不设固定高度，全部可见无需滚动） */}
+      <aside aria-label="供应商列表" className="col-span-12 overflow-hidden rounded border border-line bg-surface-lowest lg:col-span-3">
+        <div className="flex flex-col gap-gutter-sm border-b border-line p-gutter-md">
+          <div className="relative">
             <IconSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-body-md text-on-surface-variant" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索供应商…" className="field search-input w-full" />
           </div>
-          <span className="text-label-md text-on-surface-variant">共 {visible.length} 家 · 点击标签切换 · 数字为在售报价数</span>
-          <label className="ml-auto inline-flex cursor-pointer items-center gap-gutter-xs text-label-md text-on-surface-variant">
-            <input type="checkbox" checked={slaOnly} onChange={(e) => setSlaOnly(e.target.checked)} /> 有 SLA
-          </label>
+          <div className="flex items-center justify-between">
+            <span className="text-label-md text-on-surface-variant">共 {visible.length} 家 · 点击标签切换</span>
+            <label className="inline-flex cursor-pointer items-center gap-gutter-xs text-label-md text-on-surface-variant">
+              <input type="checkbox" checked={slaOnly} onChange={(e) => setSlaOnly(e.target.checked)} /> 有 SLA
+            </label>
+          </div>
         </div>
-        <div className="flex flex-col gap-gutter-sm p-gutter-md">
+        <div className="flex flex-col gap-gutter-md p-gutter-sm">
           {ORG_TYPE_ORDER.filter((t) => visible.some((p) => p.org.type === t)).map((t) => (
-            <div key={t} className="flex flex-wrap items-start gap-gutter-sm">
-              <span className="min-w-[5.5rem] shrink-0 pt-1 text-label-md text-on-surface-variant">{ORG_TYPE_LABELS[t]}</span>
-              <div className="flex min-w-0 flex-1 flex-wrap gap-gutter-xs">
+            <div key={t} className="flex flex-col gap-gutter-xs">
+              <span className="px-gutter-sm text-label-md text-on-surface-variant">{ORG_TYPE_LABELS[t]}</span>
+              <div className="flex flex-wrap gap-gutter-xs">
                 {visible
                   .filter((p) => p.org.type === t)
                   .map((p) => {
@@ -118,12 +120,12 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
               </div>
             </div>
           ))}
-          {visible.length === 0 && <p className="text-body-sm text-on-surface-variant">无匹配供应商</p>}
+          {visible.length === 0 && <p className="px-gutter-sm text-body-sm text-on-surface-variant">无匹配供应商</p>}
         </div>
-      </section>
+      </aside>
 
-      {/* 供应商详情 */}
-      <section className="flex min-w-0 flex-col gap-gutter-md" aria-label="供应商详情">
+      {/* 右侧：供应商详情 */}
+      <section className="col-span-12 flex min-w-0 flex-col gap-gutter-md lg:col-span-9" aria-label="供应商详情">
         <header className="flex flex-wrap items-start justify-between gap-gutter-md rounded border border-line bg-surface-lowest p-gutter-lg">
           <div className="flex flex-col gap-gutter-xs">
             <div className="flex flex-wrap items-center gap-gutter-sm">
