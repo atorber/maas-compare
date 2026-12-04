@@ -79,52 +79,51 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
   const minInput = current.minInputMicro == null ? null : currency === 'CNY' ? current.minInputMicro : current.minInputMicro / fx;
 
   return (
-    <div className="grid grid-cols-12 items-start gap-gutter-lg">
-      {/* 左侧：供应商目录 */}
-      <aside aria-label="供应商列表" className="col-span-12 overflow-hidden rounded border border-line bg-surface-lowest lg:col-span-3">
-        <div className="flex flex-col gap-gutter-sm border-b border-line p-gutter-md">
-          <div className="relative">
+    <div className="flex flex-col gap-gutter-lg">
+      {/* 顶部：供应商标签（全部厂商平铺展示，无需滚动） */}
+      <section aria-label="供应商列表" className="rounded border border-line bg-surface-lowest">
+        <div className="flex flex-wrap items-center gap-gutter-md border-b border-line p-gutter-md">
+          <div className="relative w-full sm:max-w-sm sm:flex-1">
             <IconSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-body-md text-on-surface-variant" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索供应商…" className="field search-input w-full" />
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-label-md text-on-surface-variant">共 {visible.length} 家，点击切换</span>
-            <label className="inline-flex cursor-pointer items-center gap-gutter-xs text-label-md text-on-surface-variant">
-              <input type="checkbox" checked={slaOnly} onChange={(e) => setSlaOnly(e.target.checked)} /> 有 SLA
-            </label>
-          </div>
+          <span className="text-label-md text-on-surface-variant">共 {visible.length} 家 · 点击标签切换 · 数字为在售报价数</span>
+          <label className="ml-auto inline-flex cursor-pointer items-center gap-gutter-xs text-label-md text-on-surface-variant">
+            <input type="checkbox" checked={slaOnly} onChange={(e) => setSlaOnly(e.target.checked)} /> 有 SLA
+          </label>
         </div>
-        <div className="flex max-h-[820px] flex-col gap-gutter-md overflow-y-auto p-gutter-sm">
+        <div className="flex flex-col gap-gutter-sm p-gutter-md">
           {ORG_TYPE_ORDER.filter((t) => visible.some((p) => p.org.type === t)).map((t) => (
-            <div key={t} className="flex flex-col gap-gutter-xs">
-              <span className="px-gutter-sm text-label-md text-on-surface-variant">{ORG_TYPE_LABELS[t]}</span>
-              {visible
-                .filter((p) => p.org.type === t)
-                .map((p) => {
-                  const active = p.slug === current.slug;
-                  return (
-                    <button
-                      key={p.slug}
-                      type="button"
-                      onClick={() => select(p.slug)}
-                      title={`${p.org.name}：${p.offers.length} 条在售报价`}
-                      className={`flex w-full items-center justify-between gap-gutter-sm rounded border px-gutter-sm py-gutter-sm text-left transition-colors duration-100 ${
-                        active ? 'border-line bg-surface-container text-primary' : 'border-transparent bg-surface-lowest text-ink hover:bg-surface-low'
-                      }`}
-                    >
-                      <span className="truncate text-body-sm font-medium">{p.org.name}</span>
-                      <span className="num font-mono text-mono-sm tabular-nums text-on-surface-variant">{p.offers.length}</span>
-                    </button>
-                  );
-                })}
+            <div key={t} className="flex flex-wrap items-start gap-gutter-sm">
+              <span className="min-w-[5.5rem] shrink-0 pt-1 text-label-md text-on-surface-variant">{ORG_TYPE_LABELS[t]}</span>
+              <div className="flex min-w-0 flex-1 flex-wrap gap-gutter-xs">
+                {visible
+                  .filter((p) => p.org.type === t)
+                  .map((p) => {
+                    const active = p.slug === current.slug;
+                    return (
+                      <button
+                        key={p.slug}
+                        type="button"
+                        onClick={() => select(p.slug)}
+                        aria-pressed={active}
+                        title={`${p.org.name}：${p.offers.length} 条在售报价`}
+                        className={`chip gap-gutter-xs ${active ? 'chip-on' : ''}`}
+                      >
+                        <span className="whitespace-nowrap">{p.org.name}</span>
+                        <span className="num font-mono text-mono-sm tabular-nums opacity-70">{p.offers.length}</span>
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
           ))}
-          {visible.length === 0 && <p className="px-gutter-sm text-body-sm text-on-surface-variant">无匹配供应商</p>}
+          {visible.length === 0 && <p className="text-body-sm text-on-surface-variant">无匹配供应商</p>}
         </div>
-      </aside>
+      </section>
 
-      {/* 右侧：供应商详情 */}
-      <section className="col-span-12 flex min-w-0 flex-col gap-gutter-md lg:col-span-9" aria-label="供应商详情">
+      {/* 供应商详情 */}
+      <section className="flex min-w-0 flex-col gap-gutter-md" aria-label="供应商详情">
         <header className="flex flex-wrap items-start justify-between gap-gutter-md rounded border border-line bg-surface-lowest p-gutter-lg">
           <div className="flex flex-col gap-gutter-xs">
             <div className="flex flex-wrap items-center gap-gutter-sm">
