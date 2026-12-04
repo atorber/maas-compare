@@ -551,6 +551,21 @@
         "MiniMax-M4",
         "minimax-m4"
       ]
+    },
+    {
+      "_key": "model:qwen3.7-max",
+      "canonical_id": "qwen3.7-max",
+      "display_name": "Qwen3.7-Max",
+      "owner_org": "org:aliyun-bailian",
+      "context_window": 256000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "qwen3.7-max",
+        "Qwen 3.7 Max",
+        "通义千问 3.7 Max"
+      ]
     }
   ],
   "offers": [
@@ -846,7 +861,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:gongji-qwen35plus",
@@ -856,7 +871,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:mobile-deepseekv4",
@@ -1016,6 +1031,26 @@
       "provider_org": "org:volcengine-ark",
       "model": "model:glm-5.4",
       "provider_model_id": "glm-5.4",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:gongji-deepseekv4pro",
+      "provider_org": "org:gongji",
+      "model": "model:deepseek-v4-pro",
+      "provider_model_id": "DeepSeek V4 Pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:gongji-qwen37max",
+      "provider_org": "org:gongji",
+      "model": "model:qwen3.7-max",
+      "provider_model_id": "Qwen 3.7 Max",
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
@@ -1735,6 +1770,31 @@
       "input_price_micro": 8000000,
       "output_price_micro": 28000000,
       "cache_hit_input_micro": 2000000
+    },
+    {
+      "_key": "rule:gongji-deepseekv4pro-ondemand",
+      "offer": "offer:gongji-deepseekv4pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:gongji-pricing",
+      "verified_at": "2026-12-04T18:10:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 3000000,
+      "output_price_micro": 6000000,
+      "cache_hit_input_micro": 20000
+    },
+    {
+      "_key": "rule:gongji-qwen37max-ondemand",
+      "offer": "offer:gongji-qwen37max",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:gongji-pricing",
+      "verified_at": "2026-12-04T18:10:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 12000000,
+      "output_price_micro": 36000000
     }
   ],
   "service_attributes": [

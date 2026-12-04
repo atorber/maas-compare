@@ -6,10 +6,18 @@
     "url": "https://docs.bigmodel.cn/cn/guide/start/pricing",
     "enabled": true,
     "columns": {
-      "model": ["模型名称"],
-      "input_price_micro": ["输入单价"],
-      "output_price_micro": ["输出单价"],
-      "cache_hit_input_micro": ["缓存命中"]
+      "model": [
+        "模型名称"
+      ],
+      "input_price_micro": [
+        "输入单价"
+      ],
+      "output_price_micro": [
+        "输出单价"
+      ],
+      "cache_hit_input_micro": [
+        "缓存命中"
+      ]
     }
   },
   {
@@ -21,9 +29,15 @@
     "header_rows": 1,
     "layout": "columns",
     "row_fields": {
-      "input_price_micro": ["输入（缓存未命中）"],
-      "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["输入（缓存命中）"]
+      "input_price_micro": [
+        "输入（缓存未命中）"
+      ],
+      "output_price_micro": [
+        "输出"
+      ],
+      "cache_hit_input_micro": [
+        "输入（缓存命中）"
+      ]
     },
     "row_filter": "高峰",
     "model_strip": "\\(\\d+\\)$"
@@ -37,10 +51,18 @@
     "section": "在线推理（常规）",
     "model_strip": "\\s+(正式版|经济版|极速版|优先版)$",
     "columns": {
-      "model": ["模型名称"],
-      "input_price_micro": ["输入(非音频)"],
-      "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["缓存命中(非音频)"]
+      "model": [
+        "模型名称"
+      ],
+      "input_price_micro": [
+        "输入(非音频)"
+      ],
+      "output_price_micro": [
+        "输出"
+      ],
+      "cache_hit_input_micro": [
+        "缓存命中(非音频)"
+      ]
     }
   },
   {
@@ -50,10 +72,19 @@
     "url": "https://platform.minimaxi.com/document/price",
     "enabled": true,
     "columns": {
-      "model": ["模型"],
-      "input_price_micro": ["输入价格"],
-      "output_price_micro": ["输出价格"],
-      "cache_hit_input_micro": ["缓存读取", "缓存命中"]
+      "model": [
+        "模型"
+      ],
+      "input_price_micro": [
+        "输入价格"
+      ],
+      "output_price_micro": [
+        "输出价格"
+      ],
+      "cache_hit_input_micro": [
+        "缓存读取",
+        "缓存命中"
+      ]
     }
   },
   {
@@ -65,12 +96,44 @@
     "header_rows": 1,
     "table_index": 0,
     "model_carry": true,
-    "skip_rows_where": { "column": "峰谷计费", "contains": "空闲时段" },
+    "skip_rows_where": {
+      "column": "峰谷计费",
+      "contains": "空闲时段"
+    },
     "columns": {
-      "model": ["model（调用参数）"],
-      "input_price_micro": ["推理输入"],
-      "output_price_micro": ["推理输出"],
-      "cache_hit_input_micro": ["缓存命中"]
+      "model": [
+        "model（调用参数）"
+      ],
+      "input_price_micro": [
+        "推理输入"
+      ],
+      "output_price_micro": [
+        "推理输出"
+      ],
+      "cache_hit_input_micro": [
+        "缓存命中"
+      ]
+    }
+  },
+  {
+    "source": "src:gongji-pricing",
+    "provider_org": "org:gongji",
+    "adapter": "html_table",
+    "url": "https://www.gongjiyun.com/price",
+    "enabled": true,
+    "columns": {
+      "model": [
+        "模型名称"
+      ],
+      "input_price_micro": [
+        "输入"
+      ],
+      "output_price_micro": [
+        "输出"
+      ],
+      "cache_hit_input_micro": [
+        "输入缓存"
+      ]
     }
   }
 ]

@@ -222,5 +222,279 @@
     "rule": "rule:tencent-deepseekv4pro-ondemand",
     "source": "src:tencent-pricing",
     "created_at": "2026-12-04T17:54:00Z"
+  },
+  {
+    "offer": "offer:moonshot-kimi-k25",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:moonshot-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:minimax-m25",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:minimax-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:volc-deepseekv4",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:volc-kimik25",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-deepseekv4",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-kimik25",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-hunyuant1",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:volc-deepseekv4pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:volcengine-ark / model:deepseek-v4-pro",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:volc-kimik31pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:volcengine-ark / model:kimi-k3.1-pro",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-kimik31pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:kimi-k3.1-pro",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-deepseekv4pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:deepseek-v4-pro",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-deepseekv4pro0813",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:deepseek-v4-pro",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:zhipu-glm53flash",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:zhipu / model:glm-5.3-flash",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:zhipu-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:minimax-m4",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:minimax / model:minimax-m4",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:minimax-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:moonshot-kimik31pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:moonshot / model:kimi-k3.1-pro",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:moonshot-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:volc-glm54",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:volcengine-ark / model:glm-5.4",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:deepseek-v4",
+    "field_changed": "input_price_micro",
+    "old_value": "4000000",
+    "new_value": "9000000",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:deepseek-v4-offpeak",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:deepseek-v4",
+    "field_changed": "output_price_micro",
+    "old_value": "16000000",
+    "new_value": "27000000",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:deepseek-v4-offpeak",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:deepseek-v4",
+    "field_changed": "cache_hit_input_micro",
+    "old_value": "1000000",
+    "new_value": "300000",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:deepseek-v4-offpeak",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:deepseek-v4",
+    "field_changed": "free_quota_desc",
+    "old_value": "北京时间 00:30–08:30 为优惠时段，按 5 折计费",
+    "new_value": "空闲时段为高峰时段价格的 5 折；北京时间周一至周五（不含法定节假日）9:00–12:00、14:00–18:00 为高峰时段，其余时段及周末、法定节假日全天为空闲时段",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:deepseek-v4-offpeak",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:volc-deepseekv4pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:volc-deepseekv4pro-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:volc-kimik31pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:volc-kimik31pro-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-kimik31pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:tencent-kimik31pro-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-deepseekv4pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:tencent-deepseekv4pro-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:tencent-deepseekv4pro0813",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "peak_offpeak",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:tencent-deepseekv4pro0813-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:zhipu-glm53flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:zhipu-glm53flash-ondemand",
+    "source": "src:zhipu-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:minimax-m4",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:minimax-m4-ondemand",
+    "source": "src:minimax-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:moonshot-kimik31pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:moonshot-kimik31pro-ondemand",
+    "source": "src:moonshot-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:volc-glm54",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "rule": "rule:volc-glm54-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
   }
 ]
