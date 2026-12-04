@@ -250,7 +250,7 @@ export function ComparePage() {
         <section className="flex flex-wrap items-center justify-between gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs">
             <button type="button" onClick={() => setShowDiff(false)} className="inline-flex items-center gap-gutter-xs self-start text-label-md text-primary hover:underline">
-              <IconArrowLeft /> 返回找模型
+              <IconArrowLeft /> 返回模型
             </button>
             <div className="flex items-center gap-gutter-sm">
               <h1 className="font-headline text-headline-lg text-ink">报价差异对比</h1>
