@@ -39,6 +39,22 @@ export function ComparePage() {
     const m = MODELS.find((x) => x.display_name === q || x.canonical_id === q);
     if (m) setPinned(new Set([m.id]));
   }, []);
+  // 选择模型后同步地址栏 ?model=，便于分享；清空时移除参数
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const current = url.searchParams.get('model');
+    if (pinned.size === 1) {
+      const m = MODELS.find((x) => x.id === [...pinned][0]);
+      if (m && current !== m.display_name) {
+        url.searchParams.set('model', m.display_name);
+        window.history.replaceState(null, '', url);
+      }
+    } else if (pinned.size === 0 && current) {
+      url.searchParams.delete('model');
+      window.history.replaceState(null, '', url);
+    }
+  }, [pinned]);
   const modelHits = useMemo(() => {
     if (!kw) return [];
     return MODELS.filter((m) => [m.display_name, m.canonical_id, ...m.aliases, ...m.provider_aliases].some((s) => s.toLowerCase().includes(kw))).slice(0, 8);
@@ -147,6 +163,24 @@ export function ComparePage() {
       {/* 筛选栏 */}
       <div className="card space-y-3 p-3">
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            className="field min-w-[200px]"
+            value={pinned.size === 1 ? String([...pinned][0]) : pinned.size > 1 ? '__multi__' : ''}
+            onChange={(e) => setPinned(e.target.value && e.target.value !== '__multi__' ? new Set([Number(e.target.value)]) : new Set())}
+            title="直接选择一个模型，只看它的报价"
+          >
+            <option value="">全部模型</option>
+            {pinned.size > 1 && (
+              <option value="__multi__" disabled>
+                已指定 {pinned.size} 个模型（用搜索可继续添加）
+              </option>
+            )}
+            {[...MODELS].sort((a, b) => a.display_name.localeCompare(b.display_name, 'zh-CN')).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.display_name}（{m.active_offers} 条报价）
+              </option>
+            ))}
+          </select>
           <div className="relative min-w-[240px] flex-1">
             <input className="field w-full" placeholder="搜索模型（名称 / 别名 / 供应商模型 ID），如 glm-5.4、deepseek" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
             {kw && modelHits.length > 0 && (
