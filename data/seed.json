@@ -494,6 +494,63 @@
         "spark-5",
         "星火 5"
       ]
+    },
+    {
+      "_key": "model:deepseek-v4-pro",
+      "canonical_id": "deepseek-v4-pro",
+      "display_name": "DeepSeek-V4-Pro",
+      "owner_org": "org:deepseek",
+      "context_window": 128000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "deepseek-v4-pro",
+        "DeepSeek V4 Pro",
+        "deepseek-chat"
+      ]
+    },
+    {
+      "_key": "model:kimi-k3.1-pro",
+      "canonical_id": "kimi-k3.1-pro",
+      "display_name": "Kimi K3.1 Pro",
+      "owner_org": "org:moonshot",
+      "context_window": 256000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "kimi-k3.1-pro",
+        "Kimi K3.1 Pro"
+      ]
+    },
+    {
+      "_key": "model:glm-5.3-flash",
+      "canonical_id": "glm-5.3-flash",
+      "display_name": "GLM-5.3-Flash",
+      "owner_org": "org:zhipu",
+      "context_window": 128000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "glm-5.3-flash",
+        "GLM-5.3-Flash"
+      ]
+    },
+    {
+      "_key": "model:minimax-m4",
+      "canonical_id": "minimax-m4",
+      "display_name": "MiniMax-M4",
+      "owner_org": "org:minimax",
+      "context_window": 200000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "MiniMax-M4",
+        "minimax-m4"
+      ]
     }
   ],
   "offers": [
@@ -516,13 +573,13 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:deepseek-v4",
       "provider_org": "org:deepseek",
-      "model": "model:deepseek-v4",
-      "provider_model_id": "deepseek-chat",
+      "model": "model:deepseek-v4-pro",
+      "provider_model_id": "deepseek-v4-pro",
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
@@ -546,7 +603,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:minimax-m25",
@@ -556,7 +613,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:stepfun-step35",
@@ -639,7 +696,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:volc-kimik25",
@@ -649,7 +706,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:tencent-glm54",
@@ -669,7 +726,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:tencent-kimik25",
@@ -679,7 +736,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:tencent-hunyuant1",
@@ -689,7 +746,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:baidu-ernie50",
@@ -873,6 +930,96 @@
       "invoice_support": 0,
       "data_retention": "未知",
       "status": "active"
+    },
+    {
+      "_key": "offer:volc-deepseekv4pro",
+      "provider_org": "org:volcengine-ark",
+      "model": "model:deepseek-v4-pro",
+      "provider_model_id": "deepseek-v4-pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:volc-kimik31pro",
+      "provider_org": "org:volcengine-ark",
+      "model": "model:kimi-k3.1-pro",
+      "provider_model_id": "kimi-k3.1-pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:tencent-kimik31pro",
+      "provider_org": "org:tencent",
+      "model": "model:kimi-k3.1-pro",
+      "provider_model_id": "kimi-k3.1-pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:tencent-deepseekv4pro",
+      "provider_org": "org:tencent",
+      "model": "model:deepseek-v4-pro",
+      "provider_model_id": "deepseek-v4-pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:tencent-deepseekv4pro0813",
+      "provider_org": "org:tencent",
+      "model": "model:deepseek-v4-pro",
+      "provider_model_id": "deepseek-v4-pro-0813",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:zhipu-glm53flash",
+      "provider_org": "org:zhipu",
+      "model": "model:glm-5.3-flash",
+      "provider_model_id": "glm-5.3-flash",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:minimax-m4",
+      "provider_org": "org:minimax",
+      "model": "model:minimax-m4",
+      "provider_model_id": "MiniMax-M4",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:moonshot-kimik31pro",
+      "provider_org": "org:moonshot",
+      "model": "model:kimi-k3.1-pro",
+      "provider_model_id": "kimi-k3.1-pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:volc-glm54",
+      "provider_org": "org:volcengine-ark",
+      "model": "model:glm-5.4",
+      "provider_model_id": "glm-5.4",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
     }
   ],
   "pricing_rules": [
@@ -903,30 +1050,17 @@
       "free_quota_desc": "Batch API 为按量价的 5 折，24 小时内返回"
     },
     {
-      "_key": "rule:zhipu-glm54flash-ondemand",
-      "offer": "offer:zhipu-glm54-flash",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:zhipu-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 0,
-      "output_price_micro": 0,
-      "free_quota_desc": "GLM-5.4-Flash 免费调用"
-    },
-    {
       "_key": "rule:deepseek-v4-ondemand",
       "offer": "offer:deepseek-v4",
       "billing_mode": "on_demand",
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:deepseek-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 4000000,
-      "output_price_micro": 16000000,
-      "cache_hit_input_micro": 1000000
+      "verified_at": "2026-12-04T17:53:59Z",
+      "verified_by": "auto",
+      "input_price_micro": 9000000,
+      "output_price_micro": 27000000,
+      "cache_hit_input_micro": 300000
     },
     {
       "_key": "rule:deepseek-v4-offpeak",
@@ -935,14 +1069,14 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:deepseek-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
+      "verified_at": "2026-12-04T17:50:00Z",
       "verified_by": "manual",
-      "input_price_micro": 4000000,
-      "output_price_micro": 16000000,
-      "cache_hit_input_micro": 1000000,
+      "input_price_micro": 9000000,
+      "output_price_micro": 27000000,
+      "cache_hit_input_micro": 300000,
       "peak_multiplier_micro": 1000000,
       "offpeak_multiplier_micro": 500000,
-      "free_quota_desc": "北京时间 00:30–08:30 为优惠时段，按 5 折计费"
+      "free_quota_desc": "空闲时段为高峰时段价格的 5 折；北京时间周一至周五（不含法定节假日）9:00–12:00、14:00–18:00 为高峰时段，其余时段及周末、法定节假日全天为空闲时段"
     },
     {
       "_key": "rule:deepseek-v4flash-ondemand",
@@ -951,7 +1085,7 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:deepseek-pricing",
-      "verified_at": "2026-12-04T16:56:00Z",
+      "verified_at": "2026-12-04T17:50:00Z",
       "verified_by": "manual",
       "input_price_micro": 2000000,
       "output_price_micro": 8000000,
@@ -964,7 +1098,7 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:deepseek-pricing",
-      "verified_at": "2026-12-04T16:56:00Z",
+      "verified_at": "2026-12-04T17:50:00Z",
       "verified_by": "manual",
       "input_price_micro": 2000000,
       "output_price_micro": 8000000,
@@ -1109,7 +1243,7 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:volcengine-pricing",
-      "verified_at": "2026-12-04T16:56:00Z",
+      "verified_at": "2026-12-04T17:50:00Z",
       "verified_by": "manual",
       "input_price_micro": 3200000,
       "output_price_micro": 16000000,
@@ -1122,7 +1256,7 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:volcengine-pricing",
-      "verified_at": "2026-12-04T16:56:00Z",
+      "verified_at": "2026-12-04T17:50:00Z",
       "verified_by": "manual",
       "input_price_micro": 600000,
       "output_price_micro": 3600000,
@@ -1174,7 +1308,7 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:tencent-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
+      "verified_at": "2026-12-04T17:50:00Z",
       "verified_by": "manual",
       "input_price_micro": 8000000,
       "output_price_micro": 28000000,
@@ -1481,6 +1615,126 @@
       "output_price_micro": 6750000,
       "cache_hit_input_micro": 75000,
       "free_quota_desc": "分组「deepseek-云厂」倍率 0.75；模型倍率 1.5、补全倍率 3、缓存倍率 0.0333（按官方价折算）；充值与开票规则以站点为准"
+    },
+    {
+      "_key": "rule:volc-deepseekv4pro-ondemand",
+      "offer": "offer:volc-deepseekv4pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:volcengine-pricing",
+      "verified_at": "2026-12-04T17:50:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 9000000,
+      "output_price_micro": 27000000,
+      "cache_hit_input_micro": 300000
+    },
+    {
+      "_key": "rule:volc-kimik31pro-ondemand",
+      "offer": "offer:volc-kimik31pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:volcengine-pricing",
+      "verified_at": "2026-12-04T17:50:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 13000000,
+      "output_price_micro": 68000000,
+      "cache_hit_input_micro": 1300000
+    },
+    {
+      "_key": "rule:tencent-kimik31pro-ondemand",
+      "offer": "offer:tencent-kimik31pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:tencent-pricing",
+      "verified_at": "2026-12-04T17:50:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 13000000,
+      "output_price_micro": 68000000,
+      "cache_hit_input_micro": 1300000
+    },
+    {
+      "_key": "rule:tencent-deepseekv4pro-ondemand",
+      "offer": "offer:tencent-deepseekv4pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:tencent-pricing",
+      "verified_at": "2026-12-04T17:58:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 12000000,
+      "output_price_micro": 24000000,
+      "cache_hit_input_micro": 1000000
+    },
+    {
+      "_key": "rule:tencent-deepseekv4pro0813-ondemand",
+      "offer": "offer:tencent-deepseekv4pro0813",
+      "billing_mode": "peak_offpeak",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:tencent-pricing",
+      "verified_at": "2026-12-04T17:58:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 9000000,
+      "output_price_micro": 27000000,
+      "cache_hit_input_micro": 300000,
+      "peak_multiplier_micro": 1000000,
+      "offpeak_multiplier_micro": 500000,
+      "free_quota_desc": "原厂直供；空闲时段 4.5 / 13.5 / 0.15 元（高峰价 5 折）；北京时间周一至周五 9:00–12:00、14:00–18:00 为高峰时段，其余时段及周末为空闲时段"
+    },
+    {
+      "_key": "rule:zhipu-glm53flash-ondemand",
+      "offer": "offer:zhipu-glm53flash",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:zhipu-pricing",
+      "verified_at": "2026-12-04T17:50:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 800000,
+      "output_price_micro": 2800000,
+      "cache_hit_input_micro": 230000
+    },
+    {
+      "_key": "rule:minimax-m4-ondemand",
+      "offer": "offer:minimax-m4",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:minimax-pricing",
+      "verified_at": "2026-12-04T18:00:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 5000000,
+      "output_price_micro": 20000000,
+      "cache_hit_input_micro": 300000
+    },
+    {
+      "_key": "rule:moonshot-kimik31pro-ondemand",
+      "offer": "offer:moonshot-kimik31pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:moonshot-pricing",
+      "verified_at": "2026-12-04T18:00:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 13000000,
+      "output_price_micro": 68000000,
+      "cache_hit_input_micro": 1300000
+    },
+    {
+      "_key": "rule:volc-glm54-ondemand",
+      "offer": "offer:volc-glm54",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:volcengine-pricing",
+      "verified_at": "2026-12-04T18:00:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 8000000,
+      "output_price_micro": 28000000,
+      "cache_hit_input_micro": 2000000
     }
   ],
   "service_attributes": [

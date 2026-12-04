@@ -100,7 +100,7 @@ export function CalculatorPage() {
         (o) =>
           o.status === 'active' &&
           (modelId === ALL_MODELS || o.model.id === modelId) &&
-          supportsModality(scenario, modelId) &&
+          (!scenario.requiresModality || o.model.modalities.includes(scenario.requiresModality)) &&
           (!orgTypes.size || orgTypes.has(o.provider.type)),
       ),
     [modelId, scenario, orgTypes],
@@ -374,7 +374,7 @@ export function CalculatorPage() {
                     <CompareRow label="SLA" values={pickedOffers.map((s) => s.cap.parts.find((p) => p.key === 'sla')?.raw ?? NA)} />
                     <CompareRow label="限流（TPM）" values={pickedOffers.map((s) => s.cap.parts.find((p) => p.key === 'rate_limit')?.raw ?? NA)} />
                     <CompareRow label="上下文窗口" values={pickedOffers.map((s) => s.cap.parts.find((p) => p.key === 'context')?.raw ?? NA)} />
-                    <CompareRow label="部署 / 国内直连 / 可开票" values={pickedOffers.map((s) => `${s.offer.deployment} / ${s.offer.direct_connect_cn ? '是' : '否'} / ${s.offer.invoice_support ? '是' : '否'}`)} />
+                    <CompareRow label="部署 / 国内直连 / 可开票" values={pickedOffers.map((s) => `${s.offer.deployment} / ${s.offer.direct_connect_cn == null ? NA : s.offer.direct_connect_cn ? '是' : '否'} / ${s.offer.invoice_support == null ? NA : s.offer.invoice_support ? '是' : '否'}`)} />
                     <CompareRow label="最后核实" values={pickedOffers.map((s) => (s.cost.lastVerified ? fmtDate(s.cost.lastVerified) : NA))} />
                   </tbody>
                 </table>

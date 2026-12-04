@@ -44,7 +44,12 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
     setSlug(next);
     // 静态页面：切换后同步地址栏，便于分享；/providers/ 下用 ?p= 参数
     if (initialSlug !== undefined) router.push(`/providers/${next}/`);
-    else window.history.replaceState(null, '', `/providers/?p=${encodeURIComponent(next)}`);
+    else {
+      // 基于当前地址修改查询参数，保留部署时的 basePath 前缀
+      const url = new URL(window.location.href);
+      url.searchParams.set('p', next);
+      window.history.replaceState(null, '', url);
+    }
   };
 
   const sym = currency === 'CNY' ? '¥' : '$';

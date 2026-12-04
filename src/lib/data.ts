@@ -64,6 +64,8 @@ export interface PricingRule {
   verified_by: 'auto' | 'manual';
   valid_from: string | null;
   valid_to: string | null;
+  /** 人工锁定：自动采集不会覆盖这条价格 */
+  locked: boolean;
   source: SourceRef;
 }
 
@@ -73,8 +75,8 @@ export interface ServiceAttrs {
   rate_limit_tpm: number | null;
   rate_limit_rpm: number | null;
   p95_latency_ms: number | null;
-  private_deployment: 0 | 1;
-  audit_log: 0 | 1;
+  private_deployment: 0 | 1 | null;
+  audit_log: 0 | 1 | null;
   compliance_notes: string | null;
   verified_at: string | null;
   verified_by: 'auto' | 'manual' | null;
@@ -107,8 +109,8 @@ export interface Offer {
   seed_key: string;
   provider_model_id: string | null;
   deployment: 'public_api' | 'private' | 'hybrid';
-  direct_connect_cn: 0 | 1;
-  invoice_support: 0 | 1;
+  direct_connect_cn: 0 | 1 | null;
+  invoice_support: 0 | 1 | null;
   data_retention: string | null;
   status: 'active' | 'deprecated' | 'stale';
   provider: Provider;

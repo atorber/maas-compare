@@ -29,6 +29,22 @@ const COST_PRESETS = [
   { key: 'batch', label: '高并发批处理 · 500M tokens/月', inM: 500, outM: 150, batch: 0.8, peak: 0 },
 ];
 
+/** 规则字段换算为当前币种的数值（微单位）；Batch 行允许只填 input/output_price_micro，缺 batch_*_micro 时回退 */
+function convertMicro(r: PricingRule | null | undefined, f: MicroField, currency: 'CNY' | 'USD', fx: number): number | null {
+  if (!r) return null;
+  const fallback = f === 'batch_input_micro' ? 'input_price_micro' : f === 'batch_output_micro' ? 'output_price_micro' : null;
+  const raw = r[f] ?? (fallback ? r[fallback] : null);
+  if (raw == null) return null;
+  const cny = r.currency === 'USD' ? raw * (r.fx_rate_micro / MICRO) : raw;
+  return currency === 'CNY' ? cny : cny / fx;
+}
+
+/** 金额（单位：元，不是微单位）按当前币种格式化 */
+function formatYuan(v: number, currency: 'CNY' | 'USD', fx: number): string {
+  const shown = currency === 'CNY' ? v : v / fx;
+  return `${currency === 'CNY' ? '¥' : '$'}${shown.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
+}
+
 export function ComparePage() {
   const { currency, fx } = useCurrency();
   const [keyword, setKeyword] = useState('');
@@ -98,11 +114,7 @@ export function ComparePage() {
     }
   }, [showDiff, selected]);
 
-  useEffect(() => {
-    if (selected.size < 2) setShowDiff(false);
-  }, [selected.size]);
-
-  /** 与搜索词、模型选择无关的筛选条件（供应商类型、直连、开票、SLA、部署方式、计费模式） */
+ /** 与搜索词、模型选择无关的筛选条件（供应商类型、直连、开票、SLA、部署方式、计费模式） */
   const matchFacets = (o: Offer) =>
     (!orgTypes.size || orgTypes.has(o.provider.type)) &&
     (!direct || o.direct_connect_cn === 1) &&
@@ -144,15 +156,7 @@ export function ComparePage() {
   }, [kw, pinned, orgTypes, direct, invoice, slaOnly, deployment, mode]);
 
   /** 规则字段换算为当前币种的数值（微单位）；Batch 行允许只填 input/output_price_micro，缺 batch_*_micro 时回退 */
-  const conv = (r: PricingRule | null | undefined, f: MicroField): number | null => {
-    if (!r) return null;
-    const fallback = f === 'batch_input_micro' ? 'input_price_micro' : f === 'batch_output_micro' ? 'output_price_micro' : null;
-    const raw = r[f] ?? (fallback ? r[fallback] : null);
-    if (raw == null) return null;
-    const v = raw;
-    const cny = r.currency === 'USD' ? v * (r.fx_rate_micro / MICRO) : v;
-    return currency === 'CNY' ? cny : cny / fx;
-  };
+  const conv = (r: PricingRule | null | undefined, f: MicroField) => convertMicro(r, f, currency, fx);
   const sym = currency === 'CNY' ? '¥' : '$';
   const money = (micro: number | null, digits = 2) => (micro == null ? <NullText /> : `${sym}${fmtPrice(micro, digits)}`);
   /** 纯文本版本（用于拼接字符串，避免把 JSX 塞进模板字符串） */
@@ -220,13 +224,15 @@ export function ComparePage() {
       setSortDir(1);
     }
   };
-  const togglePick = (id: number) =>
-    setSelected((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else if (n.size < MAX_PICK) n.add(id);
-      return n;
-    });
+  // 少于 2 条时退出差异对比。放在这里而不是 useEffect 里：effect 会在首次渲染时用空的 selected
+  // 再执行一次，把 ?compare= 链接恢复出来的 showDiff=true 覆盖掉
+  const togglePick = (id: number) => {
+    const n = new Set(selected);
+    if (n.has(id)) n.delete(id);
+    else if (n.size < MAX_PICK) n.add(id);
+    setSelected(n);
+    if (n.size < 2) setShowDiff(false);
+  };
 
   const SortSpan = ({ k, children, className = '' }: { k: SortKey; children: React.ReactNode; className?: string }) => (
     <button
@@ -467,7 +473,7 @@ export function ComparePage() {
           </div>
         </div>
         <div className="flex items-center gap-gutter-sm">
-          <button type="button" className="btn btn-secondary" onClick={() => setSelected(new Set())}>
+          <button type="button" className="btn btn-secondary" onClick={() => { setSelected(new Set()); setShowDiff(false); }}>
             清空
           </button>
           <button type="button" className="btn btn-primary" disabled={selectedOffers.length < 2} onClick={() => setShowDiff(true)}>
@@ -582,7 +588,7 @@ export function ComparePage() {
                         <div className="flex flex-col gap-gutter-xs">
                           <span className={`text-label-md ${sla == null ? 'text-on-surface-variant' : 'text-secondary'}`}>{sla == null ? 'SLA ·' : `SLA ${(sla / MICRO).toFixed(2)}%`}</span>
                           <span className="text-label-md text-on-surface-variant">
-                            {offer.direct_connect_cn ? '直连' : '中转'} · {offer.invoice_support ? '可开票' : '无发票'}
+                            {offer.direct_connect_cn == null ? '未核实' : offer.direct_connect_cn ? '直连' : '中转'} · {offer.invoice_support == null ? '未核实' : offer.invoice_support ? '可开票' : '无发票'}
                           </span>
                         </div>
                       </td>
@@ -738,7 +744,7 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
             {row('SLA 保障', sa?.sla_percent_micro == null ? <NullText>未核实</NullText> : <span className="font-mono text-mono-sm">{(sa.sla_percent_micro / MICRO).toFixed(2)}%</span>)}
             {row('限流 TPM / RPM', sa?.rate_limit_tpm == null && sa?.rate_limit_rpm == null ? <NullText>未核实</NullText> : `${sa?.rate_limit_tpm ? fmtInt(sa.rate_limit_tpm) : NA} / ${sa?.rate_limit_rpm ? fmtInt(sa.rate_limit_rpm) : NA}`)}
             {row('上下文窗口', offer.model.context_window ? fmtInt(offer.model.context_window) : <NullText />)}
-            {row('国内直连 / 可开票', `${offer.direct_connect_cn ? '支持直连' : '不支持'} · ${offer.invoice_support ? '可开票' : '不可开票'}`)}
+            {row('国内直连 / 可开票', `${offer.direct_connect_cn == null ? '未核实' : offer.direct_connect_cn ? '支持直连' : '不支持'} · ${offer.invoice_support == null ? '未核实' : offer.invoice_support ? '可开票' : '不可开票'}`)}
             {row('数据留存', offer.data_retention ?? <NullText />)}
             {row('最后核实日期', <span className="font-mono text-mono-sm text-on-surface-variant">{base ? fmtDate(base.verified_at) : NA}</span>)}
           </dl>
@@ -769,12 +775,7 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
 function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[]; currency: 'CNY' | 'USD'; fx: number; diffOnly: boolean; preset: (typeof COST_PRESETS)[number] }) {
   const sym = currency === 'CNY' ? '¥' : '$';
   const money = (micro: number | null, digits = 2) => (micro == null ? NA : `${sym}${fmtPrice(micro, digits)}`);
-  const conv = (r: PricingRule | null | undefined, f: MicroField): number | null => {
-    if (!r || r[f] == null) return null;
-    const v = r[f]!;
-    const cny = r.currency === 'USD' ? v * (r.fx_rate_micro / MICRO) : v;
-    return currency === 'CNY' ? cny : cny / fx;
-  };
+  const conv = (r: PricingRule | null | undefined, f: MicroField) => convertMicro(r, f, currency, fx);
   const rule = (o: Offer, m: BillingMode) => o.pricing_rules.find((r) => r.billing_mode === m) ?? null;
   const onDemand = (o: Offer) => rule(o, 'on_demand') ?? rule(o, 'peak_offpeak') ?? o.pricing_rules[0] ?? null;
   const minIn = Math.min(...offers.map((o) => conv(onDemand(o), 'input_price_micro') ?? Infinity));
@@ -794,12 +795,20 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
       cells: offers.map((o) => {
         const v = conv(onDemand(o), 'input_price_micro');
         return {
-          v: v == null ? NA : v === minIn ? money(v) : `${money(v)} +${(((v - minIn) / minIn) * 100).toFixed(1)}%`,
+          v: v == null ? NA : v === minIn || !(minIn > 0) ? money(v) : `${money(v)} +${(((v - minIn) / minIn) * 100).toFixed(1)}%`,
           n: v,
         };
       }),
     },
-    { label: '预估月度账单', best: 'min', cells: offers.map((o) => ({ v: costOf(o)?.monthlyCost == null ? NA : `${money(costOf(o)!.monthlyCost)} / 月`, n: costOf(o)?.monthlyCost ?? null })) },
+    {
+      label: '预估月度账单',
+      best: 'min',
+      // monthlyCost 的单位是「元」（见 pricing.ts），不能再按微单位除以 MICRO
+      cells: offers.map((o) => {
+        const c = costOf(o)?.monthlyCost ?? null;
+        return { v: c == null ? NA : `${formatYuan(c, currency, fx)} / 月`, n: c };
+      }),
+    },
     { label: '输出单价', best: 'min', cells: offers.map((o) => price(onDemand(o), 'output_price_micro')) },
     { label: '缓存命中单价', best: 'min', cells: offers.map((o) => price(onDemand(o)?.cache_hit_input_micro != null ? onDemand(o) : rule(o, 'cache'), 'cache_hit_input_micro')) },
   ];
@@ -815,7 +824,7 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
   ];
   const compliance: R[] = [
     { label: 'SLA 服务承诺', cells: offers.map((o) => ({ v: o.service_attributes?.sla_percent_micro == null ? '未核实' : `${(o.service_attributes!.sla_percent_micro! / MICRO).toFixed(2)}%（已核实）` })) },
-    { label: '国内直连 / 可开票', cells: offers.map((o) => ({ v: `${o.direct_connect_cn ? '支持直连' : '不支持'} · ${o.invoice_support ? '可开票' : '不可开票'}` })) },
+    { label: '国内直连 / 可开票', cells: offers.map((o) => ({ v: `${o.direct_connect_cn == null ? '未核实' : o.direct_connect_cn ? '支持直连' : '不支持'} · ${o.invoice_support == null ? '未核实' : o.invoice_support ? '可开票' : '不可开票'}` })) },
     { label: '限流 TPM / 上下文', cells: offers.map((o) => ({ v: `${o.service_attributes?.rate_limit_tpm ? fmtInt(o.service_attributes.rate_limit_tpm) : NA} / ${o.model.context_window ? fmtInt(o.model.context_window) : NA}` })) },
     { label: '数据留存', cells: offers.map((o) => ({ v: o.data_retention ?? NA })) },
   ];

@@ -87,9 +87,16 @@ export function effectivePrices(offer: Offer, inp: UsageInput): EffectiveResult 
     const hitRule = basis.cache_hit_input_micro != null ? basis : cacheRule?.cache_hit_input_micro != null ? cacheRule : onDemand;
     const cacheHit = hitRule ? toCnyMicro(cacheHitRaw, hitRule) : null;
     if (cacheHit != null) {
+      const plain = inP;
       inP = inP * (1 - c) + cacheHit * c;
       usedCache = true;
       if (hitRule && hitRule !== basis) used.add(hitRule);
+      // 未命中的部分写缓存也要付款：按 max(写入价, 输入价) 估算；写入价未核实则按输入价（不计额外成本）
+      const writeRaw = basis.cache_write_micro ?? cacheRule?.cache_write_micro ?? onDemand?.cache_write_micro ?? null;
+      const writeRule = basis.cache_write_micro != null ? basis : cacheRule?.cache_write_micro != null ? cacheRule : onDemand;
+      const write = writeRule ? toCnyMicro(writeRaw, writeRule) : null;
+      if (write != null && write > plain) inP = Math.round(inP + (1 - c) * (write - plain));
+      else if (write == null) notes.push('缓存写入价未核实，未命中部分按输入价计');
     } else {
       notes.push('缓存命中价未核实，未计入缓存收益');
     }
@@ -209,11 +216,10 @@ function componentValue(offer: Offer, key: CapComponent['key']): { v: number | n
       return { v, raw: offer.deployment };
     }
     case 'compliance': {
-      const items: number[] = [offer.invoice_support, offer.direct_connect_cn];
-      if (sa?.audit_log != null) items.push(sa.audit_log);
-      const v = items.reduce((a, b) => a + b, 0) / items.length;
+      const items = [offer.invoice_support, offer.direct_connect_cn, sa?.audit_log ?? null].filter((x): x is 0 | 1 => x != null);
+      const v = items.length ? items.reduce<number>((a, b) => a + b, 0) / items.length : null;
       const on = [offer.invoice_support ? '可开票' : null, offer.direct_connect_cn ? '国内直连' : null, sa?.audit_log ? '审计日志' : null].filter(Boolean) as string[];
-      return { v, raw: on.length ? on.join(' / ') : '均未提供' };
+      return { v, raw: items.length === 0 ? '未核实' : on.length ? on.join(' / ') : '均未提供' };
     }
   }
 }
@@ -289,7 +295,12 @@ export function scoreOffers(offers: Offer[], scenario: Scenario, inputTokensM: n
       if (x.cost.monthlyCost != null && n > 1) costPct = (knownCosts.filter((k) => k >= x.cost.monthlyCost!) .length - 1) / (n - 1);
       else if (x.cost.monthlyCost != null) costPct = 1;
       const capPct = capPcts[i];
-      const value = costPct == null && capPct == null ? null : ((costPct ?? 0) * wCost + (capPct ?? 0) * (1 - wCost)) * 100;
+      // 只对已核实的分量加权并重归一化：缺数据不等于差数据（与 capabilityScores 口径一致）
+      const partsKnown: Array<[number, number]> = [];
+      if (costPct != null) partsKnown.push([costPct, wCost]);
+      if (capPct != null) partsKnown.push([capPct, 1 - wCost]);
+      const wKnown = partsKnown.reduce((a, [, w]) => a + w, 0);
+      const value = wKnown === 0 ? null : (partsKnown.reduce((a, [p, w]) => a + p * w, 0) / wKnown) * 100;
       const premium = x.cost.monthlyCost != null && minCost != null && minCost > 0 ? x.cost.monthlyCost / minCost - 1 : x.cost.monthlyCost != null ? 0 : null;
       return { ...x, costPct, capPct, value, premium };
     })

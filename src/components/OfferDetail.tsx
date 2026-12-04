@@ -40,7 +40,7 @@ export function OfferDetail({ offer }: { offer: Offer }) {
             )}
           </p>
           <p className="text-label-md text-on-surface-variant">
-            {DEPLOYMENT_LABEL[offer.deployment]} · 国内直连 {offer.direct_connect_cn ? '是' : '否'} · 可开票 {offer.invoice_support ? '是' : '否'}
+            {DEPLOYMENT_LABEL[offer.deployment]} · 国内直连 {offer.direct_connect_cn == null ? NA : offer.direct_connect_cn ? '是' : '否'} · 可开票 {offer.invoice_support == null ? NA : offer.invoice_support ? '是' : '否'}
             {offer.data_retention ? ` · 数据留存：${offer.data_retention}` : ''}
           </p>
           {offer.provider.notes && <p className="max-w-2xl text-label-md text-on-surface-variant">{offer.provider.notes}</p>}
@@ -149,8 +149,8 @@ export function OfferDetail({ offer }: { offer: Offer }) {
                 {sa.sla_scope_note && <Row k="SLA 口径" v={<span className="text-label-md">{sa.sla_scope_note}</span>} />}
                 <Row k="限流" v={sa.rate_limit_tpm == null && sa.rate_limit_rpm == null ? null : `${sa.rate_limit_tpm == null ? NA : fmtInt(sa.rate_limit_tpm) + ' TPM'} / ${sa.rate_limit_rpm == null ? NA : fmtInt(sa.rate_limit_rpm) + ' RPM'}`} />
                 <Row k="P95 延迟" v={sa.p95_latency_ms == null ? null : `${sa.p95_latency_ms} ms`} />
-                <Row k="私有化部署" v={sa.private_deployment ? '支持' : '不支持'} />
-                <Row k="审计日志" v={sa.audit_log ? '提供' : '不提供'} />
+                <Row k="私有化部署" v={sa.private_deployment == null ? NA : sa.private_deployment ? '支持' : '不支持'} />
+                <Row k="审计日志" v={sa.audit_log == null ? NA : sa.audit_log ? '提供' : '不提供'} />
                 <Row k="数据留存" v={offer.data_retention} />
                 {sa.compliance_notes && <Row k="合规说明" v={<span className="text-label-md">{sa.compliance_notes}</span>} />}
                 <div className="flex items-center gap-gutter-xs border-t border-line pt-gutter-sm text-label-md text-muted">
@@ -269,6 +269,11 @@ function RuleCard({ rule }: { rule: PricingRule }) {
       <div className="mt-gutter-sm flex items-center justify-between gap-gutter-sm text-label-md text-muted">
         <span className="flex items-center gap-gutter-xs">
           核实 {fmtDate(rule.verified_at)} <VerifiedBadge verifiedBy={rule.verified_by} />
+          {rule.locked && (
+            <span className="badge badge-neutral" title="人工锁定：自动采集不会覆盖这条价格">
+              已锁定
+            </span>
+          )}
         </span>
         <SourceLink url={rule.source.url} publisher={rule.source.publisher} />
       </div>

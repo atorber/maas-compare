@@ -1,6 +1,7 @@
 name: Collect pricing
 
-# 定时采集：JSON → SQLite → Worker（抓取/提取/熔断/幂等写）→ 回写 JSON → 有变化则提交，提交会触发 deploy 工作流
+# 定时采集：JSON → SQLite → Worker（抓取/提取/熔断/幂等写）→ 回写 JSON → 有变化则提交，并显式触发 deploy 工作流
+# （GITHUB_TOKEN 推送的提交不会触发 push 事件，所以提交之后要用 gh workflow run 调起 deploy）
 on:
   schedule:
     - cron: '0 1,13 * * *' # 每天 UTC 01:00 / 13:00（北京时间 09:00 / 21:00）
@@ -8,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # 用于 gh workflow run 触发 deploy
 
 concurrency:
   group: collect
@@ -26,14 +28,26 @@ jobs:
       - name: Rebuild SQLite from JSON
         run: npm run db:reset && npm run db:migrate && npm run db:import
       - name: Run worker
+        id: collect
         run: npm run collect
       - name: Commit data changes
+        id: commit
+        # 采集全部失败时 collect 以非零退出，但 state.json 已写成 stale —— 这正是需要提交、让站点显示异常的状态；
+        # 前面的安装/建库步骤失败时本步骤会被跳过（collect 未运行，data/ 不会有变化）。
+        if: always() && steps.collect.conclusion != 'skipped'
         run: |
           if git diff --quiet -- data/; then
-            echo "No data changes"; exit 0
+            echo "No data changes"; exit 0;
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/seed.json data/history/change_events.json data/worker/state.json
           git commit -m "chore(data): 价格采集更新 $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      - name: Trigger deploy
+        if: steps.commit.outputs.pushed == 'true'
+        run: gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
+        env:
+          GH_TOKEN: ${{ github.token }}

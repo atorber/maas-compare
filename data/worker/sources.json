@@ -13,40 +13,64 @@
     }
   },
   {
-    "source": "src:aliyun-pricing",
-    "provider_org": "org:aliyun-bailian",
+    "source": "src:deepseek-pricing",
+    "provider_org": "org:deepseek",
     "adapter": "html_table",
-    "url": "https://help.aliyun.com/zh/model-studio/model-pricing",
-    "enabled": false,
+    "url": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing",
+    "enabled": true,
+    "header_rows": 1,
+    "layout": "columns",
+    "row_fields": {
+      "input_price_micro": ["输入（缓存未命中）"],
+      "output_price_micro": ["输出"],
+      "cache_hit_input_micro": ["输入（缓存命中）"]
+    },
+    "row_filter": "高峰",
+    "model_strip": "\\(\\d+\\)$"
+  },
+  {
+    "source": "src:volcengine-pricing",
+    "provider_org": "org:volcengine-ark",
+    "adapter": "markdown_table",
+    "url": "https://docs.volcengine.com/docs/zh/ark/model-pricing.md",
+    "enabled": true,
+    "section": "在线推理（常规）",
+    "model_strip": "\\s+(正式版|经济版|极速版|优先版)$",
     "columns": {
-      "model": ["模型 ID"],
-      "input_price_micro": ["输入单价"],
-      "output_price_micro": ["输出单价"],
-      "cache_hit_input_micro": ["缓存命中输入单价"]
+      "model": ["模型名称"],
+      "input_price_micro": ["输入(非音频)"],
+      "output_price_micro": ["输出"],
+      "cache_hit_input_micro": ["缓存命中(非音频)"]
     }
   },
   {
     "source": "src:minimax-pricing",
     "provider_org": "org:minimax",
     "adapter": "html_table",
-    "enabled": false,
+    "url": "https://platform.minimaxi.com/document/price",
+    "enabled": true,
     "columns": {
       "model": ["模型"],
-      "input_price_micro": ["输入价格", "输入"],
-      "output_price_micro": ["输出价格", "输出"],
+      "input_price_micro": ["输入价格"],
+      "output_price_micro": ["输出价格"],
       "cache_hit_input_micro": ["缓存读取", "缓存命中"]
     }
   },
   {
-    "source": "src:gongji-pricing",
-    "provider_org": "org:gongji",
+    "source": "src:tencent-pricing",
+    "provider_org": "org:tencent",
     "adapter": "html_table",
-    "enabled": false,
+    "url": "https://cloud.tencent.com/document/product/1823/130055",
+    "enabled": true,
+    "header_rows": 1,
+    "table_index": 0,
+    "model_carry": true,
+    "skip_rows_where": { "column": "峰谷计费", "contains": "空闲时段" },
     "columns": {
-      "model": ["模型名称"],
-      "input_price_micro": ["输入"],
-      "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["输入缓存"]
+      "model": ["model（调用参数）"],
+      "input_price_micro": ["推理输入"],
+      "output_price_micro": ["推理输出"],
+      "cache_hit_input_micro": ["缓存命中"]
     }
   }
 ]

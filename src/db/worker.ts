@@ -14,7 +14,7 @@ import type { MicroField, WorkerStateEntry } from './seed';
  *   - 新值为 NULL 时写入 NULL（页面显示"未核实"），不沿用旧值。
  */
 
-export type SourceAdapter = 'html_table' | 'json';
+export type SourceAdapter = 'html_table' | 'markdown_table' | 'json';
 export type FactField = MicroField | 'model';
 export type CellKind = 'multiplier' | 'percent';
 
@@ -33,6 +33,24 @@ export interface WorkerSourceConfig {
   billing_mode?: string;
   /** html_table：表头别名 → 字段 */
   columns?: Partial<Record<FactField, string[]>>;
+  /** html_table：只解析页面中第 N 张表（0 起），用于同页含多地域/多品类表格的页面。默认解析全部 */
+  table_index?: number;
+  /** html_table：模型单元格为空时沿用上一行的模型名（rowspan/续行，如 峰谷计费 的第二行） */
+  model_carry?: boolean;
+  /** html_table：某列表头含 column 文本且单元格含 contains 文本的行整行跳过（如 峰谷计费=空闲时段） */
+  skip_rows_where?: { column: string; contains: string };
+  /** html_table：表头行数。1 = 首行即表头（允许 <td> 表头）；≥2 = 合并前 N 行（自动展开 colspan）。默认取首个含 <th> 的行 */
+  header_rows?: number;
+  /** html_table：表布局。columns = 转置表（模型在表头列，指标在行首），默认 rows（模型一行） */
+  layout?: 'rows' | 'columns';
+  /** layout=columns：行首指标文本（includes 匹配）→ 字段 */
+  row_fields?: Partial<Record<MicroField, string[]>>;
+  /** layout=columns：只保留行首（非模型列）含该文本的行，例如 "高峰时段" */
+  row_filter?: string;
+  /** 从模型文本中去掉脚注的正则，例如 "\\(\\d+\\)$" 把 "deepseek-flash(1)" 变成 "deepseek-flash" */
+  model_strip?: string;
+  /** markdown_table：只解析所在小节标题（如 "## 在线推理（常规）"）含该文本的表 */
+  section?: string;
   /** json：列表路径（点路径），例如 "data" */
   list_path?: string;
   /** json：字段路径，例如 { model: "id", input_price_micro: "input" } */
@@ -52,6 +70,10 @@ export interface Fact {
   modelText: string;
   field: MicroField;
   valueMicro: number | null;
+  /** 单元格有内容但无法解析为价格（如"价格面议"）：不是"暂不支持"这类明确的空值，视为页面改版信号，整源不写入 */
+  unparsed?: boolean;
+  /** 原始单元格文本，仅用于错误提示 */
+  raw?: string;
 }
 
 export interface FactChange {
@@ -66,6 +88,8 @@ export interface SourceResult {
   status: 'ok' | 'stale';
   factCount: number;
   changes: FactChange[];
+  /** 命中已人工锁定（pricing_rules.locked = 1）规则而被跳过的事实数 */
+  locked: number;
   error?: string;
 }
 
@@ -77,6 +101,7 @@ export interface WorkerDeps {
 
 const UA = 'maas-compare/0.1 (+read-only pricing aggregator; respects robots.txt)';
 const DEFAULT_MODEL_HEADERS = ['模型', '模型名称', 'Model', '模型 ID', '模型ID'];
+const ZERO_WIDTH = /[\u200B-\u200D\uFEFF]/g;
 
 /* ---------- 抓取 ---------- */
 
@@ -148,11 +173,12 @@ async function renderWithPlaywright(url: string, timeoutMs: number): Promise<Fet
 }
 
 async function fetchSource(cfg: WorkerSourceConfig, url: string, deps: WorkerDeps): Promise<FetchResponse> {
+  // 渲染模式同样先过 robots：robots.txt 约束的是抓取行为，与是否用浏览器渲染无关
+  const robots = deps.robots ?? isAllowedByRobots;
+  if (!(await robots(url))) throw new Error('robots.txt 禁止抓取该路径');
   const fetcher = deps.fetcher ?? defaultFetcher;
   if (cfg.render && deps.fetcher) return fetcher(url);
   if (cfg.render) return renderWithPlaywright(url, cfg.timeout_ms ?? 30_000);
-  const robots = deps.robots ?? isAllowedByRobots;
-  if (!(await robots(url))) throw new Error('robots.txt 禁止抓取该路径');
   const res = await fetcher(url);
   if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
   return res;
@@ -168,54 +194,136 @@ export function decodeEntities(s: string): string {
   });
 }
 export function stripTags(html: string): string {
-  return decodeEntities(html.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(html.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(ZERO_WIDTH, '').replace(/\s+/g, ' ').trim();
 }
 
+const EMPTY_CELL_RE = /^([-–—]+|暂不支持|不支持|不适用|无|n\/a|待定|暂无)$/i;
+/** 规范化单元格文本：去掉零宽字符与全部空白。 */
+const normCell = (text: string) => text.replace(ZERO_WIDTH, '').replace(/\s+/g, '').trim();
+
 /**
- * 单元格文本 → 微单位整数。元/百万 tokens → ×1e6；"3 折" → 0.3×1e6（multiplier）；"99.9%" → ×1e6（percent）。
- * 无法识别（"--"、"暂不支持"、空）→ null。
+ * 明确的"没有值"：空、"--"、"暂不支持"、"无"、"n/a"、"待定"、"暂无"。
+ * 只有这一类才允许把报价字段写成 NULL；有内容但解析不出来的单元格不算（见 parseCellMicro → unparsed）。
  */
-export function parseCellMicro(text: string, kind?: CellKind): number | null {
-  const raw = text.replace(/\s+/g, '').trim();
-  if (!raw || /^[-–—]+$/u.test(raw) || /^(暂不支持|无|n\/a|待定|暂无)$/i.test(raw)) return null;
-  const zh = /^(\d+(?:\.\d+)?)折$/u.exec(raw);
-  if (zh) return Math.round(parseFloat(zh[1]) * 100_000);
-  const m = /[¥$￥]?\s*(\d[\d,]*(?:\.\d+)?)\s*(百万tokens\/1m|\/1m|\/百万tokens|百万tokens)?\s*(x|×)?\s*(%|％)?/i.exec(raw);
+export function isExplicitEmpty(text: string): boolean {
+  const raw = normCell(text);
+  return !raw || EMPTY_CELL_RE.test(raw);
+}
+
+interface CellNumber {
+  num: number;
+  /** 计价单位：'K' = 元/千 tokens，'M' = 元/百万 tokens（缺省） */
+  unit: 'K' | 'M';
+  multiplier: boolean;
+  percent: boolean;
+}
+const CELL_NUMBER_RE = /[¥$￥]?(\d[\d,]*(?:\.\d+)?)(?:元)?(?:\/)?(百万tokens(?:\/1m)?|1m|百万tokens|千tokens|1k)?(x|×)?(%|％)?/i;
+function matchCellNumber(raw: string): CellNumber | null {
+  const m = CELL_NUMBER_RE.exec(raw);
   if (!m || m[1] == null) return null;
   const num = parseFloat(m[1].replace(/,/g, ''));
   if (!Number.isFinite(num)) return null;
-  if (kind === 'multiplier' || m[3]) return Math.round(num * 1_000_000);
-  if (kind === 'percent' || m[4]) return Math.round(num * 1_000_000);
-  return Math.round(num * 1_000_000);
+  return { num, unit: m[2] && /千|1k/i.test(m[2]) ? 'K' : 'M', multiplier: m[3] != null, percent: m[4] != null };
+}
+
+/**
+ * 单元格文本 → 微单位整数。元/百万 tokens → ×1e6；元/千 tokens → ×1e3；"免费" → 0；
+ * "3 折" → 0.3×1e6（multiplier）；"99.9%" → ×1e6（percent）。
+ * 明确的空值（"--"、"暂不支持"、空）→ null；有内容但无法识别 → null（调用方用 isExplicitEmpty 区分两者）。
+ */
+export function parseCellMicro(text: string, kind?: CellKind): number | null {
+  const raw = normCell(text);
+  if (isExplicitEmpty(text)) return null;
+  if (/免费$/u.test(raw)) return 0;
+  const zh = /^(\d+(?:\.\d+)?)折$/u.exec(raw);
+  if (zh) return Math.round(parseFloat(zh[1]) * 100_000);
+  const m = matchCellNumber(raw);
+  if (!m) return null;
+  if (kind === 'multiplier' || m.multiplier) return Math.round(m.num * 1_000_000);
+  if (kind === 'percent' || m.percent) return Math.round(m.num * 1_000_000);
+  return Math.round(m.num * (m.unit === 'K' ? 1_000 : 1_000_000));
+}
+
+/**
+ * json 适配器用：把字符串还原成"元/百万 tokens"的裸数值（"8.5" → 8.5，"8.5元" → 8.5，"8元/千tokens" → 0.008），
+ * 单位换算交给 unit_scale。之前直接复用 parseCellMicro 会把字符串值再放大 1e6。
+ */
+export function parsePlainNumber(text: string): number | null {
+  const raw = normCell(text);
+  if (isExplicitEmpty(text)) return null;
+  if (/免费$/u.test(raw)) return 0;
+  const m = matchCellNumber(raw);
+  return m ? m.num * (m.unit === 'K' ? 1e-3 : 1) : null;
 }
 
 interface ParsedTable {
-  headers: string[];
-  rows: string[][];
+  /** 展开 colspan/rowspan 后的单元格网格（各行等长） */
+  grid: string[][];
+  /** 每行是否含 <th> */
+  hasTh: boolean[];
+}
+/** 把一段 <table> HTML 解析成展开 colspan/rowspan 后的单元格网格。 */
+function buildGrid(tableHtml: string): ParsedTable {
+  const grid: string[][] = [];
+  const hasTh: boolean[] = [];
+  /** rowspan 结转：carry[目标行号][列号] = 文本 */
+  const carry: Array<Record<number, string>> = [];
+  const rowRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+  let r: RegExpExecArray | null;
+  let ri = 0;
+  while ((r = rowRe.exec(tableHtml))) {
+    const held = carry[ri] ?? {};
+    const row: string[] = [];
+    let ci = 0;
+    const cellRe = /<t(h|d)\b([^>]*)>([\s\S]*?)<\/t\1>/gi;
+    let c: RegExpExecArray | null;
+    while ((c = cellRe.exec(r[1]))) {
+      while (held[ci] != null) { row[ci] = held[ci]; ci++; }
+      const text = stripTags(c[3]);
+      const cs = Number(/colspan="?(\d+)/i.exec(c[2])?.[1] ?? 1);
+      const rs = Number(/rowspan="?(\d+)/i.exec(c[2])?.[1] ?? 1);
+      for (let k = 0; k < cs; k++) {
+        row[ci + k] = text;
+        for (let k2 = 1; k2 < rs; k2++) (carry[ri + k2] ??= {})[ci + k] = text;
+      }
+      ci += cs;
+    }
+    while (held[ci] != null) { row[ci] = held[ci]; ci++; }
+    if (row.length) { hasTh[grid.length] = /<th\b/i.test(r[1]); grid.push(row); }
+    ri++;
+  }
+  return { grid, hasTh };
 }
 function extractTables(html: string): ParsedTable[] {
   const out: ParsedTable[] = [];
   const tableRe = /<table\b[^>]*>([\s\S]*?)<\/table>/gi;
   let t: RegExpExecArray | null;
-  while ((t = tableRe.exec(html))) {
-    const headers: string[] = [];
-    const rows: string[][] = [];
-    const rowRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
-    let r: RegExpExecArray | null;
-    while ((r = rowRe.exec(t[1]))) {
-      const cells = [...r[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => stripTags(c[1]));
-      if (!cells.length) continue;
-      if (/<th\b/i.test(r[1]) && !headers.length) headers.push(...cells);
-          else rows.push(cells);
-        }
-    if (headers.length && rows.length) out.push({ headers, rows });
-  }
+  while ((t = tableRe.exec(html))) out.push(buildGrid(t[1]));
   return out;
+}
+
+/** 取表头并返回数据区起始行号。header_rows≥1 时合并前 N 行；否则取首个含 <th> 的行。 */
+function splitHeaderData(cfg: WorkerSourceConfig, t: ParsedTable): { header: string[]; dataStart: number } | null {
+  if (cfg.header_rows != null) {
+    const n = Math.max(1, cfg.header_rows);
+    if (t.grid.length < n) return null;
+    const merged: string[] = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < t.grid[i].length; j++) {
+        const cell = t.grid[i][j];
+        if (cell == null || cell === '') continue;
+        merged[j] = merged[j] ? `${merged[j]} ${cell}` : cell;
+      }
+    }
+    return { header: merged, dataStart: n };
+  }
+  const hi = t.hasTh.findIndex(Boolean);
+  return hi >= 0 ? { header: t.grid[hi], dataStart: hi + 1 } : null;
 }
 
 function headerIndex(headers: string[], aliases: string[] | undefined): number {
   const list = aliases ?? [];
-  const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+  const norm = (s: string) => s.replace(ZERO_WIDTH, '').replace(/\s+/g, '').toLowerCase();
   for (const a of list) {
     const i = headers.findIndex((h) => norm(h) === norm(a));
     if (i >= 0) return i;
@@ -229,6 +337,37 @@ function headerIndex(headers: string[], aliases: string[] | undefined): number {
 
 function getByPath(obj: unknown, path: string): unknown {
   return path.split('.').reduce<unknown>((acc, k) => (acc != null && typeof acc === 'object' ? (acc as Record<string, unknown>)[k] : undefined), obj);
+}
+
+/** Markdown 单元格清洗：去零宽字符、<br> → 空格、`\-`→`-`、`\|`→`|`。 */
+function cleanMarkdownCell(s: string): string {
+  return s.replace(ZERO_WIDTH, '').replace(/<br\s*\/?>/gi, ' ').replace(/\\\|/g, '|').replace(/\\-/g, '-').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+/** 解析 Markdown 管道表，返回每张表的小节标题、表头行、数据行（跳过 `|---|` 分隔行）。 */
+function parseMarkdownTables(md: string): { section: string; header: string[]; rows: string[][] }[] {
+  const out: { section: string; header: string[]; rows: string[][] }[] = [];
+  const lines = md.split(/\r?\n/);
+  let section = '';
+  let i = 0;
+  const toCells = (ln: string) => ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cleanMarkdownCell);
+  while (i < lines.length) {
+    const line = lines[i];
+    const h = /^#{1,6}\s+(.*)$/.exec(line.trim());
+    if (h) { section = h[1].trim(); i++; continue; }
+    if (!line.trim().startsWith('|')) { i++; continue; }
+    const block: string[] = [];
+    while (i < lines.length && lines[i].trim().startsWith('|')) { block.push(lines[i]); i++; }
+    if (block.length < 2) continue;
+    const header = toCells(block[0]);
+    const rows: string[][] = [];
+    for (let k = 1; k < block.length; k++) {
+      const cells = toCells(block[k]);
+      if (cells.every((c) => /^:?-{3,}:?$/.test(c))) continue;
+      rows.push(cells);
+    }
+    if (header.length && rows.length) out.push({ section, header, rows });
+  }
+  return out;
 }
 
 /** 从页面/接口文本中提取事实（不访问数据库）。 */
@@ -252,29 +391,120 @@ export function extractFacts(cfg: WorkerSourceConfig, text: string): Fact[] {
       for (const [field, p] of Object.entries(fields)) {
         if (field === 'model' || !isMicroField(field) || !p) continue;
         const v = getByPath(item, p);
-        const n = typeof v === 'number' ? v : typeof v === 'string' ? parseCellMicro(v) : null;
-        facts.push({ modelText: String(modelText), field, valueMicro: n == null ? null : Math.round(n * scale * 1_000_000) });
+        if (v === undefined || v === null) {
+          facts.push({ modelText: String(modelText), field, valueMicro: null });
+          continue;
+        }
+        const n = typeof v === 'number' ? (Number.isFinite(v) ? v : null) : typeof v === 'string' ? parsePlainNumber(v) : null;
+        facts.push({
+          modelText: String(modelText),
+          field,
+          valueMicro: n == null ? null : Math.round(n * scale * 1_000_000),
+          unparsed: n == null && (typeof v !== 'string' || !isExplicitEmpty(v)),
+          raw: typeof v === 'string' ? v : undefined,
+        });
+      }
+    }
+    return facts;
+  }
+  if (cfg.adapter === 'markdown_table') {
+    const cols = cfg.columns ?? {};
+    const stripModel = cfg.model_strip ? new RegExp(cfg.model_strip, 'g') : null;
+    const cleanModel = (s: string) => (stripModel ? s.replace(stripModel, '').trim() : s.trim());
+    for (const { section, header, rows } of parseMarkdownTables(text)) {
+      if (cfg.section && !section.includes(cfg.section)) continue;
+      const mi = headerIndex(header, cols.model ?? DEFAULT_MODEL_HEADERS);
+      if (mi < 0) continue;
+      const idx: Partial<Record<MicroField, number>> = {};
+      for (const f of MICRO_FIELD_LIST) {
+        const i = headerIndex(header, cols[f]);
+        if (i >= 0 && i !== mi) idx[f] = i;
+      }
+      if (!Object.keys(idx).length) continue;
+      for (const row of rows) {
+        const modelText = cleanModel(row[mi] ?? '');
+        if (!modelText) continue;
+        for (const [f, i] of Object.entries(idx) as Array<[MicroField, number]>) {
+          const cell = row[i];
+          if (cell == null || cell === '') continue;
+          const valueMicro = parseCellMicro(cell, f.endsWith('multiplier_micro') ? 'multiplier' : undefined);
+          facts.push({ modelText, field: f, valueMicro, unparsed: valueMicro == null && !isExplicitEmpty(cell), raw: cell });
+        }
       }
     }
     return facts;
   }
   const cols = cfg.columns ?? {};
-  const tables = extractTables(text);
-  for (const { headers, rows } of tables) {
-    const mi = headerIndex(headers, cols.model ?? DEFAULT_MODEL_HEADERS);
+  const stripModel = cfg.model_strip ? new RegExp(cfg.model_strip, 'g') : null;
+  const cleanModel = (s: string) => (stripModel ? s.replace(stripModel, '').trim() : s.trim());
+  const allTables = extractTables(text);
+  const tables = cfg.table_index != null ? allTables.slice(cfg.table_index, cfg.table_index + 1) : allTables;
+
+  if (cfg.layout === 'columns') {
+    const rowFields = cfg.row_fields ?? {};
+    const normLbl = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+    for (const t of tables) {
+      const hd = splitHeaderData(cfg, t);
+      if (!hd || hd.header.length < 2) continue;
+      const labelNorm = normLbl(hd.header[0] ?? '');
+      // 模型列：跳过与首个标签列相同的「模型」合并列（如 deepseek 转置表 header=模型/模型/模型/deepseek-flash/deepseek-v4-pro）
+      const modelCols: Array<{ index: number; text: string }> = [];
+      for (let i = 1; i < hd.header.length; i++) {
+        const h = hd.header[i];
+        if (!h) continue;
+        if (labelNorm && normLbl(h) === labelNorm) continue;
+        modelCols.push({ index: i, text: cleanModel(h) });
+      }
+      if (!modelCols.length) continue;
+      const firstModelIdx = modelCols[0].index;
+      for (let ri = hd.dataStart; ri < t.grid.length; ri++) {
+        const row = t.grid[ri];
+        const label = row.slice(0, firstModelIdx).filter((x) => x != null && x !== '').join(' ');
+        // 行标签去空白后再匹配（<br>/合并列会产生空格，如 "百万tokens输入 （缓存未命中） 空闲时段"）
+        const labelKey = normLbl(label);
+        if (cfg.row_filter && !labelKey.includes(normLbl(cfg.row_filter))) continue;
+        let field: MicroField | null = null;
+        for (const f of MICRO_FIELD_LIST) {
+          const aliases = rowFields[f];
+          if (aliases && aliases.some((a) => labelKey.includes(normLbl(a)))) { field = f; break; }
+        }
+        if (!field) continue;
+        for (const mc of modelCols) {
+          const cell = row[mc.index];
+          if (!mc.text || cell == null || cell === '') continue;
+          const valueMicro = parseCellMicro(cell, field.endsWith('multiplier_micro') ? 'multiplier' : undefined);
+          facts.push({ modelText: mc.text, field, valueMicro, unparsed: valueMicro == null && !isExplicitEmpty(cell), raw: cell });
+        }
+      }
+    }
+    return facts;
+  }
+
+  for (const t of tables) {
+    const hd = splitHeaderData(cfg, t);
+    if (!hd) continue;
+    const mi = headerIndex(hd.header, cols.model ?? DEFAULT_MODEL_HEADERS);
     if (mi < 0) continue;
     const idx: Partial<Record<MicroField, number>> = {};
     for (const f of MICRO_FIELD_LIST) {
-      const i = headerIndex(headers, cols[f]);
+      const i = headerIndex(hd.header, cols[f]);
       if (i >= 0 && i !== mi) idx[f] = i;
     }
     if (!Object.keys(idx).length) continue;
-    for (const row of rows) {
-      const modelText = row[mi];
+    const skip = cfg.skip_rows_where ? headerIndex(hd.header, [cfg.skip_rows_where.column]) : -1;
+    let carried = '';
+    for (let ri = hd.dataStart; ri < t.grid.length; ri++) {
+      const row = t.grid[ri];
+      const modelText = cleanModel(row[mi] ?? '') || (cfg.model_carry ? carried : '');
       if (!modelText) continue;
+      carried = modelText;
+      if (skip >= 0 && (row[skip] ?? '').includes(cfg.skip_rows_where!.contains)) continue;
       for (const [f, i] of Object.entries(idx) as Array<[MicroField, number]>) {
         const cell = row[i];
-        facts.push({ modelText, field: f, valueMicro: cell == null ? null : parseCellMicro(cell, f.endsWith('multiplier_micro') ? 'multiplier' : undefined) });
+        // 行比表头短（合并单元格等）：该列没有数据，不产生事实，避免把现有价格写成 NULL
+        if (cell == null || cell === '') continue;
+        const valueMicro = parseCellMicro(cell, f.endsWith('multiplier_micro') ? 'multiplier' : undefined);
+        facts.push({ modelText, field: f, valueMicro, unparsed: valueMicro == null && !isExplicitEmpty(cell), raw: cell });
       }
     }
   }
@@ -312,11 +542,11 @@ function resolveFacts(db: DB, cfg: WorkerSourceConfig, facts: Fact[]): { resolve
   return { resolved, unresolved: facts.length - resolved.length };
 }
 
-type RuleValueRow = { offer_id: number; seed_key: string; v: number | null };
+type RuleValueRow = { offer_id: number; seed_key: string; v: number | null; locked: number };
 
 export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: WorkerDeps = {}): Promise<SourceResult> {
   const now = deps.now ?? nowUtc;
-  const result: SourceResult = { source: cfg.source, status: 'stale', factCount: 0, changes: [] };
+  const result: SourceResult = { source: cfg.source, status: 'stale', factCount: 0, changes: [], locked: 0 };
   const src = db.prepare<[string], { id: number; url: string; min_facts: number; shrink_tolerance: number; last_fact_count: number | null }>(`SELECT id, url, min_facts, shrink_tolerance, last_fact_count FROM source_references WHERE seed_key = ?`).get(cfg.source);
   const fail = (err: unknown): SourceResult => {
     const msg = (err instanceof Error ? err.message : String(err)).slice(0, 500);
@@ -332,6 +562,10 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
     const res = await fetchSource(cfg, url, deps);
     const facts = extractFacts(cfg, res.text);
     result.factCount = facts.length;
+    const unparsed = facts.filter((f) => f.unparsed);
+    if (unparsed.length) {
+      throw new Error(`${unparsed.length} 个单元格有内容但无法解析为价格（如"${unparsed[0].raw ?? ''}"），疑似页面改版或列映射需要更新，本次不写入`);
+    }
     if (facts.length < src.min_facts) throw new Error(`事实数 ${facts.length} 低于 minFacts ${src.min_facts}，疑似页面改版`);
     if (src.last_fact_count != null && facts.length < Math.floor(src.last_fact_count * src.shrink_tolerance)) {
       throw new Error(`事实数骤降：${facts.length} < ${Math.floor(src.last_fact_count * src.shrink_tolerance)}（上次 ${src.last_fact_count} × ${src.shrink_tolerance}）`);
@@ -346,7 +580,7 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
     const getRule = (f: MicroField): ((id: number) => RuleValueRow | undefined) => {
       let s = ruleStmts.get(f);
       if (!s) {
-        s = db.prepare<[number], RuleValueRow>(`SELECT offer_id, seed_key, ${f} AS v FROM pricing_rules WHERE id = ?`);
+        s = db.prepare<[number], RuleValueRow>(`SELECT offer_id, seed_key, locked, ${f} AS v FROM pricing_rules WHERE id = ?`);
         ruleStmts.set(f, s);
       }
       return s.get.bind(s);
@@ -369,6 +603,11 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
     db.transaction(() => {
       for (const f of resolved) {
         const rule = getRule(f.field)(f.ruleId);
+        if (rule?.locked) {
+          // 人工锁定：不更新价格、不记事件、不写快照（解锁后仍以锁定前的快照为基准比较）
+          result.locked++;
+          continue;
+        }
         const snap = snapshot.get(f.ruleId, f.field);
         const old = snap ? (snap.value == null ? null : Number(snap.value)) : rule ? rule.v : null;
         if (old !== f.valueMicro) {
@@ -389,9 +628,14 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
   }
 }
 
+/** 来源是否启用：只有显式 enabled: true 才会运行（缺省视为关闭，与 README 约定一致）。 */
+export function isSourceEnabled(cfg: WorkerSourceConfig): boolean {
+  return cfg.enabled === true;
+}
+
 /** 并发运行所有启用的来源；单个来源失败只影响自身。 */
 export async function runWorker(db: DB, configs: WorkerSourceConfig[], deps: WorkerDeps = {}): Promise<SourceResult[]> {
-  const enabled = configs.filter((c) => c.enabled !== false);
+  const enabled = configs.filter(isSourceEnabled);
   return Promise.all(enabled.map((cfg) => processSource(db, cfg, deps)));
 }
 

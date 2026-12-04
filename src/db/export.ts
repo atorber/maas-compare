@@ -115,7 +115,7 @@ export function buildSeedFromDb(
   });
 
   const cols = MICRO_FIELDS.join(', ');
-  const rules = db.prepare<[], Json>(`SELECT id, seed_key, offer_id, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to FROM pricing_rules ORDER BY id`).all().map((r) => {
+  const rules = db.prepare<[], Json>(`SELECT id, seed_key, offer_id, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, locked FROM pricing_rules ORDER BY id`).all().map((r) => {
     const out: Json = {
       _key: r.seed_key,
       offer: offerKey2.get(Number(r.offer_id))?.seed_key ?? '',
@@ -126,6 +126,7 @@ export function buildSeedFromDb(
       verified_at: r.verified_at,
       verified_by: r.verified_by,
     };
+    if (Number(r.locked)) out.locked = true;
     if (r.unit !== 'per_1m_tokens') out.unit = r.unit;
     if (r.tier_min_tokens != null) out.tier_min_tokens = r.tier_min_tokens;
     if (r.tier_max_tokens != null) out.tier_max_tokens = r.tier_max_tokens;
@@ -275,7 +276,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
   };
 
   const cols = MICRO_FIELDS.join(', ');
-  const ruleStmt = db.prepare<[number], Json>(`SELECT id, seed_key, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, verified_at, verified_by, valid_from, valid_to, source_id FROM pricing_rules WHERE offer_id = ?`);
+  const ruleStmt = db.prepare<[number], Json>(`SELECT id, seed_key, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, verified_at, verified_by, valid_from, valid_to, locked, source_id FROM pricing_rules WHERE offer_id = ?`);
   const attrStmt = db.prepare<[number], Json>(`SELECT sla_percent_micro, sla_scope_note, rate_limit_tpm, rate_limit_rpm, p95_latency_ms, private_deployment, audit_log, compliance_notes, verified_at, verified_by, source_id FROM service_attributes WHERE offer_id = ?`);
   const offerRows = db
     .prepare<[], Json>(`SELECT o.id, o.seed_key, o.provider_model_id, o.deployment, o.direct_connect_cn, o.invoice_support, o.data_retention, o.status, o.provider_org_id, o.model_id FROM offers o ORDER BY o.id`)
@@ -291,8 +292,8 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
       seed_key: o.seed_key,
       provider_model_id: o.provider_model_id,
       deployment: o.deployment,
-      direct_connect_cn: Number(o.direct_connect_cn ?? 0),
-      invoice_support: Number(o.invoice_support ?? 0),
+      direct_connect_cn: o.direct_connect_cn == null ? null : Number(o.direct_connect_cn),
+      invoice_support: o.invoice_support == null ? null : Number(o.invoice_support),
       data_retention: o.data_retention ?? null,
       status: o.status,
       provider: org
@@ -301,6 +302,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
       model: modelRef(o.model_id),
       pricing_rules: ruleStmt
         .all(Number(o.id))
+        .filter((r) => r.valid_to == null || String(r.valid_to) > now)
         .sort((a, b) => (MODE_RANK.get(String(a.billing_mode)) ?? 99) - (MODE_RANK.get(String(b.billing_mode)) ?? 99) || Number(a.id) - Number(b.id))
         .map((r) => ({
           id: Number(r.id),
@@ -317,6 +319,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
           verified_by: r.verified_by,
           valid_from: r.valid_from ?? null,
           valid_to: r.valid_to ?? null,
+          locked: Number(r.locked) === 1,
           source: sourceRef(r.source_id),
         })),
       service_attributes: attrs
@@ -326,8 +329,8 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
             rate_limit_tpm: attrs.rate_limit_tpm == null ? null : Number(attrs.rate_limit_tpm),
             rate_limit_rpm: attrs.rate_limit_rpm == null ? null : Number(attrs.rate_limit_rpm),
             p95_latency_ms: attrs.p95_latency_ms == null ? null : Number(attrs.p95_latency_ms),
-            private_deployment: Number(attrs.private_deployment ?? 0),
-            audit_log: Number(attrs.audit_log ?? 0),
+            private_deployment: attrs.private_deployment == null ? null : Number(attrs.private_deployment),
+            audit_log: attrs.audit_log == null ? null : Number(attrs.audit_log),
             compliance_notes: attrs.compliance_notes ?? null,
             verified_at: attrs.verified_at ?? null,
             verified_by: attrs.verified_by ?? null,

@@ -79,6 +79,8 @@ export interface SeedRule {
   verified_by: 'auto' | 'manual';
   valid_from?: string | null;
   valid_to?: string | null;
+  /** 人工锁定：自动采集不覆盖这条规则的价格（缺省 false） */
+  locked?: boolean;
 }
 export interface SeedServiceAttrs {
   _key?: string;
@@ -303,6 +305,7 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     c.enum(r?.verified_by, ctx, 'verified_by', ['auto', 'manual'] as const);
     c.iso(r?.valid_from, ctx, 'valid_from');
     c.iso(r?.valid_to, ctx, 'valid_to');
+    if (r?.locked !== undefined && typeof r.locked !== 'boolean') c.fail(ctx, 'locked 必须是 true/false');
   });
   seed.service_attributes.forEach((s, i) => {
     const ctx = `service_attributes[${i}]`;
@@ -422,13 +425,13 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
       // 供应商侧模型名即该供应商下的别名，进入倒排表
       insAlias.run(modelIds.get(o.model)!, orgIds.get(o.provider_org)!, o.provider_model_id.trim());
     }
-    const insRule = db.prepare(`INSERT INTO pricing_rules (seed_key, offer_id, unit, billing_mode, tier_min_tokens, tier_max_tokens, input_price_micro, output_price_micro, cache_hit_input_micro, cache_write_micro, batch_input_micro, batch_output_micro, peak_multiplier_micro, offpeak_multiplier_micro, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    const insRule = db.prepare(`INSERT INTO pricing_rules (seed_key, offer_id, unit, billing_mode, tier_min_tokens, tier_max_tokens, input_price_micro, output_price_micro, cache_hit_input_micro, cache_write_micro, batch_input_micro, batch_output_micro, peak_multiplier_micro, offpeak_multiplier_micro, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, locked, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const r of seed.pricing_rules) {
       const info = insRule.run(
         r._key, offerIds.get(r.offer)!, r.unit ?? 'per_1m_tokens', r.billing_mode, r.tier_min_tokens ?? null, r.tier_max_tokens ?? null,
         r.input_price_micro ?? null, r.output_price_micro ?? null, r.cache_hit_input_micro ?? null, r.cache_write_micro ?? null, r.batch_input_micro ?? null, r.batch_output_micro ?? null,
-        r.peak_multiplier_micro ?? null, r.offpeak_multiplier_micro ?? null, r.free_quota_desc ?? null, r.currency, r.fx_rate_micro, sourceIds.get(r.source)!, r.verified_at, r.verified_by, r.valid_from ?? null, r.valid_to ?? null, now,
+        r.peak_multiplier_micro ?? null, r.offpeak_multiplier_micro ?? null, r.free_quota_desc ?? null, r.currency, r.fx_rate_micro, sourceIds.get(r.source)!, r.verified_at, r.verified_by, r.valid_from ?? null, r.valid_to ?? null, r.locked ? 1 : 0, now,
       );
       ruleIds.set(r._key, Number(info.lastInsertRowid));
     }

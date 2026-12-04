@@ -5,12 +5,13 @@ import path from 'node:path';
 import { openDb, type DB } from '../src/db/index';
 import { runMigrations } from '../src/db/migrate';
 import { importSeed, type SeedFile } from '../src/db/seed';
-import { extractFacts, parseCellMicro, processSource, runWorker, type Fetcher, type WorkerSourceConfig } from '../src/db/worker';
+import { extractFacts, isExplicitEmpty, parseCellMicro, parsePlainNumber, processSource, runWorker, type Fetcher, type WorkerSourceConfig } from '../src/db/worker';
 
 /**
  * Worker 行为验证（全部使用注入的 mock fetcher，不访问网络）：
  *   单源 HTTP 失败 → stale 且不写任何数据；事实数不足 / 骤降 → 熔断；正常更新 → 写事件 + 更新报价；
- *   重复抓取幂等；新值为 NULL → 写 NULL 并记事件；多源互不影响；json 适配器 unit_scale。
+ *   重复抓取幂等；新值为 NULL → 写 NULL 并记事件；多源互不影响；json 适配器 unit_scale；
+ *   人工锁定的规则不被覆盖；有内容但解析不了的单元格 → 熔断不写 NULL；缺省 enabled 视为关闭。
  */
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'maas-worker-')), 'db.sqlite');
 const db: DB = openDb(file);
@@ -155,8 +156,119 @@ assert.equal(parseCellMicro('1.5x', 'multiplier'), 1500000);
 assert.equal(parseCellMicro('99.9%', 'percent'), 99900000);
 assert.equal(parseCellMicro('--'), null);
 assert.equal(parseCellMicro('暂不支持'), null);
+assert.equal(parseCellMicro('不支持'), null);
+assert.equal(isExplicitEmpty('不支持'), true);
+assert.equal(parseCellMicro('免费'), 0);
+assert.equal(parseCellMicro('8 元/千 tokens'), 8000);
+assert.equal(parseCellMicro('¥2 / 1K tokens'), 2000);
+assert.equal(parseCellMicro('价格面议'), null);
+assert.equal(isExplicitEmpty('--'), true);
+assert.equal(isExplicitEmpty('价格面议'), false);
 assert.equal(extractFacts(cfg, table('8', '2')).length, 3);
 console.log('✓ 数值解析');
+
+// 10. 人工锁定：locked = 1 的规则不被采集覆盖（不更新、不记事件）
+db.prepare(`UPDATE pricing_rules SET locked = 1 WHERE seed_key = 'rule:test-glm54-ondemand'`).run();
+const beforeLock = rule();
+const eventsBeforeLock = events().length;
+r = await processSource(db, cfg, deps(table('12', '2')));
+assert.equal(r.status, 'ok');
+assert.equal(r.locked, 3);
+assert.deepEqual(r.changes, []);
+assert.deepEqual(rule(), beforeLock);
+assert.equal(events().length, eventsBeforeLock);
+console.log('✓ 人工锁定的规则不被覆盖');
+// 解除锁定后恢复更新：input 8.5→12、output 30→28（缓存 2 不变），以锁定前的快照为基准
+db.prepare(`UPDATE pricing_rules SET locked = 0 WHERE seed_key = 'rule:test-glm54-ondemand'`).run();
+r = await processSource(db, cfg, deps(table('12', '2')));
+assert.equal(r.locked, 0);
+assert.equal((rule() as { input_price_micro: number }).input_price_micro, 12000000);
+assert.equal((rule() as { output_price_micro: number }).output_price_micro, 28000000);
+assert.equal(events().length, eventsBeforeLock + 2);
+console.log('✓ 解除锁定后恢复更新');
+
+// 11. 有内容但解析不了的单元格（"价格面议"）→ 整源 stale，不把价格写成 NULL；行比表头短 → 不产生事实
+r = await processSource(db, cfg, deps(table('价格面议', '2')));
+assert.equal(r.status, 'stale');
+assert.match(r.error!, /无法解析为价格（如"价格面议"）/);
+assert.equal((rule() as { input_price_micro: number }).input_price_micro, 12000000);
+assert.equal(
+  extractFacts(cfg, `<table><tr><th>模型</th><th>输入</th><th>输出</th><th>缓存命中</th></tr><tr><td>glm-5.4</td><td>8</td></tr></table>`).length,
+  1,
+);
+console.log('✓ 无法解析的单元格 → 熔断不写 NULL；行缺列不产生事实');
+
+// 12. json 字符串数值按裸数值换算（之前会被再放大 1e6）；缺省 enabled 视为关闭
+const jsonFacts = extractFacts(cfgOk, JSON.stringify({ data: [{ id: 'glm-5.4', input: '8.5', output: '30' }] }));
+assert.deepEqual(jsonFacts.map((f) => [f.field, f.valueMicro, f.unparsed ?? false]), [
+  ['input_price_micro', 8500000, false],
+  ['output_price_micro', 30000000, false],
+]);
+const cfgOff: WorkerSourceConfig = { ...cfg };
+delete (cfgOff as { enabled?: unknown }).enabled;
+assert.deepEqual(await runWorker(db, [cfgOff]), []);
+console.log('✓ json 字符串数值按裸数值换算；缺省 enabled 视为关闭');
+
+// 13. 「限时免费」也归 0（页面常见写法），不会被当成无法解析
+assert.equal(parseCellMicro('限时免费'), 0);
+assert.equal(parsePlainNumber('限时免费'), 0);
+console.log('✓ 限时免费 → 0');
+
+// 14. 转置表 layout=columns：模型在表头列、指标在行首；row_filter 只保留匹配的行
+const transposed = `<table>
+<tr><th>项目</th><th>glm-5.4</th><th>glm-5.3</th></tr>
+<tr><td>输入单价</td><td>8</td><td>6</td></tr>
+<tr><td>输出单价</td><td>28</td><td>22</td></tr>
+<tr><td>并发限制</td><td>10</td><td>10</td></tr>
+</table>`;
+const cfgCols: WorkerSourceConfig = { ...cfg, layout: 'columns', row_fields: { input_price_micro: ['输入单价'], output_price_micro: ['输出单价'] } };
+assert.deepEqual(
+  extractFacts(cfgCols, transposed).map((f) => [f.modelText, f.field, f.valueMicro]),
+  [
+    ['glm-5.4', 'input_price_micro', 8000000],
+    ['glm-5.3', 'input_price_micro', 6000000],
+    ['glm-5.4', 'output_price_micro', 28000000],
+    ['glm-5.3', 'output_price_micro', 22000000],
+  ],
+);
+assert.equal(extractFacts({ ...cfgCols, row_filter: '输入单价' }, transposed).length, 2);
+console.log('✓ 转置表 layout=columns + row_fields / row_filter');
+
+// 15. header_rows：<td> 首行也能当表头；两行表头按列合并；默认只认 <th> 行
+const tdHeader = `<table><tr><td>模型</td><td>输入</td><td>输出</td><td>缓存命中</td></tr>
+<tr><td>glm-5.4</td><td>8</td><td>28</td><td>2</td></tr></table>`;
+assert.equal(extractFacts({ ...cfg, header_rows: 1 }, tdHeader).length, 3);
+assert.equal(extractFacts(cfg, tdHeader).length, 0);
+const twoRows = `<table><tr><th>模型</th><th colspan="2">价格</th></tr>
+<tr><th></th><th>输入</th><th>输出</th></tr>
+<tr><td>glm-5.4</td><td>8</td><td>28</td></tr></table>`;
+assert.equal(extractFacts({ ...cfg, header_rows: 2 }, twoRows).length, 2);
+console.log('✓ header_rows 显式表头行 + 两行表头合并');
+
+// 16. model_strip：去掉模型名里的脚注再匹配
+const footnote = table('8', '2').replace('<td>glm-5.4</td>', '<td>glm-5.4(1)</td>');
+assert.deepEqual(
+  extractFacts({ ...cfg, model_strip: '\\(\\d+\\)$' }, footnote).map((f) => f.modelText),
+  ['glm-5.4', 'glm-5.4', 'glm-5.4'],
+);
+console.log('✓ model_strip 去脚注');
+
+// 17. markdown_table 适配器 + section 过滤
+const md = `## 文本模型
+
+| 模型 | 输入 | 输出 |
+| --- | --- | --- |
+| glm-5.4 | 8 | 28 |
+
+## 视觉模型
+
+| 模型 | 输入 |
+| --- | --- |
+| glm-5.3 | 6 |`;
+const mdCfg: WorkerSourceConfig = { ...cfg, adapter: 'markdown_table' };
+assert.equal(extractFacts({ ...mdCfg, section: '文本模型' }, md).length, 2);
+assert.equal(extractFacts(mdCfg, md).length, 3);
+console.log('✓ markdown_table 适配器 + section 过滤');
 
 db.close();
 for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.unlinkSync(f);
