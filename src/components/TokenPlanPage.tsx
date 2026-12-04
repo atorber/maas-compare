@@ -2,111 +2,33 @@
 
 import Link from 'next/link';
 import { META } from '@/lib/data';
-import { fmtDate, fmtPrice, MODE_LABELS, NA } from '@/lib/format';
-import { listTokenPlans, type TokenPlan } from '@/lib/tokenplan';
+import { fmtDate, fmtPrice, NA } from '@/lib/format';
+import { listTokenPlans } from '@/lib/tokenplan';
 import { useCurrency } from './currency';
-import { Card, ExternalLink, NullText, OfferLink, OrgTypeTag, ProviderLink, RelayWarning, SectionTitle, SourceLink, VerifiedBadge } from './ui';
+import { cnyToDisplay, convertMicro, currencySymbol } from '@/lib/money';
+import { Card, NullText, OfferLink, OrgTypeTag, ProviderLink, SourceLink } from './ui';
 import { IconInfo } from './icons';
 
 const DEPLOYMENT_LABEL = { public_api: '公有 API', hybrid: '混合部署', private: '私有化部署' } as const;
 
-/** 单个套餐的信息行：值缺失时显示"未核实" */
-function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-gutter-md border-b border-line py-gutter-sm last:border-0">
-      <dt className="shrink-0 text-label-md text-on-surface-variant">{label}</dt>
-      <dd className="text-right text-body-sm text-ink">{children ?? <NullText />}</dd>
-    </div>
-  );
-}
-
-function PlanCard({ plan }: { plan: TokenPlan }) {
-  const { currency, fx } = useCurrency();
-  const { offer, rule, info, inputMicro, outputMicro, cacheMicro } = plan;
-  const sym = currency === 'CNY' ? '¥' : '$';
-  /** 微单位（CNY）→ 当前币种展示 */
-  const money = (micro: number | null) => {
-    if (micro == null) return <NullText />;
-    const v = currency === 'CNY' ? micro : micro / fx;
-    return <span className="num font-mono text-mono-md tabular-nums">{sym}{fmtPrice(v)}</span>;
-  };
-  const fee = info.monthlyFee == null ? <NullText /> : <span className="num font-mono text-headline-md tabular-nums text-secondary">{sym}{currency === 'CNY' ? info.monthlyFee : (info.monthlyFee / fx).toFixed(2)}</span>;
-
-  const offpeakText = info.offpeakMultiplier == null
-    ? null
-    : <>{info.offpeakMultiplier}×{info.offpeakWindow ? `（${info.offpeakWindow}）` : ''}</>;
-  const discountText = [info.annualDiscount != null ? `包年 ${info.annualDiscount} 折` : null, info.stackedDiscount != null ? `叠加最低 ${info.stackedDiscount} 折` : null].filter(Boolean);
-  const source = rule.source;
-
-  return (
-    <Card className="flex flex-col gap-gutter-md">
-      <div className="flex flex-wrap items-start justify-between gap-gutter-md">
-        <div className="flex flex-col gap-gutter-xs">
-          <div className="flex flex-wrap items-center gap-gutter-sm">
-            <h2 className="font-headline text-title-md text-ink">{info.name ?? `${offer.provider.name} Token Plan`}</h2>
-            <OrgTypeTag type={offer.provider.type} />
-            <span className="badge badge-neutral">{MODE_LABELS.subscription}</span>
-          </div>
-          <div className="text-body-sm text-on-surface-variant">
-            <ProviderLink seedKey={offer.provider.seed_key}>{offer.provider.name}</ProviderLink>
-            {' · '}
-            <OfferLink slug={offer.slug}>{offer.model.display_name}</OfferLink>
-            {offer.provider_model_id && <span className="font-mono text-mono-sm"> · {offer.provider_model_id}</span>}
-          </div>
-        </div>
-        {offer.provider.official_site && (
-          <ExternalLink href={offer.provider.official_site} className="btn btn-secondary">
-            前往官方
-          </ExternalLink>
-        )}
-      </div>
-
-      {offer.provider.type === 'third_party_relay' && <RelayWarning name={offer.provider.name} />}
-
-      <div className="grid gap-gutter-md md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {/* 套餐价格与折扣 */}
-        <div className="rounded border border-line bg-surface-low p-gutter-md">
-          <div className="flex items-baseline justify-between gap-gutter-sm">
-            <span className="text-label-md text-on-surface-variant">月费</span>
-            {fee}
-          </div>
-          <dl className="mt-gutter-sm divide-y divide-line">
-            <InfoRow label="套餐内输入价">{money(inputMicro)}</InfoRow>
-            <InfoRow label="套餐内输出价">{money(outputMicro)}</InfoRow>
-            <InfoRow label="缓存命中价">{money(cacheMicro)}</InfoRow>
-            <InfoRow label="夜间折扣">{offpeakText ?? <NullText />}</InfoRow>
-            <InfoRow label="包年 / 叠加折扣">{discountText.length ? discountText.join(' · ') : <NullText />}</InfoRow>
-            <InfoRow label="超额计费">{info.overageOnDemand ? '超出套餐部分按量计费' : <NullText />}</InfoRow>
-            <InfoRow label="部署方式">{DEPLOYMENT_LABEL[offer.deployment]}</InfoRow>
-          </dl>
-        </div>
-
-        {/* 核实与来源 */}
-        <div className="flex flex-col gap-gutter-sm rounded border border-line bg-surface-low p-gutter-md">
-          <SectionTitle>核实与来源</SectionTitle>
-          <dl className="divide-y divide-line">
-            <InfoRow label="最后核实">{rule.verified_at ? <span className="num">{fmtDate(rule.verified_at)}</span> : <NullText />}</InfoRow>
-            <InfoRow label="核实方式"><VerifiedBadge verifiedBy={rule.verified_by} /></InfoRow>
-            <InfoRow label="来源链接"><SourceLink url={source.url} publisher={source.publisher} /></InfoRow>
-            {source.fetch_status === 'stale' && <InfoRow label="抓取状态"><span className="badge badge-warning">最近一次抓取失败</span></InfoRow>}
-          </dl>
-          {rule.free_quota_desc && (
-            <div className="mt-auto rounded border border-line bg-surface-lowest p-gutter-sm text-body-sm text-on-surface-variant">
-              <div className="mb-gutter-xs font-medium text-ink">套餐原文</div>
-              {rule.free_quota_desc}
-            </div>
-          )}
-          <Link href={`/offers/${offer.slug}/`} className="text-label-md text-primary hover:underline">
-            查看该报价详情 →
-          </Link>
-        </div>
-      </div>
-    </Card>
-  );
-}
+const TH = 'px-gutter-md py-gutter-sm text-left text-label-md font-medium text-on-surface-variant whitespace-nowrap';
+const TD = 'px-gutter-md py-gutter-sm align-middle';
 
 export function TokenPlanPage() {
   const plans = listTokenPlans();
+  const { currency, fx } = useCurrency();
+  const sym = currencySymbol(currency);
+
+  /** 规则价格（可能是 USD 规则）→ 当前币种的展示字符串（REVIEW 4.5） */
+  const money = (v: number | null, rule: (typeof plans)[number]['rule']) => {
+    const micro = convertMicro(v, rule, currency, fx);
+    return micro == null ? <NullText /> : <span className="num font-mono tabular-nums">{sym}{fmtPrice(micro)}</span>;
+  };
+  /** info.monthlyFee 是元 / 美元金额，按全局汇率折算展示 */
+  const fee = (v: number | null) => {
+    const shown = cnyToDisplay(v, currency, fx);
+    return shown == null ? <NullText /> : <span className="num font-mono tabular-nums font-semibold text-secondary">{sym}{shown.toFixed(2)}</span>;
+  };
 
   return (
     <div className="flex flex-col gap-gutter-lg">
@@ -132,17 +54,96 @@ export function TokenPlanPage() {
           </div>
         </Card>
       ) : (
-        <div className="flex flex-col gap-gutter-md">
-          {plans.map((plan) => (
-            <PlanCard key={`${plan.offer.slug}-${plan.rule.seed_key}`} plan={plan} />
-          ))}
-        </div>
+        <section className="overflow-hidden rounded border border-line bg-surface-lowest">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[1240px] border-collapse text-left text-body-md">
+              <thead className="border-b border-line bg-surface-low">
+                <tr>
+                  <th scope="col" className={TH}>套餐</th>
+                  <th scope="col" className={TH}>供应商</th>
+                  <th scope="col" className={TH}>模型</th>
+                  <th scope="col" className={`${TH} text-right`}>月费</th>
+                  <th scope="col" className={`${TH} text-right`}>套餐内输入</th>
+                  <th scope="col" className={`${TH} text-right`}>套餐内输出</th>
+                  <th scope="col" className={`${TH} text-right`}>缓存命中</th>
+                  <th scope="col" className={TH}>夜间折扣</th>
+                  <th scope="col" className={TH}>包年 / 叠加</th>
+                  <th scope="col" className={TH}>超额计费</th>
+                  <th scope="col" className={TH}>部署</th>
+                  <th scope="col" className={TH}>核实与来源</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {plans.map(({ offer, rule, info, inputMicro, outputMicro, cacheMicro }) => {
+                  const discount = [info.annualDiscount != null ? `包年 ${info.annualDiscount} 折` : null, info.stackedDiscount != null ? `叠加最低 ${info.stackedDiscount} 折` : null].filter(Boolean);
+                  return (
+                    <tr key={`${offer.slug}-${rule.seed_key}`} className="transition-colors duration-100 hover:bg-surface-low">
+                      <td className={TD}>
+                        <div className="flex flex-col gap-gutter-xs">
+                          <span className="font-medium text-ink" title={rule.free_quota_desc ?? undefined}>
+                            {info.name ?? `${offer.provider.name} Token Plan`}
+                          </span>
+                          <span className="text-label-md text-on-surface-variant">
+                            {info.parsedFromText ? (
+                              <span title="套餐信息由「套餐说明」文本解析得出，措辞变化会失效">文本解析</span>
+                            ) : (
+                              <span title="套餐信息来自结构化字段">结构化</span>
+                            )}
+                          </span>
+                        </div>
+                      </td>
+                      <td className={TD}>
+                        <div className="flex flex-col gap-gutter-xs">
+                          <div className="flex flex-wrap items-center gap-gutter-xs">
+                            <ProviderLink seedKey={offer.provider.seed_key} className="font-medium text-ink hover:text-primary">
+                              {offer.provider.name}
+                            </ProviderLink>
+                            {offer.provider.type === 'third_party_relay' && <span className="badge badge-warning">非官方</span>}
+                          </div>
+                          <OrgTypeTag type={offer.provider.type} />
+                        </div>
+                      </td>
+                      <td className={TD}>
+                        <div className="flex flex-col gap-gutter-xs">
+                          <OfferLink slug={offer.slug} className="font-medium">
+                            {offer.model.display_name}
+                          </OfferLink>
+                          {offer.provider_model_id && <span className="font-mono text-mono-sm text-on-surface-variant">{offer.provider_model_id}</span>}
+                        </div>
+                      </td>
+                      <td className={`${TD} text-right`}>{fee(info.monthlyFee)}</td>
+                      <td className={`${TD} text-right`}>{money(inputMicro, rule)}</td>
+                      <td className={`${TD} text-right`}>{money(outputMicro, rule)}</td>
+                      <td className={`${TD} text-right`}>{money(cacheMicro, rule)}</td>
+                      <td className={TD}>
+                        {info.offpeakMultiplier == null ? (
+                          <NullText />
+                        ) : (
+                          <span className="num whitespace-nowrap">
+                            {info.offpeakMultiplier}×{info.offpeakWindow && <span className="text-label-md text-on-surface-variant">（{info.offpeakWindow}）</span>}
+                          </span>
+                        )}
+                      </td>
+                      <td className={TD}>{discount.length ? <span className="whitespace-nowrap">{discount.join(' · ')}</span> : <NullText />}</td>
+                      <td className={TD}>{info.overageOnDemand ? <span className="whitespace-nowrap">超出按量计费</span> : <NullText />}</td>
+                      <td className={TD}>{DEPLOYMENT_LABEL[offer.deployment]}</td>
+                      <td className={TD}>
+                        <SourceLink url={rule.source.url} publisher={rule.source.publisher} verifiedAt={rule.verified_at} verifiedBy={rule.verified_by} stacked />
+                        {rule.source.fetch_status === 'stale' && <span className="badge badge-warning mt-gutter-xs">抓取失败</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       <div className="flex items-start gap-gutter-xs rounded border border-line bg-surface-low p-gutter-md text-body-sm text-on-surface-variant">
         <IconInfo className="mt-0.5 shrink-0" />
         <span>
-          套餐名称、月费与折扣信息解析自厂商公开的「套餐说明」文本，未核实项显示「{NA}」。数据快照日期 {fmtDate(META.snapshot_date)}；价格与条款以官方页面为准，本站不构成采购建议。
+          「结构化」表示套餐信息来自录入的结构化字段，「文本解析」表示由厂商公开的「套餐说明」文本解析得出，措辞变化可能失效。未核实项显示「{NA}」。数据快照日期 {fmtDate(META.snapshot_date)}；价格与条款以官方页面为准，本站不构成采购建议。
         </span>
       </div>
     </div>
