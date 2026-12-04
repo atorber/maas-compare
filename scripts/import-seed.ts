@@ -18,9 +18,18 @@ const generated = historyFromGit(seed);
 const seen = new Set(manual.map((e) => `${e.offer}|${e.rule ?? ''}|${e.field_changed}|${e.new_value ?? ''}|${e.detected_at.slice(0, 10)}`));
 const changes = [...manual, ...generated.filter((e) => !seen.has(`${e.offer}|${e.rule ?? ''}|${e.field_changed}|${e.new_value ?? ''}|${e.detected_at.slice(0, 10)}`))];
 
+// 「移除类」事件必然引用已不存在的 kind（price_change_events.offer_id 是 NOT NULL 外键），
+// 无法入库；这里直接跳过并提示改用软下线（status: deprecated），避免每条都刷一条告警（REVIEW 4.6）。
+const removed = changes.filter((e) => e.field_changed.endsWith('_removed'));
+const storable = changes.filter((e) => !e.field_changed.endsWith('_removed'));
+if (removed.length) {
+  console.log(`跳过 ${removed.length} 条移除类变更事件（整条删除的报价无法入库；如需在变更日志中保留历史，请把 status 改为 deprecated）`);
+  for (const e of removed.slice(0, 5)) console.log(`  - ${e.field_changed}: ${e.offer}${e.rule ? ` / ${e.rule}` : ''}`);
+}
+
 const corrections = readJson<SeedCorrection[]>(CORRECTIONS_PATH, []);
 const workerState = readJson<WorkerStateEntry[]>(WORKER_STATE_PATH, []);
-const summary = importSeed(db, seed, { changes, corrections, workerState });
+const summary = importSeed(db, seed, { changes: storable, corrections, workerState });
 console.log(
   `导入完成：${summary.organizations} 家机构、${summary.models} 个模型、${summary.offers} 个 offer、${summary.pricing_rules} 条报价、` +
     `${summary.service_attributes} 组服务属性、${summary.reserved_tpm_plans} 个预留套餐、${summary.change_events} 条变更（git 自动 ${generated.length} 条）、${summary.corrections} 条纠错（快照 ${seed.snapshot_date}）`,

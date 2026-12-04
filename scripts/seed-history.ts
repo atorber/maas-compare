@@ -29,7 +29,8 @@ const ATTR_FIELDS: (keyof SeedServiceAttrs)[] = [
   'audit_log',
   'compliance_notes',
 ];
-const OFFER_FIELDS: (keyof SeedOffer)[] = ['status', 'deployment', 'direct_connect_cn', 'invoice_support', 'data_retention'];
+// provider_model_id 反映厂商侧模型标识，改动即「改名」，必须出现在变更日志里（REVIEW 4.6）
+const OFFER_FIELDS: (keyof SeedOffer)[] = ['status', 'deployment', 'direct_connect_cn', 'invoice_support', 'data_retention', 'provider_model_id'];
 const RESERVED_FIELDS: (keyof SeedReservedPlan)[] = ['plan_name', 'reserved_tpm', 'monthly_fee_micro', 'billing_cycle', 'commitment_note'];
 
 function git(args: string[]): string {
@@ -78,7 +79,20 @@ export function diffSeeds(oldSeed: SeedFile, newSeed: SeedFile, detectedAt: stri
     }
   }
 
-  // pricing_rules：新增 / 字段变化（删除的规则不再引用，跳过）
+  // 删除：报价 / 规则 / 服务属性 / 预留套餐被整条移除时给出移除事件。
+  // 注意 price_change_events.offer_id 是 NOT NULL 外键，被删掉的报价无法入库，
+  // 因此导入环节会把这类事件连同悬空引用一起丢弃并告警；规范做法是把 status 改成 deprecated（软下线）。
+  for (const o of oldSeed.offers) {
+    if (newSeed.offers.some((x) => x._key === o._key)) continue;
+    const src = offerSource(oldSeed, o._key);
+    if (src) push({ offer: o._key, rule: null, field_changed: 'offer_removed', old_value: `${o.provider_org} / ${o.model}`, new_value: null, source: src });
+  }
+  for (const r of oldSeed.pricing_rules) {
+    if (newSeed.pricing_rules.some((x) => x._key === r._key)) continue;
+    push({ offer: r.offer, rule: r._key, field_changed: 'pricing_rule_removed', old_value: r.billing_mode, new_value: null, source: r.source });
+  }
+
+  // pricing_rules：新增 / 字段变化
   const oldRules = new Map(oldSeed.pricing_rules.map((r) => [r._key, r]));
   for (const r of newSeed.pricing_rules) {
     const prev = oldRules.get(r._key);
@@ -111,6 +125,12 @@ export function diffSeeds(oldSeed: SeedFile, newSeed: SeedFile, detectedAt: stri
     }
   }
 
+  for (const s of oldSeed.service_attributes) {
+    if (newSeed.service_attributes.some((x) => x.offer === s.offer)) continue;
+    const src = s.source ?? offerSource(oldSeed, s.offer);
+    if (src) push({ offer: s.offer, rule: null, field_changed: 'service_attributes_removed', old_value: src, new_value: null, source: src });
+  }
+
   // reserved_tpm_plans：新增 / 字段变化
   const oldReserved = new Map((oldSeed.reserved_tpm_plans ?? []).map((p) => [p._key, p]));
   for (const p of newSeed.reserved_tpm_plans ?? []) {
@@ -126,6 +146,11 @@ export function diffSeeds(oldSeed: SeedFile, newSeed: SeedFile, detectedAt: stri
     }
   }
 
+  for (const p of oldSeed.reserved_tpm_plans ?? []) {
+    if ((newSeed.reserved_tpm_plans ?? []).some((x) => x._key === p._key)) continue;
+    if (p.source) push({ offer: p.offer, rule: null, field_changed: 'reserved_plan_removed', old_value: p.plan_name, new_value: null, source: p.source });
+  }
+
   return events;
 }
 
@@ -134,7 +159,9 @@ export function historyFromGit(currentSeed: SeedFile): SeedChangeEvent[] {
   const offerKeys = new Set(currentSeed.offers.map((o) => o._key));
   const ruleKeys = new Set(currentSeed.pricing_rules.map((r) => r._key));
   const sourceKeys = new Set(currentSeed.sources.map((s) => s._key));
-  const valid = (e: SeedChangeEvent) => offerKeys.has(e.offer) && (!e.rule || ruleKeys.has(e.rule)) && (!e.source || sourceKeys.has(e.source));
+  // 移除类事件引用的键必然已不存在，不能按「键必须存在」过滤（REVIEW 4.6）
+  const isRemoval = (e: SeedChangeEvent) => e.field_changed.endsWith('_removed');
+  const valid = (e: SeedChangeEvent) => (isRemoval(e) || offerKeys.has(e.offer)) && (isRemoval(e) || !e.rule || ruleKeys.has(e.rule)) && (!e.source || sourceKeys.has(e.source));
 
   let log = '';
   try {
