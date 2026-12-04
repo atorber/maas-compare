@@ -883,7 +883,7 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:zhipu-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
+      "verified_at": "2026-12-04T16:56:00Z",
       "verified_by": "manual",
       "input_price_micro": 8000000,
       "output_price_micro": 28000000,
@@ -951,11 +951,27 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:deepseek-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
+      "verified_at": "2026-12-04T16:56:00Z",
       "verified_by": "manual",
-      "input_price_micro": 1000000,
-      "output_price_micro": 2000000,
-      "cache_hit_input_micro": 100000
+      "input_price_micro": 2000000,
+      "output_price_micro": 8000000,
+      "cache_hit_input_micro": 40000
+    },
+    {
+      "_key": "rule:deepseek-v4flash-offpeak",
+      "offer": "offer:deepseek-v4-flash",
+      "billing_mode": "peak_offpeak",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:deepseek-pricing",
+      "verified_at": "2026-12-04T16:56:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 2000000,
+      "output_price_micro": 8000000,
+      "cache_hit_input_micro": 40000,
+      "peak_multiplier_micro": 1000000,
+      "offpeak_multiplier_micro": 500000,
+      "free_quota_desc": "空闲时段为高峰时段价格的 5 折；北京时间周一至周五（不含法定节假日）9:00–12:00、14:00–18:00 为高峰时段，其余时段及周末、法定节假日全天为空闲时段"
     },
     {
       "_key": "rule:moonshot-kimik25-ondemand",
@@ -1093,11 +1109,11 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:volcengine-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
+      "verified_at": "2026-12-04T16:56:00Z",
       "verified_by": "manual",
-      "input_price_micro": 800000,
-      "output_price_micro": 2400000,
-      "cache_hit_input_micro": 200000
+      "input_price_micro": 3200000,
+      "output_price_micro": 16000000,
+      "cache_hit_input_micro": 640000
     },
     {
       "_key": "rule:volc-doubao20lite-ondemand",
@@ -1106,11 +1122,11 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:volcengine-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
+      "verified_at": "2026-12-04T16:56:00Z",
       "verified_by": "manual",
-      "input_price_micro": 150000,
-      "output_price_micro": 300000,
-      "cache_hit_input_micro": 30000,
+      "input_price_micro": 600000,
+      "output_price_micro": 3600000,
+      "cache_hit_input_micro": 120000,
       "free_quota_desc": "每个模型 50 万 tokens 免费额度"
     },
     {

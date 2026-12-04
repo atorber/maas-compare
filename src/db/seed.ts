@@ -341,7 +341,8 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     c.iso(e?.detected_at, ctx, 'detected_at', true);
     c.iso(e?.effective_at, ctx, 'effective_at');
     c.iso(e?.created_at, ctx, 'created_at');
-    c.enum(e?.review_status, ctx, 'review_status', ['auto_detected', 'manually_confirmed', 'rejected'] as const);
+    // 导出时默认值 auto_detected 会被省略（export.ts），INSERT 也会兜底为 auto_detected，因此这里允许缺省
+    if (e?.review_status != null) c.enum(e.review_status, ctx, 'review_status', ['auto_detected', 'manually_confirmed', 'rejected'] as const);
     if (e?.source != null) c.key(e.source, ctx, 'source');
   });
   const corrections = extra.corrections ?? [];
