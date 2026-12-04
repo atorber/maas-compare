@@ -1,38 +1,15 @@
 [
   {
-    "source": "src:zhipu-pricing",
-    "provider_org": "org:zhipu",
+    "source": "src:aliyun-pricing",
+    "provider_org": "org:aliyun-bailian",
     "adapter": "html_table",
+    "url": "https://help.aliyun.com/zh/model-studio/model-pricing",
     "enabled": false,
     "columns": {
-      "model": ["模型", "模型名称"],
-      "input_price_micro": ["输入价格", "输入"],
-      "output_price_micro": ["输出价格", "输出"],
-      "cache_hit_input_micro": ["缓存命中", "缓存命中价格"]
-    }
-  },
-  {
-    "source": "src:deepseek-pricing",
-    "provider_org": "org:deepseek",
-    "adapter": "html_table",
-    "enabled": false,
-    "columns": {
-      "model": ["模型"],
-      "input_price_micro": ["输入"],
-      "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["缓存命中"]
-    }
-  },
-  {
-    "source": "src:moonshot-pricing",
-    "provider_org": "org:moonshot",
-    "adapter": "html_table",
-    "enabled": false,
-    "columns": {
-      "model": ["模型"],
-      "input_price_micro": ["输入"],
-      "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["缓存命中"]
+      "model": ["模型 ID"],
+      "input_price_micro": ["输入单价"],
+      "output_price_micro": ["输出单价"],
+      "cache_hit_input_micro": ["缓存命中输入单价"]
     }
   },
   {
@@ -42,67 +19,21 @@
     "enabled": false,
     "columns": {
       "model": ["模型"],
-      "input_price_micro": ["输入"],
-      "output_price_micro": ["输出"],
+      "input_price_micro": ["输入价格", "输入"],
+      "output_price_micro": ["输出价格", "输出"],
       "cache_hit_input_micro": ["缓存读取", "缓存命中"]
     }
   },
   {
-    "source": "src:aliyun-pricing",
-    "provider_org": "org:aliyun-bailian",
+    "source": "src:gongji-pricing",
+    "provider_org": "org:gongji",
     "adapter": "html_table",
     "enabled": false,
     "columns": {
-      "model": ["模型名称", "模型"],
+      "model": ["模型名称"],
       "input_price_micro": ["输入"],
       "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["缓存命中"]
-    }
-  },
-  {
-    "source": "src:volcengine-pricing",
-    "provider_org": "org:volcengine-ark",
-    "adapter": "html_table",
-    "enabled": false,
-    "columns": {
-      "model": ["模型", "模型名称"],
-      "input_price_micro": ["输入"],
-      "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["缓存命中"]
-    }
-  },
-  {
-    "source": "src:tencent-pricing",
-    "provider_org": "org:tencent",
-    "adapter": "html_table",
-    "enabled": false,
-    "columns": {
-      "model": ["模型名称", "模型"],
-      "input_price_micro": ["输入"],
-      "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["缓存命中"]
-    }
-  },
-  {
-    "source": "src:siliconflow-pricing",
-    "provider_org": "org:siliconflow",
-    "adapter": "json",
-    "enabled": false,
-    "url": "https://api.siliconflow.cn/v1/models",
-    "list_path": "data",
-    "fields": { "model": "id", "input_price_micro": "pricing.input", "output_price_micro": "pricing.output" },
-    "unit_scale": 1
-  },
-  {
-    "source": "src:qiniu-pricing",
-    "provider_org": "org:qiniu",
-    "adapter": "html_table",
-    "enabled": false,
-    "columns": {
-      "model": ["模型"],
-      "input_price_micro": ["输入"],
-      "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["缓存命中"]
+      "cache_hit_input_micro": ["输入缓存"]
     }
   }
 ]

@@ -62,5 +62,105 @@
     "detected_at": "2026-12-04T15:50:23Z",
     "source": "src:baidu-pricing",
     "created_at": "2026-12-04T15:50:23Z"
+  },
+  {
+    "offer": "offer:deepseek-v4-flash",
+    "field_changed": "input_price_micro",
+    "old_value": "1000000",
+    "new_value": "2000000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:deepseek-v4flash-ondemand",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:deepseek-v4-flash",
+    "field_changed": "output_price_micro",
+    "old_value": "2000000",
+    "new_value": "8000000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:deepseek-v4flash-ondemand",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:deepseek-v4-flash",
+    "field_changed": "cache_hit_input_micro",
+    "old_value": "100000",
+    "new_value": "40000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:deepseek-v4flash-ondemand",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:deepseek-v4-flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "peak_offpeak",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:deepseek-v4flash-offpeak",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:volc-doubao20pro",
+    "field_changed": "input_price_micro",
+    "old_value": "800000",
+    "new_value": "3200000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:volc-doubao20pro-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:volc-doubao20pro",
+    "field_changed": "output_price_micro",
+    "old_value": "2400000",
+    "new_value": "16000000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:volc-doubao20pro-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:volc-doubao20pro",
+    "field_changed": "cache_hit_input_micro",
+    "old_value": "200000",
+    "new_value": "640000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:volc-doubao20pro-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:volc-doubao20lite",
+    "field_changed": "input_price_micro",
+    "old_value": "150000",
+    "new_value": "600000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:volc-doubao20lite-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:volc-doubao20lite",
+    "field_changed": "output_price_micro",
+    "old_value": "300000",
+    "new_value": "3600000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:volc-doubao20lite-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
+  },
+  {
+    "offer": "offer:volc-doubao20lite",
+    "field_changed": "cache_hit_input_micro",
+    "old_value": "30000",
+    "new_value": "120000",
+    "detected_at": "2026-12-04T16:57:33Z",
+    "rule": "rule:volc-doubao20lite-ondemand",
+    "source": "src:volcengine-pricing",
+    "created_at": "2026-12-04T16:57:33Z"
   }
 ]
