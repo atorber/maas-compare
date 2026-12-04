@@ -1,0 +1,39 @@
+name: Collect pricing
+
+# 定时采集：JSON → SQLite → Worker（抓取/提取/熔断/幂等写）→ 回写 JSON → 有变化则提交，提交会触发 deploy 工作流
+on:
+  schedule:
+    - cron: '0 1,13 * * *' # 每天 UTC 01:00 / 13:00（北京时间 09:00 / 21:00）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Rebuild SQLite from JSON
+        run: npm run db:reset && npm run db:migrate && npm run db:import
+      - name: Run worker
+        run: npm run collect
+      - name: Commit data changes
+        run: |
+          if git diff --quiet -- data/; then
+            echo "No data changes"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/seed.json data/history/change_events.json data/worker/state.json
+          git commit -m "chore(data): 价格采集更新 $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push

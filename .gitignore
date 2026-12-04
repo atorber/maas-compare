@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# 构建期生成的数据库与导出产物（均可由 data/seed.json 重新生成）
+data/db.sqlite
+data/db.sqlite-*
+data/export/
+backups/
+
+# 环境变量
+.env*.local
+
+# 操作系统
+.DS_Store
+Thumbs.db

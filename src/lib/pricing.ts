@@ -1,0 +1,297 @@
+// 纯函数：有效单价、月成本、能力分、性价比分。所有公式在页面上可见，这里只做可复现的计算。
+import type { Offer, PricingRule } from './data';
+import { MICRO, fmtPrice } from './format';
+
+export interface Scenario {
+  key: string;
+  label: string;
+  description: string;
+  inputWeight: number; // 输入权重（合计 1）
+  outputWeight: number; // 输出权重
+  cacheRatio: number; // 缓存命中率 0~1
+  batchRatio: number; // Batch 占比 0~1
+  peakShare: number; // 高峰时段用量占比 0~1
+  inputTokensM: number; // 默认月输入（百万 tokens）
+  outputTokensM: number; // 默认月输出（百万 tokens）
+}
+
+export const SCENARIOS: Scenario[] = [
+  { key: 'backend', label: '生产后端', description: '常规服务端调用，提示词中等、输出较短', inputWeight: 0.7, outputWeight: 0.3, cacheRatio: 0.2, batchRatio: 0, peakShare: 0.7, inputTokensM: 100, outputTokensM: 30 },
+  { key: 'agent', label: 'Agent 工具调用', description: '长系统提示 + 多轮工具调用，缓存命中率高', inputWeight: 0.6, outputWeight: 0.4, cacheRatio: 0.4, batchRatio: 0, peakShare: 0.7, inputTokensM: 150, outputTokensM: 40 },
+  { key: 'coding', label: '编程助手', description: '长上下文输入、输出为代码，缓存与输出权重都高', inputWeight: 0.5, outputWeight: 0.5, cacheRatio: 0.6, batchRatio: 0, peakShare: 0.5, inputTokensM: 200, outputTokensM: 60 },
+  { key: 'longcontext', label: '长上下文', description: '超长文档输入，输出极少', inputWeight: 0.85, outputWeight: 0.15, cacheRatio: 0.1, batchRatio: 0, peakShare: 0.5, inputTokensM: 300, outputTokensM: 10 },
+  { key: 'offline', label: '离线批处理', description: 'Batch 异步任务为主，可接受延迟', inputWeight: 0.5, outputWeight: 0.5, cacheRatio: 0, batchRatio: 0.8, peakShare: 0.5, inputTokensM: 500, outputTokensM: 150 },
+  { key: 'offpeak', label: '闲时批处理', description: '全部安排在闲时时段的 Batch 任务', inputWeight: 0.5, outputWeight: 0.5, cacheRatio: 0, batchRatio: 0.5, peakShare: 0, inputTokensM: 500, outputTokensM: 150 },
+];
+
+export const DEFAULT_SCENARIO = SCENARIOS[0];
+export const DEFAULT_W_COST = 0.6;
+
+export interface UsageInput {
+  cacheRatio: number;
+  batchRatio: number;
+  peakShare: number;
+}
+
+export interface EffectiveResult {
+  effInputMicro: number | null; // 已折算为 CNY 的有效输入价（微单位）
+  effOutputMicro: number | null;
+  notes: string[];
+  usedCache: boolean;
+  usedBatch: boolean;
+  usedPeak: boolean;
+  basis: PricingRule | null;
+  rulesUsed: PricingRule[];
+}
+
+/** 规则价格折算为 CNY 微单位（USD 按 fx_rate_micro 换算） */
+export function toCnyMicro(v: number | null, rule: PricingRule): number | null {
+  if (v == null) return null;
+  if (rule.currency === 'USD') return Math.round(v * (rule.fx_rate_micro / MICRO));
+  return v;
+}
+
+function ruleNote(rule: PricingRule): string | null {
+  return rule.currency === 'USD' ? `原始币种 USD，按 1 USD = ${fmtPrice(rule.fx_rate_micro)} CNY 折算` : null;
+}
+
+/**
+ * effective_input = input × (1 − cache_ratio) + cache_hit × cache_ratio
+ * 峰谷：按 peak_share 加权倍率
+ * Batch：与缓存互斥，Batch 部分取 min(effective_input, batch_input)
+ */
+export function effectivePrices(offer: Offer, inp: UsageInput): EffectiveResult {
+  const rules = offer.pricing_rules;
+  const onDemand = rules.find((r) => r.billing_mode === 'on_demand') ?? null;
+  const peak = rules.find((r) => r.billing_mode === 'peak_offpeak') ?? null;
+  const batch = rules.find((r) => r.billing_mode === 'batch') ?? null;
+  const cacheRule = rules.find((r) => r.billing_mode === 'cache') ?? null;
+  const basis = onDemand ?? peak;
+  const empty: EffectiveResult = { effInputMicro: null, effOutputMicro: null, notes: [], usedCache: false, usedBatch: false, usedPeak: false, basis, rulesUsed: basis ? [basis] : [] };
+  if (!basis) {
+    empty.notes.push('无按量 / 峰谷报价，无法估算（订阅套餐需按额度折算，未纳入估算）');
+    return empty;
+  }
+  const notes: string[] = [];
+  const used = new Set<PricingRule>([basis]);
+  const cn = ruleNote(basis);
+  if (cn) notes.push(cn);
+  let inP = toCnyMicro(basis.input_price_micro, basis);
+  let outP = toCnyMicro(basis.output_price_micro, basis);
+  let usedCache = false;
+  const c = Math.min(Math.max(inp.cacheRatio, 0), 1);
+  if (c > 0 && inP != null) {
+    const cacheHitRaw = basis.cache_hit_input_micro ?? cacheRule?.cache_hit_input_micro ?? onDemand?.cache_hit_input_micro ?? null;
+    const hitRule = basis.cache_hit_input_micro != null ? basis : cacheRule?.cache_hit_input_micro != null ? cacheRule : onDemand;
+    const cacheHit = hitRule ? toCnyMicro(cacheHitRaw, hitRule) : null;
+    if (cacheHit != null) {
+      inP = inP * (1 - c) + cacheHit * c;
+      usedCache = true;
+      if (hitRule && hitRule !== basis) used.add(hitRule);
+    } else {
+      notes.push('缓存命中价未核实，未计入缓存收益');
+    }
+  }
+  let usedPeak = false;
+  const ps = Math.min(Math.max(inp.peakShare, 0), 1);
+  if (peak) {
+    const pm = peak.peak_multiplier_micro ?? MICRO;
+    const om = peak.offpeak_multiplier_micro ?? MICRO;
+    if (peak.peak_multiplier_micro == null || peak.offpeak_multiplier_micro == null) notes.push('峰 / 谷倍率未核实，缺失项按 1× 计');
+    const mult = ps * pm + (1 - ps) * om;
+    if (mult !== MICRO) {
+      if (inP != null) inP = Math.round((inP * mult) / MICRO);
+      if (outP != null) outP = Math.round((outP * mult) / MICRO);
+      usedPeak = true;
+      used.add(peak);
+    }
+  }
+  let usedBatch = false;
+  const b = Math.min(Math.max(inp.batchRatio, 0), 1);
+  if (batch && b > 0) {
+    const bi = toCnyMicro(batch.batch_input_micro ?? batch.input_price_micro, batch);
+    const bo = toCnyMicro(batch.batch_output_micro ?? batch.output_price_micro, batch);
+    if (bi != null && inP != null) {
+      const batchPart = Math.min(inP, bi);
+      if (bi < inP) notes.push(`Batch 与缓存不可叠加：Batch 部分已按 Batch 输入价 ¥${fmtPrice(bi)} 计算`);
+      inP = (1 - b) * inP + b * batchPart;
+      usedBatch = true;
+    }
+    if (bo != null && outP != null) {
+      outP = (1 - b) * outP + b * Math.min(outP, bo);
+      usedBatch = true;
+    }
+    if (usedBatch) used.add(batch);
+    else notes.push('Batch 价格未核实，Batch 部分按按量价计算');
+  }
+  if (inP == null && outP == null) notes.push('输入 / 输出价未核实，无法估算');
+  return { effInputMicro: inP, effOutputMicro: outP, notes, usedCache, usedBatch, usedPeak, basis, rulesUsed: [...used] };
+}
+
+/** 有效单价（表头默认排序用）：eff_input × w_in + eff_out × w_out，单位 CNY 元 / 百万 tokens */
+export function effectiveUnitPrice(offer: Offer, scenario: Scenario = DEFAULT_SCENARIO): number | null {
+  const r = effectivePrices(offer, scenario);
+  const a = r.effInputMicro == null ? 0 : r.effInputMicro / MICRO;
+  const b = r.effOutputMicro == null ? 0 : r.effOutputMicro / MICRO;
+  const wa = r.effInputMicro == null ? 0 : scenario.inputWeight;
+  const wb = r.effOutputMicro == null ? 0 : scenario.outputWeight;
+  if (wa + wb === 0) return null;
+  return (a * wa + b * wb) / (wa + wb);
+}
+
+export interface CostResult extends EffectiveResult {
+  monthlyCost: number | null; // CNY 元
+  inputCost: number | null; // 月输入成本（CNY）
+  outputCost: number | null; // 月输出成本（CNY）
+  verifiedCount: number;
+  lastVerified: string | null;
+}
+
+export function monthlyCost(offer: Offer, scenario: Scenario, inputTokensM: number, outputTokensM: number, overrides: Partial<UsageInput> = {}): CostResult {
+  const r = effectivePrices(offer, { cacheRatio: scenario.cacheRatio, batchRatio: scenario.batchRatio, peakShare: scenario.peakShare, ...overrides });
+  const inCost = r.effInputMicro == null ? null : (r.effInputMicro / MICRO) * inputTokensM;
+  const outCost = r.effOutputMicro == null ? null : (r.effOutputMicro / MICRO) * outputTokensM;
+  const monthlyCost = inCost == null && outCost == null ? null : (inCost ?? 0) + (outCost ?? 0);
+  const verified = r.rulesUsed.filter((x) => x.verified_at).map((x) => x.verified_at).sort();
+  return { ...r, monthlyCost, inputCost: inCost, outputCost: outCost, verifiedCount: verified.length, lastVerified: verified.length ? verified[verified.length - 1] : null };
+}
+
+// ---------- 能力分 ----------
+export interface CapComponent {
+  key: 'sla' | 'rate_limit' | 'context' | 'deployment' | 'compliance';
+  label: string;
+  weight: number;
+  desc: string;
+}
+
+export const CAP_COMPONENTS: CapComponent[] = [
+  { key: 'sla', label: 'SLA', weight: 0.3, desc: '服务可用性承诺（sla_percent_micro）' },
+  { key: 'rate_limit', label: '限流', weight: 0.15, desc: '每分钟 Token 上限（rate_limit_tpm）' },
+  { key: 'context', label: '上下文窗口', weight: 0.2, desc: '模型上下文长度（context_window）' },
+  { key: 'deployment', label: '部署方式', weight: 0.15, desc: 'public_api=1 / hybrid=2 / private=3' },
+  { key: 'compliance', label: '合规', weight: 0.2, desc: '审计日志 / 可开票 / 国内直连 三项均值' },
+];
+
+export interface CapPart {
+  key: string;
+  label: string;
+  weight: number;
+  raw: string;
+  pct: number | null; // 0~1
+}
+
+export interface CapResult {
+  score: number | null; // 0~100
+  parts: CapPart[];
+  excluded: string[]; // 未计入的分项说明
+}
+
+function componentValue(offer: Offer, key: CapComponent['key']): { v: number | null; raw: string } {
+  const sa = offer.service_attributes;
+  switch (key) {
+    case 'sla': {
+      const v = sa?.sla_percent_micro ?? null;
+      return { v, raw: v == null ? '未核实' : `${(v / MICRO).toFixed(2)}%` };
+    }
+    case 'rate_limit': {
+      const v = sa?.rate_limit_tpm ?? null;
+      return { v, raw: v == null ? '未核实' : v.toLocaleString('zh-CN') + ' TPM' };
+    }
+    case 'context': {
+      const v = offer.model.context_window ?? null;
+      return { v, raw: v == null ? '未核实' : v.toLocaleString('zh-CN') };
+    }
+    case 'deployment': {
+      const m = { public_api: 1, hybrid: 2, private: 3 } as const;
+      const v = m[offer.deployment];
+      return { v, raw: offer.deployment };
+    }
+    case 'compliance': {
+      const items: number[] = [offer.invoice_support, offer.direct_connect_cn];
+      if (sa?.audit_log != null) items.push(sa.audit_log);
+      const v = items.reduce((a, b) => a + b, 0) / items.length;
+      const on = [offer.invoice_support ? '可开票' : null, offer.direct_connect_cn ? '国内直连' : null, sa?.audit_log ? '审计日志' : null].filter(Boolean) as string[];
+      return { v, raw: on.length ? on.join(' / ') : '均未提供' };
+    }
+  }
+}
+
+/** 候选集合内百分位归一化：pct = (≤v 的数量 − 1) / (n − 1)，n = 已核实数量 */
+export function percentile(values: (number | null)[]): (number | null)[] {
+  const known = values.filter((x): x is number => x != null);
+  const n = known.length;
+  return values.map((x) => {
+    if (x == null || n === 0) return null;
+    if (n === 1) return 1;
+    const le = known.filter((k) => k <= x).length;
+    return (le - 1) / (n - 1);
+  });
+}
+
+export function capabilityScores(offers: Offer[]): Map<number, CapResult> {
+  const out = new Map<number, CapResult>();
+  const perComponent = new Map<CapComponent['key'], (number | null)[]>();
+  for (const c of CAP_COMPONENTS) perComponent.set(c.key, offers.map((o) => componentValue(o, c.key).v));
+  const pcts = new Map<CapComponent['key'], (number | null)[]>();
+  for (const c of CAP_COMPONENTS) pcts.set(c.key, percentile(perComponent.get(c.key)!));
+  offers.forEach((offer, i) => {
+    const parts: CapPart[] = [];
+    const excluded: string[] = [];
+    let wsum = 0;
+    let acc = 0;
+    for (const c of CAP_COMPONENTS) {
+      const { raw } = componentValue(offer, c.key);
+      const pct = pcts.get(c.key)![i];
+      parts.push({ key: c.key, label: c.label, weight: c.weight, raw, pct });
+      if (pct == null) excluded.push(c.label);
+      else {
+        wsum += c.weight;
+        acc += c.weight * pct;
+      }
+    }
+    out.set(offer.id, { score: wsum === 0 ? null : (acc / wsum) * 100, parts, excluded });
+  });
+  return out;
+}
+
+// ---------- 性价比 ----------
+export interface ScoredOffer {
+  offer: Offer;
+  cost: CostResult;
+  cap: CapResult;
+  costPct: number | null; // 0~1，越便宜越高
+  value: number | null; // 0~100
+}
+
+/**
+ * value_score = (1 / 有效成本) 的百分位 × w_cost + capability_score 百分位 × (1 − w_cost)
+ * 只在候选集合内比较，不输出"总冠军"。
+ */
+export function scoreOffers(offers: Offer[], scenario: Scenario, inputTokensM: number, outputTokensM: number, wCost: number, overrides: Partial<UsageInput> = {}): ScoredOffer[] {
+  const caps = capabilityScores(offers);
+  const items = offers.map((offer) => {
+    const cost = monthlyCost(offer, scenario, inputTokensM, outputTokensM, overrides);
+    return { offer, cost, cap: caps.get(offer.id)! };
+  });
+  const costs = items.map((x) => x.cost.monthlyCost);
+  const knownCosts = costs.filter((x): x is number => x != null);
+  const n = knownCosts.length;
+  const capScores = items.map((x) => x.cap.score);
+  const capPcts = percentile(capScores);
+  return items
+    .map((x, i) => {
+      let costPct: number | null = null;
+      if (x.cost.monthlyCost != null && n > 1) costPct = (knownCosts.filter((k) => k >= x.cost.monthlyCost!) .length - 1) / (n - 1);
+      else if (x.cost.monthlyCost != null) costPct = 1;
+      const capPct = capPcts[i];
+      const value = costPct == null && capPct == null ? null : ((costPct ?? 0) * wCost + (capPct ?? 0) * (1 - wCost)) * 100;
+      return { ...x, costPct, value };
+    })
+    .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+}
+
+export function fmtMoney(v: number | null | undefined): string {
+  if (v == null) return '—';
+  if (v >= 10_000) return `¥${(v / 10_000).toFixed(2)} 万`;
+  return `¥${v.toLocaleString('zh-CN', { maximumFractionDigits: 0 })}`;
+}

@@ -1,0 +1,44 @@
+import { openDb } from '../src/db/index';
+import { runWorker, type WorkerSourceConfig } from '../src/db/worker';
+import {
+  HISTORY_PATH,
+  SEED_PATH,
+  WORKER_CONFIG_PATH,
+  WORKER_STATE_PATH,
+  buildChangeEventsFromDb,
+  buildSeedFromDb,
+  buildWorkerStateFromDb,
+  readJson,
+  writeJsonStable,
+} from '../src/db/export';
+import type { SeedFile } from '../src/db/seed';
+
+/**
+ * GitHub Actions 定时调用的采集入口：
+ *   data/worker/sources.json → 抓取/提取/熔断/幂等写 → 回写 data/seed.json、data/history/change_events.json、data/worker/state.json
+ * 文件内容无变化时不写入（避免仓库出现空 diff）；全部来源都失败时以非零退出码提示配置或网络故障。
+ */
+const db = openDb();
+const configs = readJson<WorkerSourceConfig[]>(WORKER_CONFIG_PATH, []);
+const seed = readJson<SeedFile>(SEED_PATH);
+
+const results = await runWorker(db, configs);
+for (const r of results) {
+  console.log(`${r.status === 'ok' ? '✓' : '✗'} ${r.source}: ${r.status}，事实 ${r.factCount} 条，变更 ${r.changes.length} 条${r.error ? `，错误：${r.error}` : ''}`);
+  for (const c of r.changes) console.log(`    ${c.offer_seed_key}.${c.field}: ${c.old} → ${c.new}`);
+}
+
+const anyOk = results.some((r) => r.status === 'ok');
+const snapshotDate = anyOk ? new Date().toISOString().slice(0, 10) : seed.snapshot_date;
+const changed = {
+  seed: writeJsonStable(SEED_PATH, buildSeedFromDb(db, snapshotDate, { data_notice: seed.data_notice, fx_rates: seed.fx_rates })),
+  history: writeJsonStable(HISTORY_PATH, buildChangeEventsFromDb(db)),
+  workerState: writeJsonStable(WORKER_STATE_PATH, buildWorkerStateFromDb(db)),
+};
+console.log(`回写：seed.json ${changed.seed ? '已更新' : '无变化'}，history ${changed.history ? '已更新' : '无变化'}，worker/state.json ${changed.workerState ? '已更新' : '无变化'}`);
+db.close();
+
+if (configs.some((c) => c.enabled) && !anyOk) {
+  console.error('所有来源均失败，请检查 data/worker/sources.json 与网络');
+  process.exit(1);
+}

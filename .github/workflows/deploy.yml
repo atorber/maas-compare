@@ -1,0 +1,53 @@
+name: Deploy to GitHub Pages
+
+# 推送到 main（或手动触发）即构建：JSON → SQLite → 校验 → 静态 JSON → next build（output: 'export'）→ 发布 Pages
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - README.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Smoke-test native module
+        run: node -e "require('better-sqlite3')(':memory:').prepare('select 1').get()"
+      - run: npm run typecheck
+      - run: npm run test:worker
+      - name: Build (pipeline + static export)
+        run: npm run build
+        env:
+          # 项目站点位于 https://<user>.github.io/<repo>/，需带 basePath；若仓库命名为 <user>.github.io 请改为空字符串
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          # 供纠错表单生成 GitHub Issue 链接（owner/repo）
+          NEXT_PUBLIC_REPO: ${{ github.repository }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

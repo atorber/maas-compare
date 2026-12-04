@@ -1,0 +1,45 @@
+{
+  "name": "maas-compare",
+  "version": "0.1.0",
+  "private": true,
+  "description": "国内 MaaS / Token 供应商信息聚合与性价比对比（只读、静态站）",
+  "type": "module",
+  "allowScripts": {
+    "0": "better-sqlite3",
+    "1": "esbuild",
+    "better-sqlite3@13.2.0": true,
+    "esbuild@0.28.2": true
+  },
+  "scripts": {
+    "db:reset": "tsx scripts/reset.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:import": "tsx scripts/import-seed.ts",
+    "db:export": "tsx scripts/export-static.ts",
+    "db:backup": "tsx scripts/backup.ts",
+    "db:check": "tsx scripts/check-query-plan.ts",
+    "pipeline": "npm run db:reset && npm run db:migrate && npm run db:import && npm run db:export && npm run db:check",
+    "collect": "tsx scripts/collect.ts",
+    "test:worker": "tsx scripts/test-worker.ts",
+    "dev": "npm run pipeline && next dev",
+    "build": "npm run pipeline && next build",
+    "preview": "npx serve@latest out",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

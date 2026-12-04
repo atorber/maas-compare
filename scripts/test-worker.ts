@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { openDb, type DB } from '../src/db/index';
+import { runMigrations } from '../src/db/migrate';
+import { importSeed, type SeedFile } from '../src/db/seed';
+import { extractFacts, parseCellMicro, processSource, runWorker, type Fetcher, type WorkerSourceConfig } from '../src/db/worker';
+
+/**
+ * Worker 行为验证（全部使用注入的 mock fetcher，不访问网络）：
+ *   单源 HTTP 失败 → stale 且不写任何数据；事实数不足 / 骤降 → 熔断；正常更新 → 写事件 + 更新报价；
+ *   重复抓取幂等；新值为 NULL → 写 NULL 并记事件；多源互不影响；json 适配器 unit_scale。
+ */
+const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'maas-worker-')), 'db.sqlite');
+const db: DB = openDb(file);
+runMigrations(db, { backupDir: path.join(path.dirname(file), 'backups') });
+
+const seed: SeedFile = {
+  snapshot_date: '2026-12-04',
+  sources: [{ _key: 'src:test', url: 'https://example.test/pricing', publisher: 'Test', source_type: 'official_pricing', min_facts: 1, shrink_tolerance: 0.7 }],
+  organizations: [{ _key: 'org:test', name: '测试云', type: 'cloud', official_site: 'https://example.test' }],
+  models: [{ _key: 'model:glm-5.4', canonical_id: 'glm-5.4', display_name: 'GLM-5.4', owner_org: 'org:test', aliases: ['GLM 5.4'] }],
+  offers: [
+    { _key: 'offer:test-glm54', provider_org: 'org:test', model: 'model:glm-5.4', provider_model_id: 'glm-5.4', deployment: 'public_api', direct_connect_cn: 1, invoice_support: 1, status: 'active' },
+  ],
+  pricing_rules: [
+    {
+      _key: 'rule:test-glm54-ondemand',
+      offer: 'offer:test-glm54',
+      billing_mode: 'on_demand',
+      input_price_micro: 8000000,
+      output_price_micro: 28000000,
+      cache_hit_input_micro: 2000000,
+      currency: 'CNY',
+      fx_rate_micro: 1000000,
+      source: 'src:test',
+      verified_at: '2026-12-03T08:00:00Z',
+      verified_by: 'manual',
+    },
+  ],
+  service_attributes: [],
+};
+importSeed(db, seed);
+
+const cfg: WorkerSourceConfig = {
+  source: 'src:test',
+  provider_org: 'org:test',
+  adapter: 'html_table',
+  enabled: true,
+  columns: {
+    model: ['模型'],
+    input_price_micro: ['输入'],
+    output_price_micro: ['输出'],
+    cache_hit_input_micro: ['缓存命中'],
+  },
+};
+const table = (input: string, cache: string) => `<html><body><table>
+<tr><th>模型</th><th>输入（元/百万 tokens）</th><th>输出</th><th>缓存命中</th></tr>
+<tr><td>glm-5.4</td><td>${input}</td><td>28</td><td>${cache}</td></tr>
+</table></body></html>`;
+const fetcherFor = (body: string, status = 200): Fetcher => async () => ({ status, text: body });
+const deps = (body: string, status?: number) => ({ fetcher: fetcherFor(body, status), robots: async () => true, now: () => '2026-12-04T01:00:00Z' });
+const rule = () => db.prepare(`SELECT input_price_micro, output_price_micro, cache_hit_input_micro, verified_by FROM pricing_rules WHERE seed_key = 'rule:test-glm54-ondemand'`).get() as Record<string, unknown>;
+const events = () => (db.prepare(`SELECT field_changed, old_value, new_value, review_status FROM price_change_events ORDER BY id`).all() as Array<Record<string, unknown>>).map((e) => `${e.field_changed}:${e.old_value}->${e.new_value}:${e.review_status}`);
+const src = () => db.prepare(`SELECT fetch_status, last_error, last_fact_count FROM source_references WHERE seed_key = 'src:test'`).get() as Record<string, unknown>;
+const snapshotCount = () => (db.prepare(`SELECT COUNT(*) c FROM source_facts`).get() as { c: number }).c;
+
+// 1. HTTP 失败 → stale，不写任何数据
+let r = await processSource(db, cfg, deps('oops', 500));
+assert.equal(r.status, 'stale');
+assert.match(r.error!, /HTTP 500/);
+assert.deepEqual(rule(), { input_price_micro: 8000000, output_price_micro: 28000000, cache_hit_input_micro: 2000000, verified_by: 'manual' });
+assert.deepEqual(events(), []);
+assert.equal(snapshotCount(), 0);
+assert.equal((src() as { fetch_status: string }).fetch_status, 'stale');
+console.log('✓ HTTP 500 → stale 且不写任何数据');
+
+// 2. robots 禁止 → stale
+r = await processSource(db, cfg, { ...deps(table('8', '2')), robots: async () => false });
+assert.equal(r.status, 'stale');
+assert.match(r.error!, /robots/);
+console.log('✓ robots 禁止 → stale');
+
+// 3. 事实数不足（表里没有可解析的数据行 → 0 条 < minFacts 1）→ stale
+r = await processSource(db, cfg, deps('<table><tr><th>模型</th></tr></table>'));
+assert.equal(r.status, 'stale');
+assert.match(r.error!, /minFacts/);
+assert.equal(snapshotCount(), 0);
+console.log('✓ 事实数不足 → 熔断，不写数据');
+
+// 4. 正常更新：输入 8→9，缓存命中变 "--"（NULL）
+r = await processSource(db, cfg, deps(table('¥9.00 /百万 tokens', '--')));
+assert.equal(r.status, 'ok');
+assert.equal(r.factCount, 3);
+assert.deepEqual(rule(), { input_price_micro: 9000000, output_price_micro: 28000000, cache_hit_input_micro: null, verified_by: 'auto' });
+assert.deepEqual(events(), ['input_price_micro:8000000->9000000:auto_detected', 'cache_hit_input_micro:2000000->null:auto_detected']);
+assert.equal(snapshotCount(), 3);
+assert.deepEqual(src(), { fetch_status: 'ok', last_error: null, last_fact_count: 3 });
+console.log('✓ 正常更新 → 报价更新、NULL 不沿用旧值、变更事件 auto_detected');
+
+// 5. 重复抓取 → 幂等，无新事件
+r = await processSource(db, cfg, deps(table('¥9.00 /百万 tokens', '--')));
+assert.equal(r.status, 'ok');
+assert.deepEqual(r.changes, []);
+assert.equal(events().length, 2);
+console.log('✓ 重复抓取幂等');
+
+// 6. 从 NULL 恢复为数值 → 记录事件（old=NULL 不记，按规格 old 为 NULL 不写事件）→ 这里 old 为 NULL，所以不写事件，但报价要更新
+r = await processSource(db, cfg, deps(table('¥9.00 /百万 tokens', '2')));
+assert.equal(r.status, 'ok');
+assert.equal((rule() as { cache_hit_input_micro: number }).cache_hit_input_micro, 2000000);
+assert.equal(events().length, 2);
+console.log('✓ NULL→数值：报价恢复，old 为 NULL 不写事件');
+
+// 7. 事实数骤降 → 熔断（上次 3 条，阈值 0.7 → 低于 2 条触发）
+r = await processSource(db, cfg, deps(`<table><tr><th>模型</th><th>输入</th></tr><tr><td>glm-5.4</td><td>1</td></tr></table>`));
+assert.equal(r.status, 'stale');
+assert.match(r.error!, /骤降/);
+assert.equal((rule() as { input_price_micro: number }).input_price_micro, 9000000);
+console.log('✓ 事实数骤降 → 熔断');
+
+// 8. 多源独立：一个失败一个成功
+const cfgOk: WorkerSourceConfig = { ...cfg, source: 'src:test', adapter: 'json', list_path: 'data', fields: { model: 'id', input_price_micro: 'input', output_price_micro: 'output' }, unit_scale: 1, enabled: true };
+delete (cfgOk as { columns?: unknown }).columns;
+const results = await runWorker(
+  db,
+  [
+    { ...cfg, url: 'https://example.test/fail' },
+    { ...cfgOk, url: 'https://example.test/json' },
+  ],
+  {
+    robots: async () => true,
+    now: () => '2026-12-04T02:00:00Z',
+    fetcher: async (url) => (url.endsWith('/json') ? { status: 200, text: JSON.stringify({ data: [{ id: 'glm-5.4', input: 8.5, output: 30 }] }) } : { status: 503, text: '' }),
+  },
+);
+assert.deepEqual(results.map((x) => x.status).sort(), ['ok', 'stale']);
+assert.equal((rule() as { input_price_micro: number }).input_price_micro, 8500000);
+assert.equal((rule() as { output_price_micro: number }).output_price_micro, 30000000);
+assert.equal(events().length, 4); // 之前的 2 条 + 本次 input 9→8.5、output 28→30
+console.log('✓ 多源独立失败 + json 适配器 unit_scale=1');
+
+// 9. 数值解析
+assert.equal(parseCellMicro('¥8.00 /百万 tokens'), 8000000);
+assert.equal(parseCellMicro('1,234.5'), 1234500000);
+assert.equal(parseCellMicro('3 折', 'multiplier'), 300000);
+assert.equal(parseCellMicro('1.5x', 'multiplier'), 1500000);
+assert.equal(parseCellMicro('99.9%', 'percent'), 99900000);
+assert.equal(parseCellMicro('--'), null);
+assert.equal(parseCellMicro('暂不支持'), null);
+assert.equal(extractFacts(cfg, table('8', '2')).length, 3);
+console.log('✓ 数值解析');
+
+db.close();
+for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.unlinkSync(f);
+console.log('\nWorker 测试全部通过');
