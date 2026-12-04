@@ -126,8 +126,8 @@ export interface ChangeEvent {
   rule_seed_key: string | null;
   billing_mode: BillingMode | null;
   field_changed: string;
-  old_value: number | null;
-  new_value: number | null;
+  old_value: string | null;
+  new_value: string | null;
   effective_at: string | null;
   detected_at: string;
   source_url: string | null;

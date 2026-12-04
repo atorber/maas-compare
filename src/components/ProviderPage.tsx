@@ -19,7 +19,12 @@ function changeText(c: ChangeEvent): string {
   if (c.old_value == null && c.new_value == null) return '—';
   const f = FIELD_LABELS[c.field_changed] ?? c.field_changed;
   const isPrice = /_micro$/.test(c.field_changed) && !/multiplier|percent/.test(c.field_changed);
-  const fmt = (v: number | null) => (v == null ? '未核实' : isPrice ? `${fmtPrice(v)} 元` : fmtMult(v));
+  const fmt = (v: string | number | null) => {
+    if (v == null) return '未核实';
+    const n = Number(v);
+    if (Number.isNaN(n)) return String(v);
+    return isPrice ? `${fmtPrice(n)} 元` : fmtMult(n);
+  };
   return `${f}：${fmt(c.old_value)} → ${fmt(c.new_value)}`;
 }
 

@@ -230,11 +230,13 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-function fmtVal(field: string, v: number | null) {
+function fmtVal(field: string, v: string | number | null) {
   if (v == null) return NA;
-  if (field === 'peak_multiplier_micro' || field === 'offpeak_multiplier_micro') return fmtMult(v);
-  if (field === 'sla_percent_micro') return fmtPercent(v);
-  return `¥${(v / MICRO).toString()}`;
+  const n = Number(v);
+  if (Number.isNaN(n)) return String(v);
+  if (field === 'peak_multiplier_micro' || field === 'offpeak_multiplier_micro') return fmtMult(n);
+  if (field === 'sla_percent_micro') return fmtPercent(n);
+  return `¥${(n / MICRO).toString()}`;
 }
 
 function RuleCard({ rule }: { rule: PricingRule }) {
