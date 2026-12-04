@@ -14,7 +14,7 @@ import type { MicroField, WorkerStateEntry } from './seed';
  *   - 新值为 NULL 时写入 NULL（页面显示"未核实"），不沿用旧值。
  */
 
-export type SourceAdapter = 'html_table' | 'markdown_table' | 'json';
+export type SourceAdapter = 'html_table' | 'markdown_table' | 'json' | 'embedded_json';
 export type FactField = MicroField | 'model';
 export type CellKind = 'multiplier' | 'percent';
 
@@ -35,10 +35,15 @@ export interface WorkerSourceConfig {
   columns?: Partial<Record<FactField, string[]>>;
   /** html_table：只解析页面中第 N 张表（0 起），用于同页含多地域/多品类表格的页面。默认解析全部 */
   table_index?: number;
+  /** html_table：只解析指定的多张表（0 起），优先于 table_index；用于同页含多品类但夹带地域表的页面 */
+  table_indices?: number[];
   /** html_table：模型单元格为空时沿用上一行的模型名（rowspan/续行，如 峰谷计费 的第二行） */
   model_carry?: boolean;
   /** html_table：某列表头含 column 文本且单元格含 contains 文本的行整行跳过（如 峰谷计费=空闲时段） */
   skip_rows_where?: { column: string; contains: string };
+  /** html_table：阶梯列（表头别名，如 "单次请求的输入 Token 数"）。配置后每行事实携带 tierMin/tierMax，
+   *  只匹配 billing_mode=tiered 且 tier_min_tokens 相同的规则；单元格为空视为不分阶梯 */
+  tier_column?: string[];
   /** html_table：表头行数。1 = 首行即表头（允许 <td> 表头）；≥2 = 合并前 N 行（自动展开 colspan）。默认取首个含 <th> 的行 */
   header_rows?: number;
   /** html_table：表布局。columns = 转置表（模型在表头列，指标在行首），默认 rows（模型一行） */
@@ -51,8 +56,14 @@ export interface WorkerSourceConfig {
   model_strip?: string;
   /** markdown_table：只解析所在小节标题（如 "## 在线推理（常规）"）含该文本的表 */
   section?: string;
-  /** json：列表路径（点路径），例如 "data" */
+  /** json / embedded_json：列表路径（点路径），例如 "data"；embedded_json 的路径按文本定位，如 "data.models" */
   list_path?: string;
+  /** embedded_json：`specification` 取值 → 字段，例如 {"prompt":"input_price_micro","completion":"output_price_micro"} */
+  spec_fields?: Record<string, MicroField>;
+  /** embedded_json：只保留该字段等于该值的条目，例如 subType=chat */
+  where?: { field: string; equals: string };
+  /** embedded_json：条目内价格数组路径，默认 "pricing" */
+  pricing_path?: string;
   /** json：字段路径，例如 { model: "id", input_price_micro: "input" } */
   fields?: Partial<Record<FactField, string>>;
   /** json：数值单位换算到"元"的倍数（例如接口以元返回则 1，以万元返回则 10000），默认 1 */
@@ -70,6 +81,9 @@ export interface Fact {
   modelText: string;
   field: MicroField;
   valueMicro: number | null;
+  /** 阶梯下限/上限（token 数，含下限、不含上限）；非阶梯来源为空 */
+  tierMin?: number | null;
+  tierMax?: number | null;
   /** 单元格有内容但无法解析为价格（如"价格面议"）：不是"暂不支持"这类明确的空值，视为页面改版信号，整源不写入 */
   unparsed?: boolean;
   /** 原始单元格文本，仅用于错误提示 */
@@ -198,6 +212,8 @@ export function stripTags(html: string): string {
 }
 
 const EMPTY_CELL_RE = /^([-–—]+|暂不支持|不支持|不适用|无|n\/a|待定|暂无)$/i;
+/** "目前仅供免费体验/限时免费" 这类无法作为报价的单元格：视为明确空值（不触发改版熔断） */
+const FREE_EXPERIENCE_RE = /免费体验|仅供免费/;
 /** 规范化单元格文本：去掉零宽字符与全部空白。 */
 const normCell = (text: string) => text.replace(ZERO_WIDTH, '').replace(/\s+/g, '').trim();
 
@@ -207,7 +223,7 @@ const normCell = (text: string) => text.replace(ZERO_WIDTH, '').replace(/\s+/g, 
  */
 export function isExplicitEmpty(text: string): boolean {
   const raw = normCell(text);
-  return !raw || EMPTY_CELL_RE.test(raw);
+  return !raw || EMPTY_CELL_RE.test(raw) || FREE_EXPERIENCE_RE.test(raw);
 }
 
 interface CellNumber {
@@ -280,8 +296,9 @@ function buildGrid(tableHtml: string): ParsedTable {
     while ((c = cellRe.exec(r[1]))) {
       while (held[ci] != null) { row[ci] = held[ci]; ci++; }
       const text = stripTags(c[3]);
-      const cs = Number(/colspan="?(\d+)/i.exec(c[2])?.[1] ?? 1);
-      const rs = Number(/rowspan="?(\d+)/i.exec(c[2])?.[1] ?? 1);
+      // 兼容 \ 转义的属性引号（如 rowspan=\"2\"，阿里云/Next.js 序列化 HTML）
+      const cs = Number(/colspan=\\?"?(\d+)/i.exec(c[2])?.[1] ?? 1);
+      const rs = Number(/rowspan=\\?"?(\d+)/i.exec(c[2])?.[1] ?? 1);
       for (let k = 0; k < cs; k++) {
         row[ci + k] = text;
         for (let k2 = 1; k2 < rs; k2++) (carry[ri + k2] ??= {})[ci + k] = text;
@@ -373,6 +390,60 @@ function parseMarkdownTables(md: string): { section: string; header: string[]; r
 /** 从页面/接口文本中提取事实（不访问数据库）。 */
 export function extractFacts(cfg: WorkerSourceConfig, text: string): Fact[] {
   const facts: Fact[] = [];
+  if (cfg.adapter === 'embedded_json') {
+    // Next.js RSC flight：价格嵌在多个 self.__next_f.push([1,"…"]) 字符串里，先拼接并反转义，再按括号匹配取出目标数组
+    const re = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g;
+    let m: RegExpExecArray | null;
+    let buf = '';
+    while ((m = re.exec(text))) buf += JSON.parse(`"${m[1]}"`);
+    if (!buf) throw new Error('页面中没有 self.__next_f.push 数据');
+    const path = cfg.list_path ?? '';
+    const key = path.split('.').pop() ?? '';
+    const at = buf.indexOf(`"${key}":[`);
+    if (at < 0) throw new Error(`flight 数据中找不到 "${key}":[`);
+    const arrStart = buf.indexOf('[', at);
+    let depth = 0, inStr = false, esc = false, end = -1;
+    for (let i = arrStart; i < buf.length; i++) {
+      const ch = buf[i];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (ch === '\\') esc = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === '[') depth++;
+      else if (ch === ']') { depth--; if (depth === 0) { end = i; break; } }
+    }
+    if (end < 0) throw new Error(`"${key}" 数组未闭合`);
+    const list = JSON.parse(buf.slice(arrStart, end + 1)) as unknown[];
+    const fields = cfg.fields ?? {};
+    const specFields = cfg.spec_fields ?? {};
+    const scale = cfg.unit_scale ?? 1;
+    for (const item of list) {
+      if (item == null || typeof item !== 'object') continue;
+      if (cfg.where && getByPath(item, cfg.where.field) !== cfg.where.equals) continue;
+      const modelText = fields.model ? getByPath(item, fields.model) : undefined;
+      if (modelText == null) continue;
+      const pricing = getByPath(item, cfg.pricing_path ?? 'pricing');
+      if (!Array.isArray(pricing)) continue;
+      for (const p of pricing) {
+        if (p == null || typeof p !== 'object') continue;
+        const field = specFields[String(getByPath(p, 'specification'))];
+        if (!field) continue;
+        const v = getByPath(p, 'price');
+        const n = typeof v === 'number' ? v : typeof v === 'string' ? parsePlainNumber(v) : null;
+        facts.push({
+          modelText: String(modelText),
+          field,
+          valueMicro: n == null ? null : Math.round(n * scale * 1_000_000),
+          unparsed: n == null,
+          raw: typeof v === 'string' ? v : undefined,
+        });
+      }
+    }
+    return facts;
+  }
   if (cfg.adapter === 'json') {
     let data: unknown;
     try {
@@ -438,7 +509,9 @@ export function extractFacts(cfg: WorkerSourceConfig, text: string): Fact[] {
   const stripModel = cfg.model_strip ? new RegExp(cfg.model_strip, 'g') : null;
   const cleanModel = (s: string) => (stripModel ? s.replace(stripModel, '').trim() : s.trim());
   const allTables = extractTables(text);
-  const tables = cfg.table_index != null ? allTables.slice(cfg.table_index, cfg.table_index + 1) : allTables;
+  let tables = allTables;
+  if (cfg.table_indices && cfg.table_indices.length) tables = cfg.table_indices.map((i) => allTables[i]).filter(Boolean) as typeof allTables;
+  else if (cfg.table_index != null) tables = allTables.slice(cfg.table_index, cfg.table_index + 1);
 
   if (cfg.layout === 'columns') {
     const rowFields = cfg.row_fields ?? {};
@@ -483,12 +556,16 @@ export function extractFacts(cfg: WorkerSourceConfig, text: string): Fact[] {
   for (const t of tables) {
     const hd = splitHeaderData(cfg, t);
     if (!hd) continue;
-    const mi = headerIndex(hd.header, cols.model ?? DEFAULT_MODEL_HEADERS);
+    const ti = cfg.tier_column && cfg.tier_column.length ? headerIndex(hd.header, cfg.tier_column) : -1;
+    // 阶梯列不是价格列：从候选表头里抹掉，避免 "输入" 这类宽别名误命中 "单次请求的输入 Token"
+    const priceHeader = hd.header.slice();
+    if (ti >= 0) priceHeader[ti] = '\u0000tier';
+    const mi = headerIndex(priceHeader, cols.model ?? DEFAULT_MODEL_HEADERS);
     if (mi < 0) continue;
     const idx: Partial<Record<MicroField, number>> = {};
     for (const f of MICRO_FIELD_LIST) {
-      const i = headerIndex(hd.header, cols[f]);
-      if (i >= 0 && i !== mi) idx[f] = i;
+      const i = headerIndex(priceHeader, cols[f]);
+      if (i >= 0 && i !== mi && i !== ti) idx[f] = i;
     }
     if (!Object.keys(idx).length) continue;
     const skip = cfg.skip_rows_where ? headerIndex(hd.header, [cfg.skip_rows_where.column]) : -1;
@@ -499,12 +576,21 @@ export function extractFacts(cfg: WorkerSourceConfig, text: string): Fact[] {
       if (!modelText) continue;
       carried = modelText;
       if (skip >= 0 && (row[skip] ?? '').includes(cfg.skip_rows_where!.contains)) continue;
+      const tier = ti >= 0 ? parseTierRange(row[ti] ?? '') : null;
       for (const [f, i] of Object.entries(idx) as Array<[MicroField, number]>) {
         const cell = row[i];
         // 行比表头短（合并单元格等）：该列没有数据，不产生事实，避免把现有价格写成 NULL
         if (cell == null || cell === '') continue;
         const valueMicro = parseCellMicro(cell, f.endsWith('multiplier_micro') ? 'multiplier' : undefined);
-        facts.push({ modelText, field: f, valueMicro, unparsed: valueMicro == null && !isExplicitEmpty(cell), raw: cell });
+        facts.push({
+          modelText,
+          field: f,
+          valueMicro,
+          unparsed: valueMicro == null && !isExplicitEmpty(cell),
+          raw: cell,
+          tierMin: tier?.min ?? null,
+          tierMax: tier?.max ?? null,
+        });
       }
     }
   }
@@ -520,21 +606,49 @@ interface ResolvedFact extends Fact {
   offerSeedKey: string;
 }
 
+/** "0<Token≤256K" / "256K<Token≤1M" / "输入长度 (0, 512k]" / "0-32K" → {min,max}（min 含、max 不含）；无法识别返回 null */
+export function parseTierRange(cell: string): { min: number; max: number | null } | null {
+  const s = cell.replace(/\s+/g, '').toLowerCase();
+  const tok = (v: string): number | null => {
+    const m = /^(\d+(?:\.\d+)?)(k|m)?$/.exec(v);
+    if (!m) return null;
+    const n = Number(m[1]);
+    return m[2] ? Math.round(n * (m[2] === 'k' ? 1e3 : 1e6)) : n;
+  };
+  let m = /^(\d+(?:\.\d+)?(?:k|m)?)<(?:token(?:s)?)?[≤<](?:<)?(\d+(?:\.\d+)?(?:k|m)?)$/.exec(s);
+  if (m) { const min = tok(m[1]), max = tok(m[2]); return min != null && max != null ? { min, max } : null; }
+  // "输入长度 (0, 512k]"、"输入长度（0, 32K]"，允许任意前缀标签与半角/全角括号、方括号
+  m = /^[^（(\[]*[（(\[](\d+(?:\.\d+)?(?:k|m)?)[,，](\d+(?:\.\d+)?(?:k|m)?)(?:k|m)?[）)\]]$/.exec(s);
+  if (m) { const min = tok(m[1]), max = tok(m[2]); return min != null && max != null ? { min, max } : null; }
+  m = /^(\d+(?:\.\d+)?(?:k|m)?)-(\d+(?:\.\d+)?(?:k|m)?)$/.exec(s);
+  if (m) { const min = tok(m[1]), max = tok(m[2]); return min != null && max != null ? { min, max } : null; }
+  m = /^>(\d+(?:\.\d+)?(?:k|m)?)$/.exec(s);
+  if (m) { const min = tok(m[1]); return min != null ? { min, max: null } : null; }
+  return null;
+}
+
 function resolveFacts(db: DB, cfg: WorkerSourceConfig, facts: Fact[]): { resolved: ResolvedFact[]; unresolved: number } {
   const org = db.prepare<[string], { id: number }>(`SELECT id FROM organizations WHERE seed_key = ?`).get(cfg.provider_org);
   if (!org) throw new Error(`provider_org ${cfg.provider_org} 不存在`);
   const mode = cfg.billing_mode ?? 'on_demand';
-  const stmt = db.prepare<[number, string, string], { rule_id: number; offer_id: number; offer_seed_key: string }>(
-    `SELECT pr.id AS rule_id, o.id AS offer_id, o.seed_key AS offer_seed_key
+  const rows = db.prepare<[number], { rule_id: number; offer_id: number; offer_seed_key: string; model_id: string; billing_mode: string; tier_min: number | null }>(
+    `SELECT pr.id AS rule_id, o.id AS offer_id, o.seed_key AS offer_seed_key, o.provider_model_id AS model_id, pr.billing_mode AS billing_mode, pr.tier_min_tokens AS tier_min
        FROM offers o JOIN pricing_rules pr ON pr.offer_id = o.id
-      WHERE o.provider_org_id = ? AND LOWER(o.provider_model_id) = LOWER(?) AND pr.billing_mode = ? AND o.status = 'active'`,
-  );
+      WHERE o.provider_org_id = ? AND o.status = 'active'`).all(org.id);
+  const byModel = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const k = r.model_id.toLowerCase();
+    if (!byModel.has(k)) byModel.set(k, []);
+    byModel.get(k)!.push(r);
+  }
   const resolved: ResolvedFact[] = [];
   const seen = new Set<string>();
   for (const f of facts) {
-    const key = `${f.modelText}\u0000${f.field}`;
+    const tMin = f.tierMin ?? null;
+    const key = `${f.modelText}\u0000${f.field}\u0000${tMin ?? ''}`;
     if (seen.has(key)) continue;
-    const row = stmt.get(org.id, f.modelText.trim(), mode);
+    const cand = byModel.get(f.modelText.trim().toLowerCase()) ?? [];
+    const row = cand.find((r) => (tMin != null ? r.billing_mode === 'tiered' && r.tier_min === tMin : r.billing_mode === mode));
     if (!row) continue;
     seen.add(key);
     resolved.push({ ...f, ruleId: row.rule_id, offerId: row.offer_id, offerSeedKey: row.offer_seed_key });

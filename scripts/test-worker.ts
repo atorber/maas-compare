@@ -5,7 +5,7 @@ import path from 'node:path';
 import { openDb, type DB } from '../src/db/index';
 import { runMigrations } from '../src/db/migrate';
 import { importSeed, type SeedFile } from '../src/db/seed';
-import { extractFacts, isExplicitEmpty, parseCellMicro, parsePlainNumber, processSource, runWorker, type Fetcher, type WorkerSourceConfig } from '../src/db/worker';
+import { extractFacts, isExplicitEmpty, parseCellMicro, parsePlainNumber, parseTierRange, processSource, runWorker, type Fetcher, type WorkerSourceConfig } from '../src/db/worker';
 
 /**
  * Worker 行为验证（全部使用注入的 mock fetcher，不访问网络）：
@@ -269,6 +269,61 @@ const mdCfg: WorkerSourceConfig = { ...cfg, adapter: 'markdown_table' };
 assert.equal(extractFacts({ ...mdCfg, section: '文本模型' }, md).length, 2);
 assert.equal(extractFacts(mdCfg, md).length, 3);
 console.log('✓ markdown_table 适配器 + section 过滤');
+
+// 18. parseTierRange：阶梯文本 → [min, max)
+assert.deepEqual(parseTierRange('0<Token≤256K'), { min: 0, max: 256_000 });
+assert.deepEqual(parseTierRange('256K<Token≤1M'), { min: 256_000, max: 1_000_000 });
+assert.deepEqual(parseTierRange('输入长度 (0, 512k]'), { min: 0, max: 512_000 });
+assert.deepEqual(parseTierRange('0-32K'), { min: 0, max: 32_000 });
+assert.deepEqual(parseTierRange('>1M'), { min: 1_000_000, max: null });
+assert.equal(parseTierRange('原价 6 元'), null);
+console.log('✓ parseTierRange');
+
+// 19. tier_column：阶梯列单独解析，且不污染普通事实
+const tieredTable = `<table>
+<tr><th>模型</th><th>单次请求的输入 Token</th><th>输入单价</th><th>输出单价</th></tr>
+<tr><td>glm-tiered</td><td>0&lt;Token≤256K</td><td>2</td><td>8</td></tr>
+<tr><td>glm-tiered</td><td>256K&lt;Token≤1M</td><td>6</td><td>24</td></tr>
+</table>`;
+const tierFacts = extractFacts(
+  { ...cfg, tier_column: ['单次请求的输入 Token'] },
+  tieredTable,
+);
+assert.deepEqual(
+  tierFacts.map((f) => [f.field, f.valueMicro, f.tierMin, f.tierMax]),
+  [
+    ['input_price_micro', 2000000, 0, 256000],
+    ['output_price_micro', 8000000, 0, 256000],
+    ['input_price_micro', 6000000, 256000, 1000000],
+    ['output_price_micro', 24000000, 256000, 1000000],
+  ],
+);
+console.log('✓ tier_column 阶梯提取');
+
+// 20. 阶梯规则按 tier_min 分别匹配，互不覆盖（同一 offer 多条 tiered 规则）
+const tierDbFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'maas-worker-tier-')), 'db.sqlite');
+const tierDb: DB = openDb(tierDbFile);
+runMigrations(tierDb, { backupDir: path.join(path.dirname(tierDbFile), 'backups') });
+importSeed(tierDb, {
+  ...seed,
+  models: [...seed.models, { _key: 'model:glm-tiered', canonical_id: 'glm-tiered', display_name: 'GLM Tiered', owner_org: 'org:test', aliases: [] }],
+  offers: [...seed.offers, { _key: 'offer:test-tiered', provider_org: 'org:test', model: 'model:glm-tiered', provider_model_id: 'glm-tiered', deployment: 'public_api', direct_connect_cn: 1, invoice_support: 1, status: 'active' }],
+  pricing_rules: [
+    ...seed.pricing_rules,
+    { _key: 'rule:test-tiered-0-256k', offer: 'offer:test-tiered', billing_mode: 'tiered', tier_min_tokens: 0, tier_max_tokens: 256000, input_price_micro: 9999999, output_price_micro: 9999999, currency: 'CNY', fx_rate_micro: 1000000, source: 'src:test', verified_at: '2026-12-03T08:00:00Z', verified_by: 'manual' },
+    { _key: 'rule:test-tiered-256k-1m', offer: 'offer:test-tiered', billing_mode: 'tiered', tier_min_tokens: 256000, tier_max_tokens: 1000000, input_price_micro: 9999999, output_price_micro: 9999999, currency: 'CNY', fx_rate_micro: 1000000, source: 'src:test', verified_at: '2026-12-03T08:00:00Z', verified_by: 'manual' },
+  ],
+});
+const tierCfg: WorkerSourceConfig = { ...cfg, tier_column: ['单次请求的输入 Token'] };
+const tierResult = await processSource(tierDb, tierCfg, deps(tieredTable));
+assert.equal(tierResult.status, 'ok');
+const tierRule = (k: string) => tierDb.prepare(`SELECT input_price_micro, output_price_micro FROM pricing_rules WHERE seed_key = ?`).get(k);
+assert.deepEqual(tierRule('rule:test-tiered-0-256k'), { input_price_micro: 2000000, output_price_micro: 8000000 });
+assert.deepEqual(tierRule('rule:test-tiered-256k-1m'), { input_price_micro: 6000000, output_price_micro: 24000000 });
+assert.equal(tierResult.factCount, 4);
+tierDb.close();
+for (const f of [tierDbFile, `${tierDbFile}-wal`, `${tierDbFile}-shm`]) if (fs.existsSync(f)) fs.unlinkSync(f);
+console.log('✓ 阶梯规则按 tier_min 分别匹配，不互相覆盖');
 
 db.close();
 for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.unlinkSync(f);

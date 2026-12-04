@@ -135,5 +135,57 @@
         "输入缓存"
       ]
     }
+  },
+  {
+    "source": "src:siliconflow-pricing",
+    "provider_org": "org:siliconflow",
+    "adapter": "embedded_json",
+    "url": "https://www.siliconflow.cn/pricing",
+    "enabled": true,
+    "list_path": "data.models",
+    "where": {
+      "field": "subType",
+      "equals": "chat"
+    },
+    "fields": {
+      "model": "modelName"
+    },
+    "spec_fields": {
+      "prompt": "input_price_micro",
+      "completion": "output_price_micro"
+    }
+  },
+  {
+    "source": "src:aliyun-pricing",
+    "provider_org": "org:aliyun-bailian",
+    "adapter": "html_table",
+    "url": "https://help.aliyun.com/zh/model-studio/model-pricing",
+    "enabled": true,
+    "table_indices": [
+      0,
+      8,
+      79,
+      87
+    ],
+    "tier_column": [
+      "单次请求的输入 Token"
+    ],
+    "model_strip": " .*$",
+    "skip_rows_where": {
+      "column": "模型 ID",
+      "contains": "模型 ID"
+    },
+    "columns": {
+      "model": [
+        "模型 ID",
+        "模型名称"
+      ],
+      "input_price_micro": [
+        "输入单价"
+      ],
+      "output_price_micro": [
+        "输出单价"
+      ]
+    }
   }
 ]

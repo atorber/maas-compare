@@ -566,6 +566,104 @@
         "Qwen 3.7 Max",
         "通义千问 3.7 Max"
       ]
+    },
+    {
+      "_key": "model:kimi-k3",
+      "canonical_id": "kimi-k3",
+      "display_name": "Kimi K3",
+      "owner_org": "org:moonshot",
+      "context_window": 256000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "kimi-k3",
+        "Kimi K3"
+      ]
+    },
+    {
+      "_key": "model:kimi-k2.6",
+      "canonical_id": "kimi-k2.6",
+      "display_name": "Kimi K2.6",
+      "owner_org": "org:moonshot",
+      "context_window": 256000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "kimi-k2.6",
+        "Kimi K2.6"
+      ]
+    },
+    {
+      "_key": "model:glm-5.2",
+      "canonical_id": "glm-5.2",
+      "display_name": "GLM-5.2",
+      "owner_org": "org:zhipu",
+      "context_window": 200000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "glm-5.2",
+        "GLM 5.2"
+      ]
+    },
+    {
+      "_key": "model:hunyuan-hy3",
+      "canonical_id": "hunyuan-hy3",
+      "display_name": "混元 Hy3",
+      "owner_org": "org:tencent",
+      "context_window": 128000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "hy3",
+        "hunyuan-hy3",
+        "Tencent/hy3-preview"
+      ]
+    },
+    {
+      "_key": "model:glm-5.3",
+      "canonical_id": "glm-5.3",
+      "display_name": "GLM-5.3",
+      "owner_org": "org:zhipu",
+      "context_window": 200000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "glm-5.3",
+        "GLM-5.3",
+        "zai-org/GLM-5.3"
+      ]
+    },
+    {
+      "_key": "model:qwen4-max",
+      "canonical_id": "qwen4-max",
+      "display_name": "Qwen4-Max",
+      "owner_org": "org:aliyun-bailian",
+      "context_window": 1000000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "qwen4-max"
+      ]
+    },
+    {
+      "_key": "model:qwen3.7-plus",
+      "canonical_id": "qwen3.7-plus",
+      "display_name": "Qwen3.7-Plus",
+      "owner_org": "org:aliyun-bailian",
+      "context_window": 1000000,
+      "modalities": [
+        "text"
+      ],
+      "aliases": [
+        "qwen3.7-plus"
+      ]
     }
   ],
   "offers": [
@@ -659,7 +757,7 @@
       "direct_connect_cn": 1,
       "invoice_support": 1,
       "data_retention": "官方声明不用于训练",
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:aliyun-qwen35plus",
@@ -670,7 +768,7 @@
       "direct_connect_cn": 1,
       "invoice_support": 1,
       "data_retention": "官方声明不用于训练",
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:aliyun-deepseekv4",
@@ -681,7 +779,7 @@
       "direct_connect_cn": 1,
       "invoice_support": 1,
       "data_retention": "官方声明不用于训练",
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:volc-doubao20pro",
@@ -811,7 +909,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:siliconflow-deepseekv4",
@@ -821,7 +919,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:siliconflow-qwen35plus",
@@ -831,7 +929,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "deprecated"
     },
     {
       "_key": "offer:qiniu-glm54",
@@ -943,7 +1041,6 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 0,
-      "data_retention": "未知",
       "status": "active"
     },
     {
@@ -1054,6 +1151,130 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:gongji-kimik3",
+      "provider_org": "org:gongji",
+      "model": "model:kimi-k3",
+      "provider_model_id": "Kimi K3",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:gongji-glm52",
+      "provider_org": "org:gongji",
+      "model": "model:glm-5.2",
+      "provider_model_id": "GLM 5.2",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:gongji-deepseekv4flash",
+      "provider_org": "org:gongji",
+      "model": "model:deepseek-v4-flash",
+      "provider_model_id": "DeepSeek V4 Flash",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:gongji-kimik26",
+      "provider_org": "org:gongji",
+      "model": "model:kimi-k2.6",
+      "provider_model_id": "Kimi K2.6",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:gongji-hy3preview",
+      "provider_org": "org:gongji",
+      "model": "model:hunyuan-hy3",
+      "provider_model_id": "Tencent/hy3-preview",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:siliconflow-glm53",
+      "provider_org": "org:siliconflow",
+      "model": "model:glm-5.3",
+      "provider_model_id": "zai-org/GLM-5.3",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:siliconflow-deepseekv4pro",
+      "provider_org": "org:siliconflow",
+      "model": "model:deepseek-v4-pro",
+      "provider_model_id": "deepseek-ai/DeepSeek-V4-Pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:siliconflow-deepseekv4flash",
+      "provider_org": "org:siliconflow",
+      "model": "model:deepseek-v4-flash",
+      "provider_model_id": "deepseek-ai/DeepSeek-V4-Flash",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:aliyun-qwen4max",
+      "provider_org": "org:aliyun-bailian",
+      "model": "model:qwen4-max",
+      "provider_model_id": "qwen4-max",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "data_retention": "官方声明不用于训练",
+      "status": "active"
+    },
+    {
+      "_key": "offer:aliyun-qwen37plus",
+      "provider_org": "org:aliyun-bailian",
+      "model": "model:qwen3.7-plus",
+      "provider_model_id": "qwen3.7-plus",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "data_retention": "官方声明不用于训练",
+      "status": "active"
+    },
+    {
+      "_key": "offer:aliyun-dsv4pro",
+      "provider_org": "org:aliyun-bailian",
+      "model": "model:deepseek-v4-pro",
+      "provider_model_id": "deepseek-v4-pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "data_retention": "官方声明不用于训练",
+      "status": "active"
+    },
+    {
+      "_key": "offer:aliyun-kimik31pro",
+      "provider_org": "org:aliyun-bailian",
+      "model": "model:kimi-k3.1-pro",
+      "provider_model_id": "kimi-k3.1-pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "data_retention": "官方声明不用于训练",
       "status": "active"
     }
   ],
@@ -1206,70 +1427,6 @@
       "input_price_micro": 2000000,
       "output_price_micro": 8000000,
       "cache_hit_input_micro": 400000
-    },
-    {
-      "_key": "rule:aliyun-qwen35max-ondemand",
-      "offer": "offer:aliyun-qwen35max",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:aliyun-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 2400000,
-      "output_price_micro": 9600000,
-      "cache_hit_input_micro": 600000
-    },
-    {
-      "_key": "rule:aliyun-qwen35plus-ondemand",
-      "offer": "offer:aliyun-qwen35plus",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:aliyun-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 1200000,
-      "output_price_micro": 3600000,
-      "cache_hit_input_micro": 300000
-    },
-    {
-      "_key": "rule:aliyun-qwen35plus-batch",
-      "offer": "offer:aliyun-qwen35plus",
-      "billing_mode": "batch",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:aliyun-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 600000,
-      "output_price_micro": 1800000,
-      "free_quota_desc": "Batch 调用 5 折，12 小时内返回"
-    },
-    {
-      "_key": "rule:aliyun-deepseekv4-ondemand",
-      "offer": "offer:aliyun-deepseekv4",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:aliyun-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 4000000,
-      "output_price_micro": 16000000,
-      "cache_hit_input_micro": 1000000
-    },
-    {
-      "_key": "rule:aliyun-deepseekv4-batch",
-      "offer": "offer:aliyun-deepseekv4",
-      "billing_mode": "batch",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:aliyun-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 2000000,
-      "output_price_micro": 8000000
     },
     {
       "_key": "rule:volc-doubao20pro-ondemand",
@@ -1518,7 +1675,14 @@
       "cache_hit_input_micro": 2000000,
       "peak_multiplier_micro": 1000000,
       "offpeak_multiplier_micro": 300000,
-      "free_quota_desc": "Token Plan Enterprise S：月费 2999 元，夜间（00:00–08:00）按 0.3 倍计费，包年最低 4 折，与夜间折扣叠加后最低 1.2 折；超出套餐部分按量计费"
+      "free_quota_desc": "Token Plan Enterprise S：月费 2999 元，夜间（00:00–08:00）按 0.3 倍计费，包年最低 4 折，与夜间折扣叠加后最低 1.2 折；超出套餐部分按量计费",
+      "plan_monthly_fee_micro": 2999000000,
+      "plan_offpeak_multiplier_micro": 300000,
+      "plan_annual_discount_micro": 4000000,
+      "plan_stacked_discount_micro": 1200000,
+      "plan_name": "Token Plan Enterprise S",
+      "plan_offpeak_window": "00:00–08:00",
+      "plan_overage_on_demand": 1
     },
     {
       "_key": "rule:qiniu-deepseekv4-ondemand",
@@ -1795,6 +1959,176 @@
       "verified_by": "manual",
       "input_price_micro": 12000000,
       "output_price_micro": 36000000
+    },
+    {
+      "_key": "rule:gongji-kimik3-ondemand",
+      "offer": "offer:gongji-kimik3",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:gongji-pricing",
+      "verified_at": "2026-12-04T18:20:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 20000000,
+      "output_price_micro": 100000000,
+      "cache_hit_input_micro": 2000000
+    },
+    {
+      "_key": "rule:gongji-glm52-ondemand",
+      "offer": "offer:gongji-glm52",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:gongji-pricing",
+      "verified_at": "2026-12-04T18:20:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 8000000,
+      "output_price_micro": 28000000,
+      "cache_hit_input_micro": 2000000
+    },
+    {
+      "_key": "rule:gongji-deepseekv4flash-ondemand",
+      "offer": "offer:gongji-deepseekv4flash",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:gongji-pricing",
+      "verified_at": "2026-12-04T18:20:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 1000000,
+      "output_price_micro": 2000000,
+      "cache_hit_input_micro": 20000
+    },
+    {
+      "_key": "rule:gongji-kimik26-ondemand",
+      "offer": "offer:gongji-kimik26",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:gongji-pricing",
+      "verified_at": "2026-12-04T18:20:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 6500000,
+      "output_price_micro": 27000000,
+      "cache_hit_input_micro": 1100000
+    },
+    {
+      "_key": "rule:gongji-hy3preview-ondemand",
+      "offer": "offer:gongji-hy3preview",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:gongji-pricing",
+      "verified_at": "2026-12-04T18:20:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 1200000,
+      "output_price_micro": 4000000,
+      "cache_hit_input_micro": 400000
+    },
+    {
+      "_key": "rule:siliconflow-glm53-ondemand",
+      "offer": "offer:siliconflow-glm53",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:siliconflow-pricing",
+      "verified_at": "2026-12-04T18:25:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 6000000,
+      "output_price_micro": 28000000
+    },
+    {
+      "_key": "rule:siliconflow-deepseekv4pro-ondemand",
+      "offer": "offer:siliconflow-deepseekv4pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:siliconflow-pricing",
+      "verified_at": "2026-12-04T18:25:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 12000000,
+      "output_price_micro": 24000000
+    },
+    {
+      "_key": "rule:siliconflow-deepseekv4flash-ondemand",
+      "offer": "offer:siliconflow-deepseekv4flash",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:siliconflow-pricing",
+      "verified_at": "2026-12-04T18:25:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 1000000,
+      "output_price_micro": 2000000
+    },
+    {
+      "_key": "rule:aliyun-qwen4max-tiered",
+      "offer": "offer:aliyun-qwen4max",
+      "billing_mode": "tiered",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:aliyun-pricing",
+      "verified_at": "2026-12-04T18:50:00Z",
+      "verified_by": "manual",
+      "tier_min_tokens": 0,
+      "tier_max_tokens": 1000000,
+      "input_price_micro": 10000000,
+      "output_price_micro": 30000000,
+      "free_quota_desc": "单次请求 0<Token≤1M 档"
+    },
+    {
+      "_key": "rule:aliyun-qwen37plus-tiered-0-256k",
+      "offer": "offer:aliyun-qwen37plus",
+      "billing_mode": "tiered",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:aliyun-pricing",
+      "verified_at": "2026-12-04T18:50:00Z",
+      "verified_by": "manual",
+      "tier_min_tokens": 0,
+      "tier_max_tokens": 256000,
+      "input_price_micro": 2000000,
+      "output_price_micro": 8000000
+    },
+    {
+      "_key": "rule:aliyun-qwen37plus-tiered-256k-1m",
+      "offer": "offer:aliyun-qwen37plus",
+      "billing_mode": "tiered",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:aliyun-pricing",
+      "verified_at": "2026-12-04T18:50:00Z",
+      "verified_by": "manual",
+      "tier_min_tokens": 256000,
+      "tier_max_tokens": 1000000,
+      "input_price_micro": 6000000,
+      "output_price_micro": 24000000
+    },
+    {
+      "_key": "rule:aliyun-dsv4pro-ondemand",
+      "offer": "offer:aliyun-dsv4pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:aliyun-pricing",
+      "verified_at": "2026-12-04T18:50:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 12000000,
+      "output_price_micro": 24000000
+    },
+    {
+      "_key": "rule:aliyun-kimik31pro-ondemand",
+      "offer": "offer:aliyun-kimik31pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:aliyun-pricing",
+      "verified_at": "2026-12-04T18:50:00Z",
+      "verified_by": "manual",
+      "input_price_micro": 13000000,
+      "output_price_micro": 68000000,
+      "cache_hit_input_micro": 1300000,
+      "free_quota_desc": "缓存命中输入 1.3 元/百万 tokens"
     }
   ],
   "service_attributes": [
@@ -1888,9 +2222,9 @@
       "plan_name": "百炼 吞吐预留（起步规格）",
       "currency": "CNY",
       "fx_rate_micro": 1000000,
-      "source": "src:aliyun-tpm",
       "verified_at": "2026-12-04T15:30:00Z",
       "verified_by": "manual",
+      "source": "src:aliyun-tpm",
       "reserved_tpm": 220000,
       "billing_cycle": "按天预付 / 按 8h 时段 / 按小时后付",
       "commitment_note": "输入起步 200 kTPM（步长 10 kTPM）、输出起步 20 kTPM（步长 1 kTPM）；超出预留容量默认自动转为按量计费（可选返回 429）",
@@ -1902,9 +2236,9 @@
       "plan_name": "火山方舟 TPM 保障包",
       "currency": "CNY",
       "fx_rate_micro": 1000000,
-      "source": "src:volcengine-pricing",
       "verified_at": "2026-12-04T15:30:00Z",
       "verified_by": "manual",
+      "source": "src:volcengine-pricing",
       "billing_cycle": "包天预付 / 按小时后付",
       "commitment_note": "支持按输入 TPM（10K 粒度）与输出 TPM（1K 粒度）灵活组合及叠加购买；超出保障包部分按标准按量计费",
       "notes": "锁定高优先级并发调度以降低高峰期限流与首字延迟；各模型规格实时单价请通过火山方舟控制台价格计算器核对"
@@ -1915,9 +2249,9 @@
       "plan_name": "腾讯云 TokenHub TPM 预留",
       "currency": "CNY",
       "fx_rate_micro": 1000000,
-      "source": "src:tencent-pricing",
       "verified_at": "2026-12-04T15:30:00Z",
       "verified_by": "manual",
+      "source": "src:tencent-pricing",
       "billing_cycle": "按月预付",
       "commitment_note": "以 kTPM 为粒度预留固定吞吐容量，超出预留部分的流量自动按 Token 按量后付费结算",
       "notes": "需联系腾讯云商务经理或通过 TokenHub 控制台申请开通，具体模型档位与月费以控制台/商务报价为准"
@@ -1928,9 +2262,9 @@
       "plan_name": "百度千帆 TPM 配额",
       "currency": "CNY",
       "fx_rate_micro": 1000000,
-      "source": "src:baidu-pricing",
       "verified_at": "2026-12-04T15:30:00Z",
       "verified_by": "manual",
+      "source": "src:baidu-pricing",
       "billing_cycle": "包年包月预付 / 按小时后付",
       "commitment_note": "支持预付费锁定吞吐或按小时后付费（可配置自动释放时间），支持在线变配升降级",
       "notes": "可在千帆控制台「配额管理 > TPM」或调用购买 TPM 配额 OpenAPI 开通；具体费率以千帆控制台实时报价为准"

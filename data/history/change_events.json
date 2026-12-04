@@ -496,5 +496,70 @@
     "rule": "rule:volc-glm54-ondemand",
     "source": "src:volcengine-pricing",
     "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:gongji-deepseekv4",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:12:03Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:12:03Z"
+  },
+  {
+    "offer": "offer:gongji-qwen35plus",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:12:03Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:12:03Z"
+  },
+  {
+    "offer": "offer:gongji-deepseekv4pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:gongji / model:deepseek-v4-pro",
+    "detected_at": "2026-12-04T18:12:03Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:12:03Z"
+  },
+  {
+    "offer": "offer:gongji-qwen37max",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:gongji / model:qwen3.7-max",
+    "detected_at": "2026-12-04T18:12:03Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:12:03Z"
+  },
+  {
+    "offer": "offer:gongji-deepseekv4pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:12:03Z",
+    "rule": "rule:gongji-deepseekv4pro-ondemand",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:12:03Z"
+  },
+  {
+    "offer": "offer:gongji-qwen37max",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:12:03Z",
+    "rule": "rule:gongji-qwen37max-ondemand",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:12:03Z"
+  },
+  {
+    "offer": "offer:deepseek-v4",
+    "field_changed": "provider_model_id",
+    "old_value": "deepseek-chat",
+    "new_value": "deepseek-v4-pro",
+    "detected_at": "2026-12-04T18:07:10Z",
+    "source": "src:deepseek-pricing",
+    "created_at": "2026-12-04T18:07:10Z"
   }
 ]
