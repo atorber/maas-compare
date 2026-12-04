@@ -1,5 +1,18 @@
 [
   {
+    "source": "src:zhipu-pricing",
+    "provider_org": "org:zhipu",
+    "adapter": "html_table",
+    "url": "https://docs.bigmodel.cn/cn/guide/start/pricing",
+    "enabled": true,
+    "columns": {
+      "model": ["模型名称"],
+      "input_price_micro": ["输入单价"],
+      "output_price_micro": ["输出单价"],
+      "cache_hit_input_micro": ["缓存命中"]
+    }
+  },
+  {
     "source": "src:aliyun-pricing",
     "provider_org": "org:aliyun-bailian",
     "adapter": "html_table",

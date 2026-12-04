@@ -297,7 +297,7 @@ function resolveFacts(db: DB, cfg: WorkerSourceConfig, facts: Fact[]): { resolve
   const stmt = db.prepare<[number, string, string], { rule_id: number; offer_id: number; offer_seed_key: string }>(
     `SELECT pr.id AS rule_id, o.id AS offer_id, o.seed_key AS offer_seed_key
        FROM offers o JOIN pricing_rules pr ON pr.offer_id = o.id
-      WHERE o.provider_org_id = ? AND o.provider_model_id = ? AND pr.billing_mode = ? AND o.status = 'active'`,
+      WHERE o.provider_org_id = ? AND LOWER(o.provider_model_id) = LOWER(?) AND pr.billing_mode = ? AND o.status = 'active'`,
   );
   const resolved: ResolvedFact[] = [];
   const seen = new Set<string>();

@@ -120,6 +120,12 @@ assert.match(r.error!, /骤降/);
 assert.equal((rule() as { input_price_micro: number }).input_price_micro, 9000000);
 console.log('✓ 事实数骤降 → 熔断');
 
+// 7b. 模型名大小写不敏感：官方文档页写 "GLM-5.4"，目录 provider_model_id 为 "glm-5.4"，仍应匹配
+r = await processSource(db, cfg, deps(table('8', '2').replace('<td>glm-5.4</td>', '<td>GLM-5.4</td>')));
+assert.equal(r.status, 'ok');
+assert.equal((rule() as { input_price_micro: number }).input_price_micro, 8000000);
+console.log('✓ 模型名大小写不敏感匹配（GLM-5.4 → glm-5.4）');
+
 // 8. 多源独立：一个失败一个成功
 const cfgOk: WorkerSourceConfig = { ...cfg, source: 'src:test', adapter: 'json', list_path: 'data', fields: { model: 'id', input_price_micro: 'input', output_price_micro: 'output' }, unit_scale: 1, enabled: true };
 delete (cfgOk as { columns?: unknown }).columns;
@@ -138,7 +144,7 @@ const results = await runWorker(
 assert.deepEqual(results.map((x) => x.status).sort(), ['ok', 'stale']);
 assert.equal((rule() as { input_price_micro: number }).input_price_micro, 8500000);
 assert.equal((rule() as { output_price_micro: number }).output_price_micro, 30000000);
-assert.equal(events().length, 4); // 之前的 2 条 + 本次 input 9→8.5、output 28→30
+assert.equal(events().length, 5); // 之前的 2 条 + 7b 的 input 9→8 + 本次 input 8→8.5、output 28→30
 console.log('✓ 多源独立失败 + json 适配器 unit_scale=1');
 
 // 9. 数值解析
