@@ -13,5 +13,5 @@ for (const [name, value] of Object.entries(data)) {
   writeJsonStable(path.join(EXPORT_DIR, `${name}.json`), value);
 }
 const counts = (data.meta as { counts: Record<string, number> }).counts;
-console.log(`静态导出完成 → ${path.relative(process.cwd(), EXPORT_DIR)}：offers ${counts.offers}、pricing_rules ${counts.pricing_rules}、changes ${counts.change_events}`);
+console.log(`静态导出完成 → ${path.relative(process.cwd(), EXPORT_DIR)}：offers ${counts.offers}、pricing_rules ${counts.pricing_rules}、reserved_plans ${counts.reserved_plans}、changes ${counts.change_events}`);
 db.close();

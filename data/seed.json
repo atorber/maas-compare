@@ -1,6 +1,6 @@
 {
   "snapshot_date": "2026-12-03",
-  "data_notice": "种子数据：除七牛云/腾讯云 GLM-5.4 价格外，其余数值为搭建期依据公开定价页整理的初始快照，上线前请按各条目来源链接逐条复核；未核实的字段为 null（页面显示“未核实”），不以 0 或默认值填充。",
+  "data_notice": "种子数据：除七牛云/腾讯云 GLM-5.4 与词元无忧价格外，其余数值为搭建期依据公开定价页整理的初始快照，上线前请按各条目来源链接逐条复核；未核实的字段为 null（页面显示“未核实”），不以 0 或默认值填充。预留吞吐（TPM 预留）套餐依据各厂商公开文档整理计费规则与公开起步档位，需控制台或商务询价的规格与月费均记为 null。",
   "fx_rates": { "USD": 7.1, "as_of": "2026-12-03", "source": "seed 占位汇率，仅用于 USD 计价条目折算展示" },
   "sources": [
     { "_key": "src:zhipu-pricing", "url": "https://open.bigmodel.cn/pricing", "publisher": "智谱 BigModel", "source_type": "official_pricing", "captured_at": "2026-12-03T08:00:00Z", "min_facts": 4, "shrink_tolerance": 0.7 },
@@ -23,7 +23,8 @@
     { "_key": "src:unicom-pricing", "url": "https://www.unicom.com/product/yuanjing", "publisher": "联通元景", "source_type": "official_pricing", "captured_at": "2026-12-03T08:00:00Z", "min_facts": 3, "shrink_tolerance": 0.7 },
     { "_key": "src:telecom-pricing", "url": "https://www.ctyun.cn/products/mas", "publisher": "天翼云", "source_type": "official_pricing", "captured_at": "2026-12-03T08:00:00Z", "min_facts": 3, "shrink_tolerance": 0.7 },
     { "_key": "src:spark-pricing", "url": "https://xinghuo.xfyun.cn/sparkapi", "publisher": "讯飞星火", "source_type": "official_pricing", "captured_at": "2026-12-03T08:00:00Z", "min_facts": 3, "shrink_tolerance": 0.7 },
-    { "_key": "src:token5u-pricing", "url": "https://token5u.cn/api/pricing", "publisher": "词元无忧 API（Token5U）", "source_type": "official_pricing", "captured_at": "2026-12-04T09:15:00Z", "min_facts": 3, "shrink_tolerance": 0.7 }
+    { "_key": "src:token5u-pricing", "url": "https://token5u.cn/api/pricing", "publisher": "词元无忧 API（Token5U）", "source_type": "official_pricing", "captured_at": "2026-12-04T09:15:00Z", "min_facts": 3, "shrink_tolerance": 0.7 },
+    { "_key": "src:aliyun-tpm", "url": "https://help.aliyun.com/zh/model-studio/user-guide/throughput-reservation-overview", "publisher": "阿里云百炼", "source_type": "official_docs", "captured_at": "2026-12-04T15:30:00Z" }
   ],
   "organizations": [
     { "_key": "org:aliyun-bailian", "name": "阿里云百炼", "type": "cloud", "official_site": "https://www.aliyun.com/product/bailian", "notes": "通义系列模型官方平台，同时托管第三方模型" },
@@ -156,5 +157,11 @@
     { "offer": "offer:mobile-deepseekv4", "sla_percent_micro": 99900000, "sla_scope_note": "移动云 MaaS 公共服务可用性", "private_deployment": 1, "audit_log": 1, "compliance_notes": "政企客户可签署数据不落地协议", "source": "src:mobile-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
     { "offer": "offer:mobile-qwen35plus", "sla_percent_micro": 99900000, "sla_scope_note": "移动云 MaaS 公共服务可用性", "private_deployment": 1, "audit_log": 1, "source": "src:mobile-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
     { "offer": "offer:token5u-deepseekv4flash", "sla_percent_micro": null, "sla_scope_note": "中转站未公布 SLA 承诺", "private_deployment": 0, "audit_log": 0, "compliance_notes": "第三方中转，资质、发票、数据留存均未核实", "source": "src:token5u-pricing", "verified_at": "2026-12-04T09:15:00Z", "verified_by": "manual" }
+  ],
+  "reserved_tpm_plans": [
+    { "_key": "reserved:aliyun-qwen35max-throughput", "offer": "offer:aliyun-qwen35max", "plan_name": "百炼 吞吐预留（起步规格）", "reserved_tpm": 220000, "monthly_fee_micro": null, "currency": "CNY", "fx_rate_micro": 1000000, "billing_cycle": "按天预付 / 按 8h 时段 / 按小时后付", "commitment_note": "输入起步 200 kTPM（步长 10 kTPM）、输出起步 20 kTPM（步长 1 kTPM）；超出预留容量默认自动转为按量计费（可选返回 429）", "notes": "创建后生成专属模型 Code 调用，分标准模式与高速模式（TPS 提升 1.5~2 倍）；各模型实时单价需登录百炼控制台「吞吐预留」页面查看", "source": "src:aliyun-tpm", "verified_at": "2026-12-04T15:30:00Z", "verified_by": "manual" },
+    { "_key": "reserved:volc-doubao20pro-tpm-pack", "offer": "offer:volc-doubao20pro", "plan_name": "火山方舟 TPM 保障包", "reserved_tpm": null, "monthly_fee_micro": null, "currency": "CNY", "fx_rate_micro": 1000000, "billing_cycle": "包天预付 / 按小时后付", "commitment_note": "支持按输入 TPM（10K 粒度）与输出 TPM（1K 粒度）灵活组合及叠加购买；超出保障包部分按标准按量计费", "notes": "锁定高优先级并发调度以降低高峰期限流与首字延迟；各模型规格实时单价请通过火山方舟控制台价格计算器核对", "source": "src:volcengine-pricing", "verified_at": "2026-12-04T15:30:00Z", "verified_by": "manual" },
+    { "_key": "reserved:tencent-glm54-tpm-reserve", "offer": "offer:tencent-glm54", "plan_name": "腾讯云 TokenHub TPM 预留", "reserved_tpm": null, "monthly_fee_micro": null, "currency": "CNY", "fx_rate_micro": 1000000, "billing_cycle": "按月预付", "commitment_note": "以 kTPM 为粒度预留固定吞吐容量，超出预留部分的流量自动按 Token 按量后付费结算", "notes": "需联系腾讯云商务经理或通过 TokenHub 控制台申请开通，具体模型档位与月费以控制台/商务报价为准", "source": "src:tencent-pricing", "verified_at": "2026-12-04T15:30:00Z", "verified_by": "manual" },
+    { "_key": "reserved:baidu-ernie50-tpm-quota", "offer": "offer:baidu-ernie50", "plan_name": "百度千帆 TPM 配额", "reserved_tpm": null, "monthly_fee_micro": null, "currency": "CNY", "fx_rate_micro": 1000000, "billing_cycle": "包年包月预付 / 按小时后付", "commitment_note": "支持预付费锁定吞吐或按小时后付费（可配置自动释放时间），支持在线变配升降级", "notes": "可在千帆控制台「配额管理 > TPM」或调用购买 TPM 配额 OpenAPI 开通；具体费率以千帆控制台实时报价为准", "source": "src:baidu-pricing", "verified_at": "2026-12-04T15:30:00Z", "verified_by": "manual" }
   ]
 }

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Offer, PricingRule } from '@/lib/data';
-import { FIELD_LABELS, fmtDate, fmtDateTime, fmtMult, fmtPercent, fmtInt, MODE_LABELS, PRICE_FIELDS, MICRO, NA } from '@/lib/format';
+import { FIELD_LABELS, fmtDate, fmtDateTime, fmtFieldValue, fmtMult, fmtPercent, fmtInt, MODE_LABELS, PRICE_FIELDS, MICRO, NA } from '@/lib/format';
 import { effectivePrices, DEFAULT_SCENARIO } from '@/lib/pricing';
 import { Card, NullText, OfferLink, OrgTypeTag, ProviderLink, RelayWarning, SectionTitle, SourceLink, VerifiedBadge } from './ui';
 import { CHANGES, OFFERS } from '@/lib/data';
@@ -231,12 +231,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function fmtVal(field: string, v: string | number | null) {
-  if (v == null) return NA;
-  const n = Number(v);
-  if (Number.isNaN(n)) return String(v);
-  if (field === 'peak_multiplier_micro' || field === 'offpeak_multiplier_micro') return fmtMult(n);
-  if (field === 'sla_percent_micro') return fmtPercent(n);
-  return `¥${(n / MICRO).toString()}`;
+  return fmtFieldValue(field, v);
 }
 
 function RuleCard({ rule }: { rule: PricingRule }) {

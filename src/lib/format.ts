@@ -52,6 +52,12 @@ export const FIELD_LABELS: Record<string, string> = {
   offer_added: '新增报价',
   pricing_rule_added: '新增计费方式',
   service_attributes_added: '新增服务属性',
+  reserved_plan_added: '新增 TPM 预留套餐',
+  plan_name: '套餐名称',
+  reserved_tpm: '预留吞吐 (TPM)',
+  monthly_fee_micro: '套餐月费',
+  billing_cycle: '计费周期',
+  commitment_note: '承诺与溢出规则',
 };
 
 /** 价格类字段（展示为 元/百万 tokens），倍率类字段（展示为 ×N） */
@@ -142,8 +148,10 @@ export function trimZeros(s: string): string {
 export function fmtFieldValue(field: string, v: number | string | null | undefined): string {
   if (v == null) return NA;
   if (MULTIPLIER_FIELDS.includes(field as MicroField)) return fmtMult(Number(v));
-  if (PRICE_FIELDS.includes(field as MicroField)) return `¥${fmtPrice(Number(v))}`;
+  if (PRICE_FIELDS.includes(field as MicroField) || field === 'monthly_fee_micro') return `¥${fmtPrice(Number(v))}`;
   if (field === 'sla_percent_micro') return fmtPercent(Number(v));
+  if (field === 'reserved_tpm' || field === 'rate_limit_tpm') return `${fmtInt(Number(v))} TPM`;
+  if (field === 'rate_limit_rpm') return `${fmtInt(Number(v))} RPM`;
   return String(v);
 }
 

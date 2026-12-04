@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { listProviders, modePrice } from '@/lib/providers';
 import { META } from '@/lib/data';
-import { FIELD_LABELS, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER, fmtDate, fmtDateTime, fmtInt, fmtMult, fmtPercent, fmtPrice } from '@/lib/format';
+import { FIELD_LABELS, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER, fmtDate, fmtDateTime, fmtFieldValue, fmtInt, fmtPercent, fmtPrice } from '@/lib/format';
 import type { BillingMode, ChangeEvent, MicroField, Offer, OrgType } from '@/lib/data';
 import { NullText, OfferLink, RelayWarning, SourceLink } from './ui';
 import { useCurrency } from './currency';
@@ -18,14 +18,7 @@ const SOURCE_TYPE_LABEL: Record<string, string> = { official_pricing: '官方定
 function changeText(c: ChangeEvent): string {
   if (c.old_value == null && c.new_value == null) return '—';
   const f = FIELD_LABELS[c.field_changed] ?? c.field_changed;
-  const isPrice = /_micro$/.test(c.field_changed) && !/multiplier|percent/.test(c.field_changed);
-  const fmt = (v: string | number | null) => {
-    if (v == null) return '未核实';
-    const n = Number(v);
-    if (Number.isNaN(n)) return String(v);
-    return isPrice ? `${fmtPrice(n)} 元` : fmtMult(n);
-  };
-  return `${f}：${fmt(c.old_value)} → ${fmt(c.new_value)}`;
+  return `${f}：${fmtFieldValue(c.field_changed, c.old_value)} → ${fmtFieldValue(c.field_changed, c.new_value)}`;
 }
 
 export function ProviderPage({ initialSlug }: { initialSlug?: string }) {

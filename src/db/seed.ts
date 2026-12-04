@@ -15,6 +15,8 @@ export interface SeedFile {
   offers: SeedOffer[];
   pricing_rules: SeedRule[];
   service_attributes: SeedServiceAttrs[];
+  /** 预留吞吐（TPM 预留）套餐；可选字段，缺失时视为空数组 */
+  reserved_tpm_plans?: SeedReservedPlan[];
 }
 
 export interface SeedSource {
@@ -92,6 +94,26 @@ export interface SeedServiceAttrs {
   source?: string | null;
   verified_at?: string | null;
   verified_by?: 'auto' | 'manual' | null;
+}
+
+/** 预留吞吐（TPM 预留）套餐：预留的 TPM 配额与月费，区别于按量/订阅的每百万 token 单价 */
+export interface SeedReservedPlan {
+  _key: string;
+  offer: string;
+  plan_name: string;
+  reserved_tpm?: number | null;
+  /** 月费，微单位（1 元 = 1,000,000） */
+  monthly_fee_micro?: number | null;
+  currency: 'CNY' | 'USD';
+  fx_rate_micro: number;
+  /** 计费周期，如 "月"、"按年付费" */
+  billing_cycle?: string | null;
+  /** 承诺期限/预付说明，如 "包年 4 折，需预付" */
+  commitment_note?: string | null;
+  notes?: string | null;
+  source: string;
+  verified_at: string;
+  verified_by: 'auto' | 'manual';
 }
 
 export interface SeedChangeEvent {
@@ -205,6 +227,8 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
   for (const k of ['sources', 'organizations', 'models', 'offers', 'pricing_rules', 'service_attributes'] as const) {
     if (!Array.isArray(seed[k])) c.fail('seed', `${k} 必须是数组`);
   }
+  if (seed.reserved_tpm_plans != null && !Array.isArray(seed.reserved_tpm_plans)) c.fail('seed', 'reserved_tpm_plans 必须是数组');
+  const reservedPlans = seed.reserved_tpm_plans ?? [];
   if (c.errors.length) throw new SeedValidationError(c.errors);
 
   const dup = (arr: { _key?: unknown }[], label: string) => {
@@ -221,6 +245,7 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
   dup(seed.models, 'models');
   dup(seed.offers, 'offers');
   dup(seed.pricing_rules, 'pricing_rules');
+  dup(reservedPlans, 'reserved_tpm_plans');
 
   seed.sources.forEach((s, i) => {
     const ctx = `sources[${i}]`;
@@ -292,6 +317,21 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     c.iso(s?.verified_at, ctx, 'verified_at');
     c.enum(s?.verified_by, ctx, 'verified_by', ['auto', 'manual'] as const);
   });
+  reservedPlans.forEach((p, i) => {
+    const ctx = `reserved_tpm_plans[${i}]${p?._key ? `(${p._key})` : ''}`;
+    c.key(p?._key, ctx, '_key');
+    c.key(p?.offer, ctx, 'offer');
+    if (typeof p?.plan_name !== 'string' || !p.plan_name.trim()) c.fail(ctx, 'plan_name 必填');
+    for (const f of ['reserved_tpm'] as const) {
+      if (p?.[f] != null && (!c.isInt(p[f]) || p[f]! <= 0)) c.fail(ctx, `${f} 必须是正整数或 null`);
+    }
+    c.micro(p?.monthly_fee_micro, ctx, 'monthly_fee_micro');
+    c.enum(p?.currency, ctx, 'currency', ['CNY', 'USD'] as const);
+    if (!c.isInt(p?.fx_rate_micro) || p!.fx_rate_micro <= 0) c.fail(ctx, 'fx_rate_micro 必须是正整数');
+    c.key(p?.source, ctx, 'source');
+    c.iso(p?.verified_at, ctx, 'verified_at', true);
+    c.enum(p?.verified_by, ctx, 'verified_by', ['auto', 'manual'] as const);
+  });
   const changes = extra.changes ?? [];
   changes.forEach((e, i) => {
     const ctx = `change_events[${i}]`;
@@ -335,6 +375,10 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
   seed.service_attributes.forEach((s, i) => {
     ref(s.offer, offerKeys, `service_attributes[${i}]`, 'offer');
     ref(s.source, sourceKeys, `service_attributes[${i}]`, 'source');
+  });
+  reservedPlans.forEach((p, i) => {
+    ref(p.offer, offerKeys, `reserved_tpm_plans[${i}]`, 'offer');
+    ref(p.source, sourceKeys, `reserved_tpm_plans[${i}]`, 'source');
   });
   changes.forEach((e, i) => {
     ref(e.offer, offerKeys, `change_events[${i}]`, 'offer');
@@ -391,6 +435,10 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     for (const s of seed.service_attributes) {
       insSa.run(offerIds.get(s.offer)!, s.sla_percent_micro ?? null, s.sla_scope_note ?? null, s.rate_limit_tpm ?? null, s.rate_limit_rpm ?? null, s.p95_latency_ms ?? null, s.private_deployment ?? null, s.audit_log ?? null, s.compliance_notes ?? null, s.source ? (sourceIds.get(s.source) ?? null) : null, s.verified_at ?? null, s.verified_by ?? null);
     }
+    const insReserved = db.prepare(`INSERT INTO reserved_tpm_plans (seed_key, offer_id, plan_name, reserved_tpm, monthly_fee_micro, currency, fx_rate_micro, billing_cycle, commitment_note, notes, source_id, verified_at, verified_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const p of reservedPlans) {
+      insReserved.run(p._key, offerIds.get(p.offer)!, p.plan_name.trim(), p.reserved_tpm ?? null, p.monthly_fee_micro ?? null, p.currency, p.fx_rate_micro, p.billing_cycle ?? null, p.commitment_note ?? null, p.notes ?? null, sourceIds.get(p.source)!, p.verified_at, p.verified_by, now);
+    }
     const insEvent = db.prepare(`INSERT INTO price_change_events (offer_id, pricing_rule_id, field_changed, old_value, new_value, effective_at, detected_at, source_id, review_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const e of changes) {
       insEvent.run(offerIds.get(e.offer)!, e.rule ? (ruleIds.get(e.rule) ?? null) : null, e.field_changed, e.old_value ?? null, e.new_value ?? null, e.effective_at ?? null, e.detected_at, e.source ? (sourceIds.get(e.source) ?? null) : null, e.review_status ?? 'auto_detected', e.created_at ?? e.detected_at);
@@ -410,6 +458,7 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     offers: seed.offers.length,
     pricing_rules: seed.pricing_rules.length,
     service_attributes: seed.service_attributes.length,
+    reserved_tpm_plans: reservedPlans.length,
     sources: seed.sources.length,
     change_events: changes.length,
     corrections: corrections.length,
@@ -422,6 +471,7 @@ export interface ImportSummary {
   offers: number;
   pricing_rules: number;
   service_attributes: number;
+  reserved_tpm_plans: number;
   sources: number;
   change_events: number;
   corrections: number;

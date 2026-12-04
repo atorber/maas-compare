@@ -147,6 +147,28 @@ export function buildSeedFromDb(
     return out;
   });
 
+  const reservedTpmPlans = db
+    .prepare<[], Json>(`SELECT seed_key, offer_id, plan_name, reserved_tpm, monthly_fee_micro, currency, fx_rate_micro, billing_cycle, commitment_note, notes, source_id, verified_at, verified_by FROM reserved_tpm_plans ORDER BY id`)
+    .all()
+    .map((r) => {
+      const out: Json = {
+        _key: r.seed_key,
+        offer: offerKey2.get(Number(r.offer_id))?.seed_key ?? '',
+        plan_name: r.plan_name,
+        currency: r.currency,
+        fx_rate_micro: r.fx_rate_micro,
+        source: sourceKey(Number(r.source_id)) ?? '',
+        verified_at: r.verified_at,
+        verified_by: r.verified_by,
+      };
+      if (r.reserved_tpm != null) out.reserved_tpm = r.reserved_tpm;
+      if (r.monthly_fee_micro != null) out.monthly_fee_micro = r.monthly_fee_micro;
+      if (r.billing_cycle != null) out.billing_cycle = r.billing_cycle;
+      if (r.commitment_note != null) out.commitment_note = r.commitment_note;
+      if (r.notes != null) out.notes = r.notes;
+      return out;
+    });
+
   const seed: Json = { snapshot_date: snapshotDate };
   if (opts.data_notice) seed.data_notice = opts.data_notice;
   if (opts.fx_rates) seed.fx_rates = opts.fx_rates;
@@ -156,6 +178,7 @@ export function buildSeedFromDb(
   seed.offers = offers;
   seed.pricing_rules = rules;
   seed.service_attributes = serviceAttributes;
+  seed.reserved_tpm_plans = reservedTpmPlans;
   return seed as unknown as SeedFile;
 }
 
@@ -221,6 +244,7 @@ export interface StaticExport {
   sources: Json[];
   organizations: Json[];
   models: Json[];
+  reserved_plans: Json[];
 }
 
 export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
@@ -313,6 +337,34 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
     };
   });
 
+  const reservedPlans = db
+    .prepare<[], Json>(`SELECT p.id, p.seed_key, p.offer_id, p.plan_name, p.reserved_tpm, p.monthly_fee_micro, p.currency, p.fx_rate_micro, p.billing_cycle, p.commitment_note, p.notes, p.verified_at, p.verified_by, p.source_id, o.seed_key AS offer_key, o.provider_org_id, o.model_id, org.seed_key AS provider_seed_key, org.name AS provider_name, org.type AS provider_type, m.display_name AS model_name FROM reserved_tpm_plans p JOIN offers o ON o.id = p.offer_id JOIN organizations org ON org.id = o.provider_org_id JOIN models m ON m.id = o.model_id ORDER BY p.id`)
+    .all()
+    .map((r) => {
+      const s = sourceRef(r.source_id);
+      return {
+        id: Number(r.id),
+        seed_key: r.seed_key,
+        offer_id: Number(r.offer_id),
+        offer_slug: slugify(String(r.offer_key)),
+        provider_seed_key: r.provider_seed_key,
+        provider_name: r.provider_name,
+        provider_type: r.provider_type,
+        model_name: r.model_name,
+        plan_name: r.plan_name,
+        reserved_tpm: r.reserved_tpm == null ? null : Number(r.reserved_tpm),
+        monthly_fee_micro: r.monthly_fee_micro == null ? null : Number(r.monthly_fee_micro),
+        currency: r.currency,
+        fx_rate_micro: Number(r.fx_rate_micro),
+        billing_cycle: r.billing_cycle ?? null,
+        commitment_note: r.commitment_note ?? null,
+        notes: r.notes ?? null,
+        verified_at: r.verified_at,
+        verified_by: r.verified_by,
+        source: s ? { url: s.url, publisher: s.publisher, source_type: s.source_type } : null,
+      };
+    });
+
   const changes = db
     .prepare<[], Json>(`SELECT e.id, e.offer_id, e.pricing_rule_id, e.field_changed, e.old_value, e.new_value, e.effective_at, e.detected_at, e.review_status, o.seed_key AS offer_key, o.provider_model_id, r.billing_mode, r.seed_key AS rule_key, s.url AS source_url, s.publisher AS source_publisher, org.name AS provider_name, m.display_name AS model_name FROM price_change_events e JOIN offers o ON o.id = e.offer_id JOIN organizations org ON org.id = o.provider_org_id JOIN models m ON m.id = o.model_id LEFT JOIN pricing_rules r ON r.id = e.pricing_rule_id LEFT JOIN source_references s ON s.id = e.source_id ORDER BY e.detected_at DESC, e.id DESC`)
     .all()
@@ -370,6 +422,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
     models: models.length,
     offers: offers.length,
     pricing_rules: offers.reduce((n, o) => n + o.pricing_rules.length, 0),
+    reserved_plans: reservedPlans.length,
     change_events: changes.length,
   };
   const meta = {
@@ -379,5 +432,5 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
     fx_rates: seed.fx_rates ?? null,
     counts,
   };
-  return { meta, offers, changes, sources, organizations, models };
+  return { meta, offers, changes, sources, organizations, models, reserved_plans: reservedPlans };
 }

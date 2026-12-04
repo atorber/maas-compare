@@ -6,6 +6,7 @@ import changesJson from '../../data/export/changes.json';
 import sourcesJson from '../../data/export/sources.json';
 import organizationsJson from '../../data/export/organizations.json';
 import modelsJson from '../../data/export/models.json';
+import reservedPlansJson from '../../data/export/reserved_plans.json';
 
 export type BillingMode = 'on_demand' | 'tiered' | 'peak_offpeak' | 'batch' | 'cache' | 'subscription';
 export type OrgType = 'cloud' | 'model_vendor' | 'aggregator' | 'telecom' | 'vertical' | 'third_party_relay';
@@ -176,7 +177,30 @@ export interface Meta {
   generated_at: string;
   data_notice: string | null;
   fx_rates: { USD?: number; as_of?: string; source?: string } | null;
-  counts: { organizations: number; models: number; offers: number; pricing_rules: number; change_events: number };
+  counts: { organizations: number; models: number; offers: number; pricing_rules: number; reserved_plans: number; change_events: number };
+}
+
+/** 预留吞吐（TPM 预留）套餐：预留 TPM 配额 + 月费，区别于按量/订阅的每百万 token 单价 */
+export interface ReservedPlan {
+  id: number;
+  seed_key: string;
+  offer_id: number;
+  offer_slug: string;
+  provider_seed_key: string;
+  provider_name: string;
+  provider_type: OrgType;
+  model_name: string;
+  plan_name: string;
+  reserved_tpm: number | null;
+  monthly_fee_micro: number | null;
+  currency: Currency;
+  fx_rate_micro: number;
+  billing_cycle: string | null;
+  commitment_note: string | null;
+  notes: string | null;
+  verified_at: string;
+  verified_by: 'auto' | 'manual';
+  source: { url: string; publisher: string | null; source_type: string } | null;
 }
 
 const cast = <T>(v: unknown): T => v as T;
@@ -187,6 +211,7 @@ export const CHANGES = cast<ChangeEvent[]>(changesJson);
 export const SOURCES = cast<SourceStatus[]>(sourcesJson);
 export const ORGANIZATIONS = cast<Organization[]>(organizationsJson);
 export const MODELS = cast<ModelIndexItem[]>(modelsJson);
+export const RESERVED_PLANS = cast<ReservedPlan[]>(reservedPlansJson);
 
 /** USD → CNY 汇率（1 USD = x CNY），缺省 7.1 */
 export function usdToCny(): number {

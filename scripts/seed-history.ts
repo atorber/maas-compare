@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import type { SeedChangeEvent, SeedFile, SeedOffer, SeedRule, SeedServiceAttrs } from '../src/db/seed';
+import type { SeedChangeEvent, SeedFile, SeedOffer, SeedReservedPlan, SeedRule, SeedServiceAttrs } from '../src/db/seed';
 
 /**
  * 从 git 历史推导 data/seed.json 的每一次修改，生成变更事件。
@@ -30,6 +30,7 @@ const ATTR_FIELDS: (keyof SeedServiceAttrs)[] = [
   'compliance_notes',
 ];
 const OFFER_FIELDS: (keyof SeedOffer)[] = ['status', 'deployment', 'direct_connect_cn', 'invoice_support', 'data_retention'];
+const RESERVED_FIELDS: (keyof SeedReservedPlan)[] = ['plan_name', 'reserved_tpm', 'monthly_fee_micro', 'billing_cycle', 'commitment_note'];
 
 function git(args: string[]): string {
   return execFileSync('git', args, { cwd: path.resolve(ROOT, '..'), encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
@@ -47,7 +48,9 @@ function offerSource(seed: SeedFile, offerKey: string): string | null {
   const rule = seed.pricing_rules.find((r) => r.offer === offerKey);
   if (rule) return rule.source;
   const attrs = seed.service_attributes.find((s) => s.offer === offerKey);
-  return attrs?.source ?? null;
+  if (attrs?.source) return attrs.source;
+  const reserved = (seed.reserved_tpm_plans ?? []).find((p) => p.offer === offerKey);
+  return reserved?.source ?? null;
 }
 
 /** 把旧文件与新文件之间可展示的变化转成变更事件 */
@@ -105,6 +108,21 @@ export function diffSeeds(oldSeed: SeedFile, newSeed: SeedFile, detectedAt: stri
       const b = str(s[f]);
       const src = s.source ?? offerSource(newSeed, s.offer);
       if (a !== b && src) push({ offer: s.offer, rule: null, field_changed: f, old_value: a, new_value: b, source: src });
+    }
+  }
+
+  // reserved_tpm_plans：新增 / 字段变化
+  const oldReserved = new Map((oldSeed.reserved_tpm_plans ?? []).map((p) => [p._key, p]));
+  for (const p of newSeed.reserved_tpm_plans ?? []) {
+    const prev = oldReserved.get(p._key);
+    if (!prev) {
+      push({ offer: p.offer, rule: null, field_changed: 'reserved_plan_added', old_value: null, new_value: p.plan_name, source: p.source });
+      continue;
+    }
+    for (const f of RESERVED_FIELDS) {
+      const a = str(prev[f]);
+      const b = str(p[f]);
+      if (a !== b) push({ offer: p.offer, rule: null, field_changed: f, old_value: a, new_value: b, source: p.source });
     }
   }
 
