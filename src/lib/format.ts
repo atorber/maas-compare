@@ -98,16 +98,40 @@ export function fmtContext(v: number | null | undefined): string {
   return String(v);
 }
 
-/** ISO UTC → YYYY-MM-DD */
-export function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return NA;
-  return iso.slice(0, 10);
+/**
+ * 时间统一按北京时间（Asia/Shanghai, UTC+8）展示。
+ * 数据里的 ISO 时间戳都是 UTC；固定时区而非浏览器本地时区，
+ * 是为了让静态导出（构建时 SSR）与客户端 hydration 结果一致。
+ */
+const CN_TIMEZONE = 'Asia/Shanghai';
+
+function cnParts(iso: string): { y: string; m: string; d: string; hh: string; mm: string } | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CN_TIMEZONE,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const hour = get('hour');
+  return { y: get('year'), m: get('month'), d: get('day'), hh: hour === '24' ? '00' : hour, mm: get('minute') };
 }
 
-/** ISO UTC → YYYY-MM-DD HH:MM (UTC) */
+/** ISO UTC → 北京时间 YYYY-MM-DD */
+export function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return NA;
+  // 纯日期（如快照日期）无时区信息，原样返回
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const p = cnParts(iso);
+  return p ? `${p.y}-${p.m}-${p.d}` : NA;
+}
+
+/** ISO UTC → 北京时间 YYYY-MM-DD HH:MM */
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return NA;
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z`;
+  const p = cnParts(iso);
+  return p ? `${p.y}-${p.m}-${p.d} ${p.hh}:${p.mm}` : NA;
 }
 
 export function trimZeros(s: string): string {
