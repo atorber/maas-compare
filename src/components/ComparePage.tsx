@@ -5,19 +5,18 @@ import Link from 'next/link';
 import type { BillingMode, MicroField, Offer, OrgType, PricingRule } from '@/lib/data';
 import { META, MODELS, OFFERS, usdToCny } from '@/lib/data';
 import { fmtDate, fmtInt, fmtMult, fmtPrice, MICRO, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER } from '@/lib/format';
-import { DEFAULT_SCENARIO, effectiveUnitPrice, scoreOffers } from '@/lib/pricing';
+import { DEFAULT_SCENARIO, scoreOffers } from '@/lib/pricing';
 import { NullText, OfferLink, OrgTypeTag, ProviderLink, SourceLink } from './ui';
 import { useCurrency } from './currency';
 import { IconArrowLeft, IconCalculate, IconClose, IconCompare, IconLink, IconNorthEast, IconRows, IconSearch, IconTable } from './icons';
 
-type SortKey = 'effective' | 'input' | 'output' | 'cache' | 'batch' | 'provider' | 'model' | 'verified';
+type SortKey = 'input' | 'output' | 'cache' | 'batch' | 'provider' | 'model' | 'verified';
 type View = 'table' | 'grouped';
 
 interface Row {
   offer: Offer;
   base: PricingRule | null; // 当前「价格列」计费模式对应的规则
   batch: PricingRule | null;
-  effective: number | null; // 有效单价（元 / 百万 tokens，CNY）
 }
 
 const ALL_MODES: BillingMode[] = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache', 'subscription'];
@@ -40,7 +39,7 @@ export function ComparePage() {
   const [slaOnly, setSlaOnly] = useState(false);
   const [deployment, setDeployment] = useState<'' | Offer['deployment']>('');
   const [mode, setMode] = useState<'' | BillingMode>('');
-  const [sortKey, setSortKey] = useState<SortKey>('effective');
+  const [sortKey, setSortKey] = useState<SortKey>('input');
   const [sortDir, setSortDir] = useState<1 | -1>(1);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [view, setView] = useState<View>('table');
@@ -140,7 +139,7 @@ export function ComparePage() {
         ? (offer.pricing_rules.find((r) => r.billing_mode === mode) ?? null)
         : (offer.pricing_rules.find((r) => r.billing_mode === 'on_demand') ?? offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak') ?? offer.pricing_rules[0] ?? null);
       const batch = offer.pricing_rules.find((r) => r.billing_mode === 'batch') ?? null;
-      return { offer, base, batch, effective: effectiveUnitPrice(offer, DEFAULT_SCENARIO) };
+      return { offer, base, batch };
     });
   }, [kw, pinned, orgTypes, direct, invoice, slaOnly, deployment, mode]);
 
@@ -167,8 +166,6 @@ export function ComparePage() {
   const sorted = useMemo(() => {
     const val = (row: Row): number | string | null => {
       switch (sortKey) {
-        case 'effective':
-          return row.effective;
         case 'input':
           return conv(row.base, 'input_price_micro');
         case 'output':
@@ -197,16 +194,18 @@ export function ComparePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, sortKey, sortDir, currency, fx]);
 
-  // 同模型最低有效单价（用于「同模型最低」徽章与绿色高亮）
-  const minEffByModel = useMemo(() => {
+  // 同模型最低输入单价（用于「同模型最低」徽章与绿色高亮）
+  const minInputByModel = useMemo(() => {
     const m = new Map<number, number>();
     for (const r of rows) {
-      if (r.effective == null) continue;
+      const v = conv(r.base, 'input_price_micro');
+      if (v == null) continue;
       const cur = m.get(r.offer.model.id);
-      if (cur == null || r.effective < cur) m.set(r.offer.model.id, r.effective);
+      if (cur == null || v < cur) m.set(r.offer.model.id, v);
     }
     return m;
-  }, [rows]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, currency, fx]);
 
   const toggle = <T,>(set: Set<T>, v: T) => {
     const n = new Set(set);
@@ -257,7 +256,7 @@ export function ComparePage() {
               <h1 className="font-headline text-headline-lg text-ink">报价差异对比</h1>
               <span className="inline-flex min-w-[24px] items-center justify-center rounded-full bg-primary px-gutter-sm py-0 font-mono text-label-md text-on-primary">{selectedOffers.length}</span>
             </div>
-            <p className="text-body-sm text-on-surface-variant">最多支持 4 条报价并排对比，同维度最优项已自动高亮，并给出与最低有效单价的相对差幅。</p>
+            <p className="text-body-sm text-on-surface-variant">最多支持 4 条报价并排对比，同维度最优项已自动高亮，并给出与最低价的相对差幅。</p>
           </div>
           <div className="flex items-center gap-gutter-sm">
             <label className="inline-flex cursor-pointer items-center gap-gutter-xs rounded border border-line bg-surface-lowest px-gutter-md py-gutter-sm">
@@ -306,7 +305,7 @@ export function ComparePage() {
         <div className="flex flex-col gap-gutter-xs">
           <h1 className="font-headline text-headline-lg text-ink">大模型 API 比价总览</h1>
           <p className="text-body-sm text-on-surface-variant">
-            数据快照 {META.snapshot_date} · {META.counts.organizations} 家供应商 / {MODELS.length} 个模型 / {rows.length} 条报价 · 单位：{currency === 'CNY' ? '元' : '美元'} / 百万 tokens（按「{DEFAULT_SCENARIO.label}」有效单价{sortKey === 'effective' ? (sortDir === 1 ? '升序' : '降序') : '可排序'}）
+            数据快照 {META.snapshot_date} · {META.counts.organizations} 家供应商 / {MODELS.length} 个模型 / {rows.length} 条报价 · 单位：{currency === 'CNY' ? '元' : '美元'} / 百万 tokens
           </p>
         </div>
         <div className="inline-flex items-center rounded border border-line bg-surface-container p-gutter-xs" role="tablist" aria-label="视图切换">
@@ -496,11 +495,6 @@ export function ComparePage() {
                     <SortSpan k="model">模型</SortSpan>
                   </th>
                   <th scope="col" className={`${th} text-right`}>
-                    <SortSpan k="effective" className={sortKey === 'effective' ? '' : 'text-primary'}>
-                      有效单价
-                    </SortSpan>
-                  </th>
-                  <th scope="col" className={`${th} text-right`}>
                     <SortSpan k="input">输入</SortSpan>
                     {mode && <span className="block text-label-sm font-normal">{MODE_LABELS[mode]}计费</span>}
                   </th>
@@ -522,13 +516,14 @@ export function ComparePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {sorted.map(({ offer, base, batch, effective }) => {
+                {sorted.map(({ offer, base, batch }) => {
                   const checked = selected.has(offer.id);
                   const peak = offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak');
                   const cacheRule = base?.cache_hit_input_micro != null ? base : offer.pricing_rules.find((r) => r.billing_mode === 'cache');
                   const sub = offer.pricing_rules.find((r) => r.billing_mode === 'subscription');
                   const quota = base?.free_quota_desc ?? sub?.free_quota_desc ?? null;
-                  const isLowest = effective != null && minEffByModel.get(offer.model.id) === effective;
+                  const inputMicro = conv(base, 'input_price_micro');
+                  const isLowest = inputMicro != null && minInputByModel.get(offer.model.id) === inputMicro;
                   const special = peak
                     ? `峰 ${fmtMult(peak.peak_multiplier_micro)} · 谷 ${fmtMult(peak.offpeak_multiplier_micro)}`
                     : batch
@@ -569,15 +564,8 @@ export function ComparePage() {
                           <span className="font-mono text-mono-sm text-on-surface-variant">{offer.provider_model_id ?? offer.model.canonical_id}</span>
                         </div>
                       </td>
-                      <td className="num px-gutter-md py-gutter-md text-right align-middle">
-                        {effective == null ? (
-                          <NullText />
-                        ) : (
-                          <span className={`font-mono text-mono-md font-semibold tabular-nums ${isLowest ? 'text-secondary' : ''}`}>{money(effective * MICRO)}</span>
-                        )}
-                      </td>
-                      <td className="num px-gutter-md py-gutter-md text-right align-middle font-mono text-mono-sm tabular-nums">
-                        {money(conv(base, 'input_price_micro'))}
+                      <td className="num px-gutter-md py-gutter-md text-right align-middle font-mono text-mono-md font-semibold tabular-nums">
+                        {inputMicro == null ? <NullText /> : <span className={isLowest ? 'text-secondary' : ''}>{money(inputMicro)}</span>}
                       </td>
                       <td className="num px-gutter-md py-gutter-md text-right align-middle font-mono text-mono-sm tabular-nums">
                         {money(conv(base, 'output_price_micro'))}
@@ -629,7 +617,10 @@ export function ComparePage() {
               return acc;
             }, {}),
           ).map(([modelName, list]) => {
-            const minEff = list.reduce<number | null>((m, r) => (r.effective != null && (m == null || r.effective < m) ? r.effective : m), null);
+            const minInput = list.reduce<number | null>((m, r) => {
+              const v = conv(r.base, 'input_price_micro');
+              return v != null && (m == null || v < m) ? v : m;
+            }, null);
             return (
               <article key={modelName} className="overflow-hidden rounded border border-line bg-surface-lowest">
                 <header className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-line bg-surface-low px-gutter-md py-gutter-sm">
@@ -637,12 +628,13 @@ export function ComparePage() {
                     <h2 className="font-headline text-title-md">{modelName}</h2>
                     <span className="rounded bg-surface-container px-gutter-sm py-[2px] text-label-md text-on-surface-variant">{list.length} 家供应商</span>
                   </div>
-                  <span className="num font-mono text-mono-md tabular-nums text-secondary">最低有效单价 {money(minEff == null ? null : minEff * MICRO)}</span>
+                  <span className="num font-mono text-mono-md tabular-nums text-secondary">最低输入单价 {money(minInput)}</span>
                 </header>
                 <div className="divide-y divide-line">
-                  {list.map(({ offer, base, effective }) => {
+                  {list.map(({ offer, base }) => {
                     const checked = selected.has(offer.id);
                     const sla = offer.service_attributes?.sla_percent_micro;
+                    const inputMicro = conv(base, 'input_price_micro');
                     return (
                       <div key={offer.id} className={`flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-md transition-colors duration-100 hover:bg-surface-low ${checked ? 'bg-surface-low' : ''}`}>
                         <div className="flex items-center gap-gutter-md">
@@ -658,9 +650,9 @@ export function ComparePage() {
                         </div>
                         <div className="flex items-center gap-gutter-xl">
                           <div className="flex flex-col items-end gap-gutter-xs">
-                            <span className={`num font-mono text-mono-md tabular-nums ${effective != null && effective === minEff ? 'text-secondary' : ''}`}>{money(effective == null ? null : effective * MICRO)}</span>
+                            <span className={`num font-mono text-mono-md font-semibold tabular-nums ${inputMicro != null && inputMicro === minInput ? 'text-secondary' : ''}`}>{money(inputMicro)}</span>
                             <span className="num font-mono text-mono-sm tabular-nums text-on-surface-variant">
-                              输入 {money(conv(base, 'input_price_micro'))} / 输出 {money(conv(base, 'output_price_micro'))}
+                              输出 {money(conv(base, 'output_price_micro'))}
                             </span>
                           </div>
                           <button type="button" onClick={() => setDrawerId(offer.id)} className="btn btn-secondary">
@@ -702,7 +694,6 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
   const peak = offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak') ?? null;
   const cache = base?.cache_hit_input_micro != null ? base : offer.pricing_rules.find((r) => r.billing_mode === 'cache') ?? null;
   const sub = offer.pricing_rules.find((r) => r.billing_mode === 'subscription') ?? null;
-  const eff = effectiveUnitPrice(offer, DEFAULT_SCENARIO);
   const sa = offer.service_attributes;
   const row = (k: string, v: React.ReactNode) => (
     <div key={k} className="flex items-center justify-between gap-gutter-md py-gutter-sm">
@@ -729,10 +720,10 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
           </div>
           <div className="grid grid-cols-2 gap-gutter-sm rounded border border-line bg-surface-low p-gutter-md">
             {[
-              ['有效单价', <span className="font-mono text-headline-md text-primary tabular-nums">{money(eff == null ? null : eff * MICRO)}</span>],
-              ['缓存命中', <span className="font-mono text-headline-md tabular-nums">{money(conv(cache, 'cache_hit_input_micro'))}</span>],
-              ['输入单价', <span className="font-mono text-mono-md tabular-nums">{money(conv(base, 'input_price_micro'))}</span>],
-              ['输出单价', <span className="font-mono text-mono-md tabular-nums">{money(conv(base, 'output_price_micro'))}</span>],
+              ['输入单价', <span className="font-mono text-headline-md text-primary tabular-nums">{money(conv(base, 'input_price_micro'))}</span>],
+              ['输出单价', <span className="font-mono text-headline-md tabular-nums">{money(conv(base, 'output_price_micro'))}</span>],
+              ['缓存命中', <span className="font-mono text-mono-md tabular-nums">{money(conv(cache, 'cache_hit_input_micro'))}</span>],
+              ['SLA', <span className="font-mono text-mono-md tabular-nums">{sa?.sla_percent_micro == null ? NA : `${(sa.sla_percent_micro / MICRO).toFixed(2)}%`}</span>],
             ].map(([k, v]) => (
               <div key={String(k)} className="flex flex-col gap-gutter-xs">
                 <span className="text-label-md text-on-surface-variant">{k}</span>
@@ -786,8 +777,7 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
   };
   const rule = (o: Offer, m: BillingMode) => o.pricing_rules.find((r) => r.billing_mode === m) ?? null;
   const onDemand = (o: Offer) => rule(o, 'on_demand') ?? rule(o, 'peak_offpeak') ?? o.pricing_rules[0] ?? null;
-  const eff = offers.map((o) => effectiveUnitPrice(o, DEFAULT_SCENARIO));
-  const effMin = Math.min(...eff.filter((v): v is number => v != null));
+  const minIn = Math.min(...offers.map((o) => conv(onDemand(o), 'input_price_micro') ?? Infinity));
   const costs = scoreOffers(offers, DEFAULT_SCENARIO, preset.inM, preset.outM, 0.6, { cacheRatio: 0.2, batchRatio: preset.batch, peakShare: preset.peak });
   const costOf = (o: Offer) => costs.find((c) => c.offer.id === o.id)?.cost ?? null;
 
@@ -798,16 +788,18 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
 
   const core: R[] = [
     {
-      label: '有效单价（生产后端权重）',
+      label: '输入单价',
       strong: true,
       best: 'min',
-      cells: offers.map((o, i) => ({
-        v: eff[i] == null ? NA : eff[i] === effMin ? money(eff[i]! * MICRO) : `${money(eff[i]! * MICRO)} +${(((eff[i]! - effMin) / effMin) * 100).toFixed(1)}%`,
-        n: eff[i],
-      })),
+      cells: offers.map((o) => {
+        const v = conv(onDemand(o), 'input_price_micro');
+        return {
+          v: v == null ? NA : v === minIn ? money(v) : `${money(v)} +${(((v - minIn) / minIn) * 100).toFixed(1)}%`,
+          n: v,
+        };
+      }),
     },
     { label: '预估月度账单', best: 'min', cells: offers.map((o) => ({ v: costOf(o)?.monthlyCost == null ? NA : `${money(costOf(o)!.monthlyCost)} / 月`, n: costOf(o)?.monthlyCost ?? null })) },
-    { label: '输入单价', best: 'min', cells: offers.map((o) => price(onDemand(o), 'input_price_micro')) },
     { label: '输出单价', best: 'min', cells: offers.map((o) => price(onDemand(o), 'output_price_micro')) },
     { label: '缓存命中单价', best: 'min', cells: offers.map((o) => price(onDemand(o)?.cache_hit_input_micro != null ? onDemand(o) : rule(o, 'cache'), 'cache_hit_input_micro')) },
   ];
@@ -832,11 +824,9 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
     { title: '高阶计费与折扣', rows: advanced },
     { title: '企业采购与合规', rows: compliance },
   ];
-  const minIn = Math.min(...offers.map((o) => conv(onDemand(o), 'input_price_micro') ?? Infinity));
   const minSla = Math.max(...offers.map((o) => o.service_attributes?.sla_percent_micro ?? -Infinity));
-  const badge = (o: Offer, i: number) => {
+  const badge = (o: Offer) => {
     const r = onDemand(o);
-    if (eff[i] != null && eff[i] === effMin) return <span className="badge badge-success">有效单价最低</span>;
     if (conv(r, 'input_price_micro') != null && conv(r, 'input_price_micro') === minIn) return <span className="badge badge-neutral">输入单价最低</span>;
     if (o.service_attributes?.sla_percent_micro != null && o.service_attributes.sla_percent_micro === minSla && minSla > 0) return <span className="badge badge-success">SLA 已核实</span>;
     return null;
@@ -861,7 +851,7 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
             </th>
             {r.cells.map((c, i) => {
               const isBest = target != null && nums[i] === target;
-              const isFirstRow = r.label.startsWith('有效单价');
+              const isFirstRow = r.strong;
               return (
                 <td key={i} className={`border-l border-line px-gutter-md py-gutter-md ${r.strong ? 'font-mono text-headline-md' : 'font-mono text-mono-md'} tabular-nums ${isBest ? 'text-secondary' : 'text-ink'}`}>
                   {isFirstRow && isBest ? (
@@ -898,14 +888,14 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
               <th scope="col" className="p-gutter-md align-bottom text-label-md font-medium text-on-surface-variant">
                 对比维度
               </th>
-              {offers.map((o, i) => (
+              {offers.map((o) => (
                 <th scope="col" key={o.id} className="border-l border-line p-gutter-md align-top">
                   <div className="flex flex-col gap-gutter-xs">
                     <div className="flex items-center justify-between gap-gutter-xs">
                       <span className="text-label-md text-on-surface-variant">
                         {ORG_TYPE_LABELS[o.provider.type]} · {o.deployment === 'public_api' ? '公有 API' : o.deployment === 'hybrid' ? '混合部署' : '私有化'}
                       </span>
-                      {badge(o, i)}
+                      {badge(o)}
                     </div>
                     <span className="font-headline text-title-md">
                       <ProviderLink seedKey={o.provider.seed_key} className="text-ink hover:text-primary">
