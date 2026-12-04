@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { DB } from './index';
 import { nowUtc } from './index';
 import { MICRO_FIELDS, type SeedChangeEvent, type SeedCorrection, type SeedFile, type SeedRule, type WorkerStateEntry } from './seed';
+import { BILLING_MODE_ORDER } from '../lib/billing';
 
 /**
  * 数据文件与静态导出：
@@ -10,6 +11,14 @@ import { MICRO_FIELDS, type SeedChangeEvent, type SeedCorrection, type SeedFile,
  *   data/worker/{sources,state}.json → importSeed → SQLite → buildStaticExport → data/export/*.json（gitignored）。
  * 所有写文件都走 writeJsonStable：内容相同不写，避免仓库出现无意义 diff。
  */
+
+/** 订阅 / 套餐的结构化价格字段（REVIEW 4.7），与 pricing_rules.plan_* 列一一对应 */
+export const PLAN_MICRO_FIELDS = [
+  'plan_monthly_fee_micro',
+  'plan_offpeak_multiplier_micro',
+  'plan_annual_discount_micro',
+  'plan_stacked_discount_micro',
+] as const;
 
 export const PROJECT_ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const DATA_DIR = path.join(PROJECT_ROOT, 'data');
@@ -115,7 +124,7 @@ export function buildSeedFromDb(
   });
 
   const cols = MICRO_FIELDS.join(', ');
-  const rules = db.prepare<[], Json>(`SELECT id, seed_key, offer_id, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, locked FROM pricing_rules ORDER BY id`).all().map((r) => {
+  const rules = db.prepare<[], Json>(`SELECT id, seed_key, offer_id, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, locked, plan_name, plan_monthly_fee_micro, plan_offpeak_multiplier_micro, plan_offpeak_window, plan_annual_discount_micro, plan_stacked_discount_micro, plan_overage_on_demand FROM pricing_rules ORDER BY id`).all().map((r) => {
     const out: Json = {
       _key: r.seed_key,
       offer: offerKey2.get(Number(r.offer_id))?.seed_key ?? '',
@@ -132,6 +141,10 @@ export function buildSeedFromDb(
     if (r.tier_max_tokens != null) out.tier_max_tokens = r.tier_max_tokens;
     for (const f of MICRO_FIELDS) if (r[f] != null) out[f] = r[f];
     if (r.free_quota_desc != null) out.free_quota_desc = r.free_quota_desc;
+    for (const f of PLAN_MICRO_FIELDS) if (r[f] != null) out[f] = r[f];
+    if (r.plan_name != null) out.plan_name = r.plan_name;
+    if (r.plan_offpeak_window != null) out.plan_offpeak_window = r.plan_offpeak_window;
+    if (r.plan_overage_on_demand != null) out.plan_overage_on_demand = r.plan_overage_on_demand;
     if (r.valid_from != null) out.valid_from = r.valid_from;
     if (r.valid_to != null) out.valid_to = r.valid_to;
     return out;
@@ -158,10 +171,12 @@ export function buildSeedFromDb(
         plan_name: r.plan_name,
         currency: r.currency,
         fx_rate_micro: r.fx_rate_micro,
-        source: sourceKey(Number(r.source_id)) ?? '',
         verified_at: r.verified_at,
         verified_by: r.verified_by,
       };
+      // source 未知时省略字段而不是写空串（REVIEW 4.8：空串会让下次导入的 KEY_RE 校验直接失败）
+      const planSource = r.source_id == null ? null : sourceKey(Number(r.source_id));
+      if (planSource) out.source = planSource;
       if (r.reserved_tpm != null) out.reserved_tpm = r.reserved_tpm;
       if (r.monthly_fee_micro != null) out.monthly_fee_micro = r.monthly_fee_micro;
       if (r.billing_cycle != null) out.billing_cycle = r.billing_cycle;
@@ -235,8 +250,8 @@ export function buildWorkerStateFromDb(db: DB): WorkerStateEntry[] {
 
 /* ---------- SQLite → 静态 JSON ---------- */
 
-const MODE_ORDER = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache', 'subscription'];
-const MODE_RANK = new Map(MODE_ORDER.map((m, i) => [m, i]));
+// 计费方式的展示顺序只在 src/lib/billing.ts 定义一次（REVIEW 4.8）
+const MODE_RANK = new Map<string, number>(BILLING_MODE_ORDER.map((m, i) => [m, i]));
 
 export interface StaticExport {
   meta: Json;
@@ -276,7 +291,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
   };
 
   const cols = MICRO_FIELDS.join(', ');
-  const ruleStmt = db.prepare<[number], Json>(`SELECT id, seed_key, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, verified_at, verified_by, valid_from, valid_to, locked, source_id FROM pricing_rules WHERE offer_id = ?`);
+  const ruleStmt = db.prepare<[number], Json>(`SELECT id, seed_key, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, verified_at, verified_by, valid_from, valid_to, locked, plan_name, plan_monthly_fee_micro, plan_offpeak_multiplier_micro, plan_offpeak_window, plan_annual_discount_micro, plan_stacked_discount_micro, plan_overage_on_demand, source_id FROM pricing_rules WHERE offer_id = ?`);
   const attrStmt = db.prepare<[number], Json>(`SELECT sla_percent_micro, sla_scope_note, rate_limit_tpm, rate_limit_rpm, p95_latency_ms, private_deployment, audit_log, compliance_notes, verified_at, verified_by, source_id FROM service_attributes WHERE offer_id = ?`);
   const offerRows = db
     .prepare<[], Json>(`SELECT o.id, o.seed_key, o.provider_model_id, o.deployment, o.direct_connect_cn, o.invoice_support, o.data_retention, o.status, o.provider_org_id, o.model_id FROM offers o ORDER BY o.id`)
@@ -320,6 +335,10 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
           valid_from: r.valid_from ?? null,
           valid_to: r.valid_to ?? null,
           locked: Number(r.locked) === 1,
+          plan_name: r.plan_name ?? null,
+          ...Object.fromEntries(PLAN_MICRO_FIELDS.map((f) => [f, r[f] == null ? null : Number(r[f])])),
+          plan_offpeak_window: r.plan_offpeak_window ?? null,
+          plan_overage_on_demand: r.plan_overage_on_demand == null ? null : Number(r.plan_overage_on_demand),
           source: sourceRef(r.source_id),
         })),
       service_attributes: attrs

@@ -8,9 +8,11 @@ import organizationsJson from '../../data/export/organizations.json';
 import modelsJson from '../../data/export/models.json';
 import reservedPlansJson from '../../data/export/reserved_plans.json';
 
-export type BillingMode = 'on_demand' | 'tiered' | 'peak_offpeak' | 'batch' | 'cache' | 'subscription';
-export type OrgType = 'cloud' | 'model_vendor' | 'aggregator' | 'telecom' | 'vertical' | 'third_party_relay';
-export type Currency = 'CNY' | 'USD';
+// 枚举只在 src/lib/billing.ts 定义一次，这里统一转出，供页面按 '@/lib/data' 引入（保持既有 import 路径）
+export type { BillingMode, Currency, Deployment, OrgType, ReviewStatus, SourceType } from './billing';
+export { BILLING_MODES, CURRENCIES, DEPLOYMENTS, ORG_TYPES, REVIEW_STATUSES, SOURCE_TYPES, isBillingMode, isCurrency, isOrgType } from './billing';
+import type { BillingMode, Currency, Deployment, OrgType } from './billing';
+
 export type MicroField =
   | 'input_price_micro'
   | 'output_price_micro'
@@ -66,6 +68,20 @@ export interface PricingRule {
   valid_to: string | null;
   /** 人工锁定：自动采集不会覆盖这条价格 */
   locked: boolean;
+  /**
+   * 订阅 / 套餐的结构化字段（REVIEW 4.7）。以前这些信息只存在于 free_quota_desc 的自由文本里，
+   * 靠正则反解，措辞一变就静默变成「未核实」。现在优先读结构化字段，文本只作原文展示。
+   */
+  plan_name: string | null;
+  plan_monthly_fee_micro: number | null;
+  plan_offpeak_multiplier_micro: number | null;
+  plan_offpeak_window: string | null;
+  /** 包年折扣（折 × 1e6，例如「4 折」= 4_000_000） */
+  plan_annual_discount_micro: number | null;
+  /** 叠加后最低折扣（折 × 1e6，例如「1.2 折」= 1_200_000） */
+  plan_stacked_discount_micro: number | null;
+  /** 超出套餐部分是否按量计费 */
+  plan_overage_on_demand: 0 | 1 | null;
   source: SourceRef;
 }
 
@@ -108,7 +124,7 @@ export interface Offer {
   slug: string;
   seed_key: string;
   provider_model_id: string | null;
-  deployment: 'public_api' | 'private' | 'hybrid';
+  deployment: Deployment;
   direct_connect_cn: 0 | 1 | null;
   invoice_support: 0 | 1 | null;
   data_retention: string | null;
@@ -205,15 +221,44 @@ export interface ReservedPlan {
   source: { url: string; publisher: string | null; source_type: string } | null;
 }
 
-const cast = <T>(v: unknown): T => v as T;
+/**
+ * 导出的 JSON 是构建期生成的产物，TypeScript 拿不到运行时保证：
+ * 之前只用 `as` 断言，字段缺失/改名时页面会静默渲染出 undefined（REVIEW 4.8）。
+ * 这里做一层最小但有效的运行时校验：形状不对就带着「怎么修」的提示直接失败。
+ */
+function expectArray<T>(name: string, value: unknown, required: readonly string[]): T[] {
+  const hint = `data/export/${name}.json 结构不符，请先运行 \`npm run pipeline\` 重新生成导出数据`;
+  if (!Array.isArray(value)) throw new Error(`${hint}（当前不是数组）`);
+  value.forEach((item, i) => {
+    if (item == null || typeof item !== 'object') throw new Error(`${hint}（[${i}] 不是对象）`);
+    const row = item as Record<string, unknown>;
+    for (const f of required) {
+      if (!(f in row)) throw new Error(`${hint}（[${i}] 缺少字段 ${f}）`);
+    }
+  });
+  return value as T[];
+}
 
-export const META = cast<Meta>(metaJson);
-export const OFFERS = cast<Offer[]>(offersJson);
-export const CHANGES = cast<ChangeEvent[]>(changesJson);
-export const SOURCES = cast<SourceStatus[]>(sourcesJson);
-export const ORGANIZATIONS = cast<Organization[]>(organizationsJson);
-export const MODELS = cast<ModelIndexItem[]>(modelsJson);
-export const RESERVED_PLANS = cast<ReservedPlan[]>(reservedPlansJson);
+const OFFER_REQUIRED = ['id', 'slug', 'seed_key', 'status', 'deployment', 'provider', 'model', 'pricing_rules'] as const;
+const RULE_REQUIRED = ['id', 'seed_key', 'billing_mode', 'currency', 'fx_rate_micro', 'verified_at', 'source'] as const;
+
+function expectOffers(value: unknown): Offer[] {
+  const offers = expectArray<Offer>('offers', value, OFFER_REQUIRED);
+  offers.forEach((o, i) => {
+    if (!o.provider || typeof o.provider !== 'object') throw new Error(`data/export/offers.json[${i}].provider 缺失，请先运行 \`npm run pipeline\``);
+    if (!o.model || typeof o.model !== 'object') throw new Error(`data/export/offers.json[${i}].model 缺失，请先运行 \`npm run pipeline\``);
+    expectArray<PricingRule>(`offers.json[${i}].pricing_rules`, o.pricing_rules, RULE_REQUIRED);
+  });
+  return offers;
+}
+
+export const META = metaJson as unknown as Meta;
+export const OFFERS = expectOffers(offersJson);
+export const CHANGES = expectArray<ChangeEvent>('changes', changesJson, ['id', 'offer_id', 'field_changed', 'detected_at']);
+export const SOURCES = expectArray<SourceStatus>('sources', sourcesJson, ['id', 'seed_key', 'url', 'fetch_status']);
+export const ORGANIZATIONS = expectArray<Organization>('organizations', organizationsJson, ['id', 'seed_key', 'name', 'type']);
+export const MODELS = expectArray<ModelIndexItem>('models', modelsJson, ['id', 'seed_key', 'canonical_id', 'display_name']);
+export const RESERVED_PLANS = expectArray<ReservedPlan>('reserved_plans', reservedPlansJson, ['id', 'seed_key', 'offer_id', 'plan_name', 'verified_at']);
 
 /** USD → CNY 汇率（1 USD = x CNY），缺省 7.1 */
 export function usdToCny(): number {

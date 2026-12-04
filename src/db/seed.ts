@@ -1,5 +1,6 @@
 import type { DB } from './index';
 import { nowUtc } from './index';
+import { BILLING_MODES, CURRENCIES, DEPLOYMENTS, ORG_TYPES, SOURCE_TYPES } from '../lib/billing';
 
 /**
  * seed.json 的形状（与 data/seed.json 一一对应）。
@@ -81,6 +82,24 @@ export interface SeedRule {
   valid_to?: string | null;
   /** 人工锁定：自动采集不覆盖这条规则的价格（缺省 false） */
   locked?: boolean;
+  /**
+   * 订阅 / 套餐的结构化信息（REVIEW 4.7）。
+   * 以前这些值只能从 free_quota_desc 的自由文本里用正则反解，措辞一变就静默变「未核实」。
+   * 现在录入时直接写结构化字段，free_quota_desc 只保留厂商原文用于展示。
+   */
+  plan_name?: string | null;
+  /** 套餐月费（微单位，币种同 currency） */
+  plan_monthly_fee_micro?: number | null;
+  /** 夜间 / 闲时倍率（倍率 × 1e6，0.3 倍 = 300_000） */
+  plan_offpeak_multiplier_micro?: number | null;
+  /** 夜间 / 闲时时段，如 "00:00–08:00" */
+  plan_offpeak_window?: string | null;
+  /** 包年折扣（折 × 1e6，4 折 = 4_000_000） */
+  plan_annual_discount_micro?: number | null;
+  /** 折扣叠加后最低折扣（折 × 1e6，1.2 折 = 1_200_000） */
+  plan_stacked_discount_micro?: number | null;
+  /** 超出套餐部分是否按量计费 */
+  plan_overage_on_demand?: 0 | 1 | null;
 }
 export interface SeedServiceAttrs {
   _key?: string;
@@ -160,9 +179,8 @@ export const MICRO_FIELDS = [
 ] as const;
 export type MicroField = (typeof MICRO_FIELDS)[number];
 
-export const ORG_TYPES = ['cloud', 'model_vendor', 'aggregator', 'telecom', 'vertical', 'third_party_relay'] as const;
-export const BILLING_MODES = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache', 'subscription'] as const;
-export const SOURCE_TYPES = ['official_pricing', 'official_docs', 'vendor_submitted', 'manual_review'] as const;
+// 枚举只在 src/lib/billing.ts 定义一次（REVIEW 4.8）
+export { BILLING_MODES, ORG_TYPES, SOURCE_TYPES };
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const KEY_RE = /^[a-z_]+:[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -282,7 +300,7 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     c.key(o?.provider_org, ctx, 'provider_org');
     c.key(o?.model, ctx, 'model');
     if (typeof o?.provider_model_id !== 'string' || !o.provider_model_id.trim()) c.fail(ctx, 'provider_model_id 必填');
-    c.enum(o?.deployment, ctx, 'deployment', ['public_api', 'private', 'hybrid'] as const);
+    c.enum(o?.deployment, ctx, 'deployment', DEPLOYMENTS);
     c.enum(o?.status, ctx, 'status', ['active', 'deprecated', 'stale'] as const);
     c.bool(o?.direct_connect_cn, ctx, 'direct_connect_cn');
     c.bool(o?.invoice_support, ctx, 'invoice_support');
@@ -297,7 +315,7 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     for (const f of ['tier_min_tokens', 'tier_max_tokens'] as const) {
       if (r?.[f] != null && (!c.isInt(r[f]) || r[f] < 0)) c.fail(ctx, `${f} 必须是非负整数`);
     }
-    c.enum(r?.currency, ctx, 'currency', ['CNY', 'USD'] as const);
+    c.enum(r?.currency, ctx, 'currency', CURRENCIES);
     if (!c.isInt(r?.fx_rate_micro) || r!.fx_rate_micro <= 0) c.fail(ctx, 'fx_rate_micro 必须是正整数（1 单位币种 = ? 微 CNY；CNY 固定 1000000）');
     c.key(r?.source, ctx, 'source');
     // 硬性校验：每条报价必须带来源与核实时间，缺一拒入
@@ -306,6 +324,23 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     c.iso(r?.valid_from, ctx, 'valid_from');
     c.iso(r?.valid_to, ctx, 'valid_to');
     if (r?.locked !== undefined && typeof r.locked !== 'boolean') c.fail(ctx, 'locked 必须是 true/false');
+    // REVIEW 4.7：套餐的结构化字段，仅 subscription 规则可用
+    const planMicro = ['plan_monthly_fee_micro', 'plan_offpeak_multiplier_micro', 'plan_annual_discount_micro', 'plan_stacked_discount_micro'] as const;
+    for (const f of planMicro) c.micro(r?.[f], ctx, f);
+    c.bool(r?.plan_overage_on_demand, ctx, 'plan_overage_on_demand');
+    if (r?.plan_name != null && (typeof r.plan_name !== 'string' || !r.plan_name.trim())) c.fail(ctx, 'plan_name 必须是非空字符串或 null');
+    if (r?.plan_offpeak_window != null && (typeof r.plan_offpeak_window !== 'string' || !r.plan_offpeak_window.trim())) c.fail(ctx, 'plan_offpeak_window 必须是非空字符串或 null');
+    const hasPlanField = r?.plan_name != null || r?.plan_offpeak_window != null || r?.plan_overage_on_demand != null || planMicro.some((f) => r?.[f] != null);
+    if (hasPlanField && r?.billing_mode != null && r.billing_mode !== 'subscription') c.fail(ctx, 'plan_* 结构化字段只能用于 billing_mode=subscription 的规则');
+    // 订阅 / 套餐的结构化字段（REVIEW 4.7）：只允许出现在 subscription 规则上
+    const planFields = ['plan_monthly_fee_micro', 'plan_offpeak_multiplier_micro', 'plan_annual_discount_micro', 'plan_stacked_discount_micro'] as const;
+    for (const f of planFields) c.micro(r?.[f], ctx, f);
+    c.bool(r?.plan_overage_on_demand, ctx, 'plan_overage_on_demand');
+    if (r?.plan_name !== undefined && r.plan_name !== null && (typeof r.plan_name !== 'string' || !r.plan_name.trim())) c.fail(ctx, 'plan_name 必须是非空字符串或 null');
+    if (r?.plan_offpeak_window !== undefined && r.plan_offpeak_window !== null && (typeof r.plan_offpeak_window !== 'string' || !r.plan_offpeak_window.trim())) c.fail(ctx, 'plan_offpeak_window 必须是非空字符串或 null');
+    if (r?.billing_mode !== 'subscription' && r?.billing_mode != null && (r.plan_name || planFields.some((f) => r[f] != null) || r.plan_offpeak_window || r.plan_overage_on_demand != null)) {
+      c.fail(ctx, 'plan_* 结构化字段只能用于 billing_mode=subscription 的规则');
+    }
   });
   seed.service_attributes.forEach((s, i) => {
     const ctx = `service_attributes[${i}]`;
@@ -318,7 +353,8 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     c.bool(s?.audit_log, ctx, 'audit_log');
     if (s?.source != null) c.key(s.source, ctx, 'source');
     c.iso(s?.verified_at, ctx, 'verified_at');
-    c.enum(s?.verified_by, ctx, 'verified_by', ['auto', 'manual'] as const);
+    // verified_by 在类型上是可选的：只校验「给了就得合法」，不再要求必填（REVIEW 4.8）
+    if (s?.verified_by != null) c.enum(s.verified_by, ctx, 'verified_by', ['auto', 'manual'] as const);
   });
   reservedPlans.forEach((p, i) => {
     const ctx = `reserved_tpm_plans[${i}]${p?._key ? `(${p._key})` : ''}`;
@@ -329,9 +365,9 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
       if (p?.[f] != null && (!c.isInt(p[f]) || p[f]! <= 0)) c.fail(ctx, `${f} 必须是正整数或 null`);
     }
     c.micro(p?.monthly_fee_micro, ctx, 'monthly_fee_micro');
-    c.enum(p?.currency, ctx, 'currency', ['CNY', 'USD'] as const);
+    c.enum(p?.currency, ctx, 'currency', CURRENCIES);
     if (!c.isInt(p?.fx_rate_micro) || p!.fx_rate_micro <= 0) c.fail(ctx, 'fx_rate_micro 必须是正整数');
-    c.key(p?.source, ctx, 'source');
+    if (p?.source != null) c.key(p.source, ctx, 'source');
     c.iso(p?.verified_at, ctx, 'verified_at', true);
     c.enum(p?.verified_by, ctx, 'verified_by', ['auto', 'manual'] as const);
   });
@@ -384,13 +420,30 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     ref(p.offer, offerKeys, `reserved_tpm_plans[${i}]`, 'offer');
     ref(p.source, sourceKeys, `reserved_tpm_plans[${i}]`, 'source');
   });
-  changes.forEach((e, i) => {
-    ref(e.offer, offerKeys, `change_events[${i}]`, 'offer');
-    ref(e.rule, ruleKeys, `change_events[${i}]`, 'rule');
-    ref(e.source, sourceKeys, `change_events[${i}]`, 'source');
+  // 历史 / 纠错 / 采集状态里的悬空引用不阻塞导入（REVIEW 4.6）：
+  // 以前改一个 offer / rule / source 的 _key，整次 pipeline 就会被历史文件里的旧引用打断。
+  // 现在默认丢弃这些条目并告警；需要严格模式时设置 MAAS_STRICT_REFS=1 恢复报错。
+  const strictRefs = process.env.MAAS_STRICT_REFS === '1';
+  const dangling: string[] = [];
+  const refOrDrop = (v: string | null | undefined, set: Set<string>, ctx: string, field: string): boolean => {
+    if (v == null || set.has(v)) return true;
+    const msg = `${ctx} 的 ${field} 引用了不存在的 _key：${v}`;
+    if (strictRefs) c.fail(ctx, `${field} 引用了不存在的 _key：${v}`);
+    else dangling.push(msg);
+    return false;
+  };
+  const keptChanges = changes.filter((e, i) => {
+    const ctx = `change_events[${i}]`;
+    const ok = refOrDrop(e.offer, offerKeys, ctx, 'offer') && refOrDrop(e.rule, ruleKeys, ctx, 'rule') && refOrDrop(e.source, sourceKeys, ctx, 'source');
+    return ok;
   });
-  corrections.forEach((u, i) => ref(u.offer, offerKeys, `corrections[${i}]`, 'offer'));
-  (extra.workerState ?? []).forEach((w, i) => ref(w.source, sourceKeys, `workerState[${i}]`, 'source'));
+  const keptCorrections = corrections.filter((u, i) => refOrDrop(u.offer, offerKeys, `corrections[${i}]`, 'offer'));
+  const keptWorkerState = (extra.workerState ?? []).filter((w, i) => refOrDrop(w.source, sourceKeys, `workerState[${i}]`, 'source'));
+  if (dangling.length) {
+    console.warn(`⚠ 已丢弃 ${dangling.length} 条引用了已不存在键的历史记录（改键/删记录后的正常现象；设置 MAAS_STRICT_REFS=1 可改为报错）：`);
+    for (const m of dangling.slice(0, 10)) console.warn(`  - ${m}`);
+    if (dangling.length > 10) console.warn(`  … 其余 ${dangling.length - 10} 条省略`);
+  }
   if (c.errors.length) throw new SeedValidationError(c.errors);
 
   // ---------- 写入（单事务） ----------
@@ -413,7 +466,7 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
       const info = insSource.run(s._key, s.url, s.publisher ?? null, s.source_type, s.captured_at ?? null, s.raw_snapshot_ref ?? null, s.min_facts ?? 6, s.shrink_tolerance ?? 0.7, now);
       sourceIds.set(s._key, Number(info.lastInsertRowid));
     }
-    for (const w of extra.workerState ?? []) {
+    for (const w of keptWorkerState) {
       const id = sourceIds.get(w.source);
       if (id !== undefined) db.prepare(`UPDATE source_references SET last_fact_count = ?, fetch_status = ?, last_error = ?, last_fetched_at = ? WHERE id = ?`).run(w.last_fact_count, w.fetch_status, w.last_error, w.last_fetched_at, id);
     }
@@ -425,13 +478,14 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
       // 供应商侧模型名即该供应商下的别名，进入倒排表
       insAlias.run(modelIds.get(o.model)!, orgIds.get(o.provider_org)!, o.provider_model_id.trim());
     }
-    const insRule = db.prepare(`INSERT INTO pricing_rules (seed_key, offer_id, unit, billing_mode, tier_min_tokens, tier_max_tokens, input_price_micro, output_price_micro, cache_hit_input_micro, cache_write_micro, batch_input_micro, batch_output_micro, peak_multiplier_micro, offpeak_multiplier_micro, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, locked, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    const insRule = db.prepare(`INSERT INTO pricing_rules (seed_key, offer_id, unit, billing_mode, tier_min_tokens, tier_max_tokens, input_price_micro, output_price_micro, cache_hit_input_micro, cache_write_micro, batch_input_micro, batch_output_micro, peak_multiplier_micro, offpeak_multiplier_micro, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, locked, plan_name, plan_monthly_fee_micro, plan_offpeak_multiplier_micro, plan_offpeak_window, plan_annual_discount_micro, plan_stacked_discount_micro, plan_overage_on_demand, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const r of seed.pricing_rules) {
       const info = insRule.run(
         r._key, offerIds.get(r.offer)!, r.unit ?? 'per_1m_tokens', r.billing_mode, r.tier_min_tokens ?? null, r.tier_max_tokens ?? null,
         r.input_price_micro ?? null, r.output_price_micro ?? null, r.cache_hit_input_micro ?? null, r.cache_write_micro ?? null, r.batch_input_micro ?? null, r.batch_output_micro ?? null,
-        r.peak_multiplier_micro ?? null, r.offpeak_multiplier_micro ?? null, r.free_quota_desc ?? null, r.currency, r.fx_rate_micro, sourceIds.get(r.source)!, r.verified_at, r.verified_by, r.valid_from ?? null, r.valid_to ?? null, r.locked ? 1 : 0, now,
+        r.peak_multiplier_micro ?? null, r.offpeak_multiplier_micro ?? null, r.free_quota_desc ?? null, r.currency, r.fx_rate_micro, sourceIds.get(r.source)!, r.verified_at, r.verified_by, r.valid_from ?? null, r.valid_to ?? null, r.locked ? 1 : 0,
+        r.plan_name ?? null, r.plan_monthly_fee_micro ?? null, r.plan_offpeak_multiplier_micro ?? null, r.plan_offpeak_window ?? null, r.plan_annual_discount_micro ?? null, r.plan_stacked_discount_micro ?? null, r.plan_overage_on_demand ?? null, now,
       );
       ruleIds.set(r._key, Number(info.lastInsertRowid));
     }
@@ -444,11 +498,11 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
       insReserved.run(p._key, offerIds.get(p.offer)!, p.plan_name.trim(), p.reserved_tpm ?? null, p.monthly_fee_micro ?? null, p.currency, p.fx_rate_micro, p.billing_cycle ?? null, p.commitment_note ?? null, p.notes ?? null, sourceIds.get(p.source)!, p.verified_at, p.verified_by, now);
     }
     const insEvent = db.prepare(`INSERT INTO price_change_events (offer_id, pricing_rule_id, field_changed, old_value, new_value, effective_at, detected_at, source_id, review_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    for (const e of changes) {
+    for (const e of keptChanges) {
       insEvent.run(offerIds.get(e.offer)!, e.rule ? (ruleIds.get(e.rule) ?? null) : null, e.field_changed, e.old_value ?? null, e.new_value ?? null, e.effective_at ?? null, e.detected_at, e.source ? (sourceIds.get(e.source) ?? null) : null, e.review_status ?? 'auto_detected', e.created_at ?? e.detected_at);
     }
     const insCorr = db.prepare(`INSERT INTO user_corrections (offer_id, field_name, suggested_value, source_url, note, contact_email, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
-    for (const u of corrections) {
+    for (const u of keptCorrections) {
       insCorr.run(offerIds.get(u.offer)!, u.field_name, u.suggested_value ?? null, u.source_url ?? null, u.note ?? null, u.contact_email ?? null, u.status ?? 'pending', u.created_at ?? now);
     }
     // 为查询优化器提供统计信息，使 EXPLAIN QUERY PLAN 稳定走索引
@@ -464,8 +518,8 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     service_attributes: seed.service_attributes.length,
     reserved_tpm_plans: reservedPlans.length,
     sources: seed.sources.length,
-    change_events: changes.length,
-    corrections: corrections.length,
+    change_events: keptChanges.length,
+    corrections: keptCorrections.length,
   };
 }
 

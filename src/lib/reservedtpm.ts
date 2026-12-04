@@ -1,5 +1,6 @@
 import { OFFERS, RESERVED_PLANS, type Offer, type PricingRule, type ReservedPlan } from './data';
 import { trimZeros } from './format';
+import { MICRO } from './money';
 
 /**
  * 预留吞吐（TPM 预留）套餐聚合：一个套餐 = 某厂商某模型预留的 TPM 配额 + 周期费用。
@@ -7,8 +8,8 @@ import { trimZeros } from './format';
  */
 export interface ReservedPlanRow extends ReservedPlan {
   offer: Offer | null;
-  /** 该 offer 是否仍在售（active） */
-  offerActive: boolean;
+  /** 该 offer 是否仍在售（active）；报价记录不存在时为 null（未知），不再默认当作在售（REVIEW 4.7） */
+  offerActive: boolean | null;
   /** 统一折算为 CNY 微单位后的月费 */
   monthlyFeeCnyMicro: number | null;
   /** 月费折算为「每百万 tokens」的成本（微单位 CNY），仅当月费与预留 TPM 均已核实且按 30 天满负荷估算时给出 */
@@ -22,10 +23,10 @@ const DAYS_PER_MONTH = 30;
 const MINUTES_PER_DAY = 24 * 60;
 
 const planToCny = (v: number | null, p: ReservedPlan): number | null =>
-  v == null ? null : p.currency === 'USD' ? Math.round(v * (p.fx_rate_micro / 1_000_000)) : v;
+  v == null ? null : p.currency === 'USD' ? Math.round(v * (p.fx_rate_micro / MICRO)) : v;
 
 const ruleToCny = (v: number | null, r: PricingRule | undefined): number | null =>
-  v == null || !r ? null : r.currency === 'USD' ? Math.round(v * (r.fx_rate_micro / 1_000_000)) : v;
+  v == null || !r ? null : r.currency === 'USD' ? Math.round(v * (r.fx_rate_micro / MICRO)) : v;
 
 /** 预留 TPM × 每天分钟数 × 30 天 = 满负荷下每月可处理的 token 数 */
 export function monthlyTokensFromTpm(reservedTpm: number): number {
@@ -55,7 +56,7 @@ export function listReservedPlans(): ReservedPlanRow[] {
     return {
       ...p,
       offer,
-      offerActive: offer ? offer.status === 'active' : true,
+      offerActive: offer ? offer.status === 'active' : null,
       monthlyFeeCnyMicro,
       costPerMillionMicro: costPerMillionMicro(monthlyFeeCnyMicro, p.reserved_tpm),
       onDemandInputMicro: ruleToCny(onDemand?.input_price_micro ?? null, onDemand),
