@@ -591,7 +591,7 @@ export function ComparePage() {
                           <button type="button" onClick={() => setDrawerId(offer.id)} className="text-label-md text-primary hover:underline">
                             详情
                           </button>
-                          <SourceLink url={base?.source.url ?? null} publisher={base?.source.publisher} verifiedAt={base?.verified_at} verifiedBy={base?.verified_by} />
+                          <SourceLink url={base?.source.url ?? null} publisher={base?.source.publisher} verifiedAt={base?.verified_at} verifiedBy={base?.verified_by} stacked />
                         </div>
                       </td>
                     </tr>

@@ -17,26 +17,42 @@ export function NullText({ children, title }: { children?: ReactNode; title?: st
   );
 }
 
-export function SourceLink({ url, publisher, verifiedAt, verifiedBy }: { url: string | null; publisher?: string | null; verifiedAt?: string | null; verifiedBy?: 'auto' | 'manual' | null }) {
+export function SourceLink({ url, publisher, verifiedAt, verifiedBy, stacked = false }: { url: string | null; publisher?: string | null; verifiedAt?: string | null; verifiedBy?: 'auto' | 'manual' | null; stacked?: boolean }) {
   if (!url) return <NullText>无来源</NullText>;
+  const link = (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      title={`${publisher ?? '来源'}：${url}${verifiedBy === 'auto' ? '（自动核实）' : verifiedBy === 'manual' ? '（人工核实）' : ''}`}
+      className="inline-flex items-center gap-gutter-xs text-primary hover:underline"
+    >
+      {publisher?.trim() || '来源'}
+      <IconNorthEast className="text-label-md" />
+    </a>
+  );
+  const autoBadge = verifiedBy === 'auto' ? (
+    <span title="由定时 Worker 自动核实" className="badge badge-neutral">
+      自动
+    </span>
+  ) : null;
+  // 表格末列用纵向排列：日期一行、来源与核实标记一行，避免日期和厂商名挤在同一行
+  if (stacked) {
+    return (
+      <span className="flex flex-col items-end gap-gutter-xs">
+        {verifiedAt && <span className="num text-muted">{fmtDate(verifiedAt)}</span>}
+        <span className="inline-flex items-center gap-gutter-xs whitespace-nowrap">
+          {link}
+          {autoBadge}
+        </span>
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-gutter-xs whitespace-nowrap">
       {verifiedAt && <span className="num text-muted">{fmtDate(verifiedAt)}</span>}
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-        title={`${publisher ?? '来源'}：${url}${verifiedBy === 'auto' ? '（自动核实）' : verifiedBy === 'manual' ? '（人工核实）' : ''}`}
-        className="inline-flex items-center gap-gutter-xs text-primary hover:underline"
-      >
-        {publisher?.trim() || '来源'}
-        <IconNorthEast className="text-label-md" />
-      </a>
-      {verifiedBy === 'auto' && (
-        <span title="由定时 Worker 自动核实" className="badge badge-neutral">
-          自动
-        </span>
-      )}
+      {link}
+      {autoBadge}
     </span>
   );
 }
