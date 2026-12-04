@@ -3,6 +3,7 @@ import type { Offer, PricingRule } from '@/lib/data';
 import { FIELD_LABELS, fmtDate, fmtDateTime, fmtFieldValue, fmtMult, fmtPercent, fmtInt, MODE_LABELS, PRICE_FIELDS, MICRO, NA } from '@/lib/format';
 import { effectivePrices, DEFAULT_SCENARIO } from '@/lib/pricing';
 import { Card, NullText, OfferLink, OrgTypeTag, ProviderLink, RelayWarning, SectionTitle, SourceLink, VerifiedBadge } from './ui';
+import { CnyPrice, PriceValue } from './Money';
 import { CHANGES, OFFERS } from '@/lib/data';
 import { IconNorthEast, IconVerified, IconWarning } from './icons';
 
@@ -67,13 +68,13 @@ export function OfferDetail({ offer }: { offer: Offer }) {
           <div>
             <div className="text-label-md text-muted">有效输入价</div>
             <div className="num font-mono text-mono-md">
-              {eff.effInputMicro == null ? <NullText /> : `¥${(eff.effInputMicro / MICRO).toFixed(3)}`} <span className="font-sans text-label-md text-muted">/ 百万 tokens</span>
+              <CnyPrice micro={eff.effInputMicro} digits={3} /> <span className="font-sans text-label-md text-muted">/ 百万 tokens</span>
             </div>
           </div>
           <div>
             <div className="text-label-md text-muted">有效输出价</div>
             <div className="num font-mono text-mono-md">
-              {eff.effOutputMicro == null ? <NullText /> : `¥${(eff.effOutputMicro / MICRO).toFixed(3)}`} <span className="font-sans text-label-md text-muted">/ 百万 tokens</span>
+              <CnyPrice micro={eff.effOutputMicro} digits={3} /> <span className="font-sans text-label-md text-muted">/ 百万 tokens</span>
             </div>
           </div>
           <div>
@@ -205,7 +206,9 @@ export function OfferDetail({ offer }: { offer: Offer }) {
                   <OfferLink slug={o.slug} className="font-medium">
                     {o.provider.name}
                   </OfferLink>
-                  <span className="num font-mono text-mono-sm text-on-surface-variant">输入 ¥{fmtY(o)}</span>
+                  <span className="num font-mono text-mono-sm text-on-surface-variant">
+                    输入 <PriceValue micro={onDemandInput(o)} rule={o.pricing_rules.find((x) => x.billing_mode === 'on_demand')} digits={2} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -216,9 +219,8 @@ export function OfferDetail({ offer }: { offer: Offer }) {
   );
 }
 
-function fmtY(o: Offer) {
-  const r = o.pricing_rules.find((x) => x.billing_mode === 'on_demand');
-  return r?.input_price_micro == null ? NA : (r.input_price_micro / MICRO).toString();
+function onDemandInput(o: Offer): number | null {
+  return o.pricing_rules.find((x) => x.billing_mode === 'on_demand')?.input_price_micro ?? null;
 }
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
@@ -252,7 +254,7 @@ function RuleCard({ rule }: { rule: PricingRule }) {
           <div key={f} className="contents">
             <dt className="text-muted">{FIELD_LABELS[f]}</dt>
             <dd className="num text-right font-mono text-mono-sm">
-              {rule[f] == null ? <NullText /> : `¥${(rule[f]! / MICRO).toString()}`} <span className="font-sans text-label-md text-muted">/ 百万</span>
+              {rule[f] == null ? <NullText /> : <PriceValue micro={rule[f]} rule={rule} digits={4} />} <span className="font-sans text-label-md text-muted">/ 百万</span>
             </dd>
           </div>
         ))}
