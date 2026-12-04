@@ -13,6 +13,7 @@ export interface Scenario {
   peakShare: number; // 高峰时段用量占比 0~1
   inputTokensM: number; // 默认月输入（百万 tokens）
   outputTokensM: number; // 默认月输出（百万 tokens）
+  requiresModality?: string; // 场景要求的输入模态（如 'image'），候选只保留支持该模态的模型
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -20,6 +21,7 @@ export const SCENARIOS: Scenario[] = [
   { key: 'agent', label: 'Agent 工具调用', description: '长系统提示 + 多轮工具调用，缓存命中率高', inputWeight: 0.6, outputWeight: 0.4, cacheRatio: 0.4, batchRatio: 0, peakShare: 0.7, inputTokensM: 150, outputTokensM: 40 },
   { key: 'coding', label: '编程助手', description: '长上下文输入、输出为代码，缓存与输出权重都高', inputWeight: 0.5, outputWeight: 0.5, cacheRatio: 0.6, batchRatio: 0, peakShare: 0.5, inputTokensM: 200, outputTokensM: 60 },
   { key: 'longcontext', label: '长上下文', description: '超长文档输入，输出极少', inputWeight: 0.85, outputWeight: 0.15, cacheRatio: 0.1, batchRatio: 0, peakShare: 0.5, inputTokensM: 300, outputTokensM: 10 },
+  { key: 'multimodal', label: '多模态理解', description: '图文混合输入（图片已折算为 tokens），输出较短；只比较支持图片输入的模型', inputWeight: 0.8, outputWeight: 0.2, cacheRatio: 0.1, batchRatio: 0, peakShare: 0.7, inputTokensM: 200, outputTokensM: 20, requiresModality: 'image' },
   { key: 'offline', label: '离线批处理', description: 'Batch 异步任务为主，可接受延迟', inputWeight: 0.5, outputWeight: 0.5, cacheRatio: 0, batchRatio: 0.8, peakShare: 0.5, inputTokensM: 500, outputTokensM: 150 },
   { key: 'offpeak', label: '闲时批处理', description: '全部安排在闲时时段的 Batch 任务', inputWeight: 0.5, outputWeight: 0.5, cacheRatio: 0, batchRatio: 0.5, peakShare: 0, inputTokensM: 500, outputTokensM: 150 },
 ];
@@ -260,7 +262,9 @@ export interface ScoredOffer {
   cost: CostResult;
   cap: CapResult;
   costPct: number | null; // 0~1，越便宜越高
+  capPct: number | null; // 0~1，能力分在候选集内的分位
   value: number | null; // 0~100
+  premium: number | null; // 相对候选集内最低月成本贵出的比例（最低者为 0）
 }
 
 /**
@@ -278,6 +282,7 @@ export function scoreOffers(offers: Offer[], scenario: Scenario, inputTokensM: n
   const n = knownCosts.length;
   const capScores = items.map((x) => x.cap.score);
   const capPcts = percentile(capScores);
+  const minCost = knownCosts.length ? Math.min(...knownCosts) : null;
   return items
     .map((x, i) => {
       let costPct: number | null = null;
@@ -285,7 +290,8 @@ export function scoreOffers(offers: Offer[], scenario: Scenario, inputTokensM: n
       else if (x.cost.monthlyCost != null) costPct = 1;
       const capPct = capPcts[i];
       const value = costPct == null && capPct == null ? null : ((costPct ?? 0) * wCost + (capPct ?? 0) * (1 - wCost)) * 100;
-      return { ...x, costPct, value };
+      const premium = x.cost.monthlyCost != null && minCost != null && minCost > 0 ? x.cost.monthlyCost / minCost - 1 : x.cost.monthlyCost != null ? 0 : null;
+      return { ...x, costPct, capPct, value, premium };
     })
     .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
 }
