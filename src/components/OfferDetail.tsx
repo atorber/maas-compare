@@ -103,7 +103,10 @@ export function OfferDetail({ offer }: { offer: Offer }) {
         <div className="flex flex-col gap-gutter-lg lg:col-span-2">
           {/* 价格卡：按计费模式分组 */}
           <Card>
-            <SectionTitle>价格（{offer.pricing_rules.length} 条计价规则）</SectionTitle>
+            <div className="flex items-baseline justify-between gap-gutter-md">
+              <SectionTitle>价格</SectionTitle>
+              <span className="text-label-md text-on-surface-variant">{offer.pricing_rules.length} 条计价规则</span>
+            </div>
             {offer.pricing_rules.length === 0 && <p className="text-body-sm text-muted">暂无已核实报价</p>}
             <div className="grid gap-gutter-md md:grid-cols-2">
               {offer.pricing_rules.map((rule) => (
@@ -114,7 +117,7 @@ export function OfferDetail({ offer }: { offer: Offer }) {
 
           <Card>
             <SectionTitle>变更记录</SectionTitle>
-            {changes.length === 0 && <p className="text-body-sm text-muted">暂无价格变更记录（首次观测作为基线，不生成事件）</p>}
+            {changes.length === 0 && <p className="text-body-sm text-muted">暂无价格变更记录。首次观测作为基线，不生成变更事件。</p>}
             <ol className="relative ml-1 flex flex-col gap-gutter-md border-l border-line pl-gutter-md">
               {changes.map((c) => (
                 <li key={c.id} className="text-body-sm">

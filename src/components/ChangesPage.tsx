@@ -80,7 +80,6 @@ export function ChangesPage() {
   };
 
   const stale = SOURCES.filter((s) => s.fetch_status === 'stale');
-  const enabled = SOURCES.filter((s) => s.fetch_status !== 'never').length;
 
   return (
     <div className="flex flex-col gap-gutter-lg">
@@ -127,7 +126,7 @@ export function ChangesPage() {
         <div className="flex items-start gap-gutter-sm rounded border border-line bg-surface-lowest px-gutter-md py-gutter-md text-body-sm text-on-surface-variant">
           <IconInfo className="mt-0.5 shrink-0 text-body-md text-primary" />
           <span>
-            暂无变更记录。首次观测的价格作为基线入库，不生成事件；后续每次采集若数值变化，将在此自动记录并等待人工确认（当前 {enabled > 0 ? `${enabled} 个来源已启用采集` : '采集来源尚未启用，见下方来源抓取状态'}）。
+            暂无变更记录。首次观测的价格作为基线入库，不生成事件；之后每次修改 data/seed.json 并推送，改动会被自动对比并记录在这里（人工改价、新增厂商、调整 SLA 或计费方式都会出现），自动采集抓到的数值变化同样在此记录并等待人工确认。
           </span>
         </div>
       ) : (
@@ -180,8 +179,9 @@ export function ChangesPage() {
         {/* 来源抓取状态 */}
         <Card className="col-span-12 overflow-hidden lg:col-span-7" id="sources">
           <div className="mb-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
-            <h2 className="font-headline text-title-md">来源抓取状态（{SOURCES.length} 个源）</h2>
-            <span className="font-mono text-mono-sm text-on-surface-variant">{META.snapshot_date} 基线快照</span>
+            <h2 className="font-headline text-title-md">来源抓取状态</h2>
+            <span className="text-label-md text-on-surface-variant">{SOURCES.length} 个源</span>
+            <span className="ml-auto font-mono text-mono-sm text-on-surface-variant">{META.snapshot_date} 基线快照</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-body-sm">
@@ -237,7 +237,7 @@ export function ChangesPage() {
         {/* 提交纠错 */}
         <Card className="col-span-12 lg:col-span-5" id="correction">
           <h2 className="font-headline text-title-md">提交价格纠错</h2>
-          <p className="mb-gutter-md text-body-sm text-on-surface-variant">纠错不会直接修改线上数据：生成一条 correction 记录（JSON），由维护者核对后合入 data/corrections.json 并重新构建；也可直接发起 GitHub Issue。</p>
+          <p className="mb-gutter-md text-body-sm text-on-surface-variant">纠错不会直接修改线上数据。提交后生成一条纠错记录，由维护者核对后合入数据集并重新构建；也可直接发起 GitHub Issue。</p>
           <div className="grid gap-gutter-sm text-body-sm">
             <label className="flex flex-col gap-gutter-xs">
               <span className="text-label-md">报价</span>
@@ -272,16 +272,16 @@ export function ChangesPage() {
               <input className="field num w-full font-mono" value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={field.endsWith('_micro') ? '如 8 或 0.3' : '文本'} />
             </label>
             <label className="flex flex-col gap-gutter-xs">
-              <span className="text-label-md">依据链接（官方页面）</span>
-              <input className="field w-full font-mono" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://" />
+              <span className="text-label-md">依据链接</span>
+              <input className="field w-full font-mono" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https:// 官方定价页地址" />
             </label>
             <label className="flex flex-col gap-gutter-xs">
               <span className="text-label-md">补充说明</span>
               <textarea className="field w-full" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
             <label className="flex flex-col gap-gutter-xs">
-              <span className="text-label-md">联系邮箱（可选，仅用于核对）</span>
-              <input className="field w-full font-mono" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <span className="text-label-md">联系邮箱</span>
+              <input className="field w-full font-mono" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="选填，仅用于核对" />
             </label>
             <div className="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
               <button type="button" className="btn btn-primary w-full lg:w-auto" onClick={buildResult} disabled={!offer}>

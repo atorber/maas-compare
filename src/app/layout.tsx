@@ -9,16 +9,9 @@ export const metadata: Metadata = {
   description: '只读的国内 MaaS 与模型 API 供应商价格、服务属性对比与变更追踪。非官方，价格以厂商页面为准。',
 };
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&display=swap';
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="stylesheet" href={FONTS} precedence="default" />
-      </head>
       <body className="flex min-h-screen flex-col bg-canvas font-sans text-ink antialiased">
         <CurrencyProvider>
           <Nav />

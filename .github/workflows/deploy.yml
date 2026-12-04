@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # 变更日志由 git 历史推导（对比 seed.json 相邻提交），需要完整历史
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24

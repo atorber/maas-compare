@@ -155,7 +155,7 @@ export function CalculatorPage() {
       <section className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <h1 className="font-headline text-headline-lg">场景性价比计算器</h1>
-          <p className="text-body-sm text-on-surface-variant">按实际业务用量、缓存命中率与成本/能力权重，即时测算月度账单与性价比排序（计算条件自动写入 URL）。</p>
+          <p className="text-body-sm text-on-surface-variant">按实际业务用量、缓存命中率与成本/能力权重，即时测算月度账单与性价比排序。计算条件会同步到 URL，可直接分享。</p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={share}>
           <IconLink className="text-body-md" /> {copied ? '已复制当前链接' : '分享当前测算链接'}
@@ -172,7 +172,7 @@ export function CalculatorPage() {
               模型范围
             </label>
             <select id="calc-model" className="field w-full" value={modelId} onChange={(e) => setModelId(Number(e.target.value))}>
-              <option value={ALL_MODELS}>全部模型（跨模型比较）</option>
+              <option value={ALL_MODELS}>全部模型</option>
               {[...modelsWithOffers]
                 .sort((a, b) => a.display_name.localeCompare(b.display_name, 'zh-CN'))
                 .map((m) => (
@@ -184,7 +184,7 @@ export function CalculatorPage() {
           </div>
 
           <div className="flex flex-col gap-gutter-xs">
-            <span className="text-label-md">场景预设（自动填充下方用量）</span>
+            <span className="text-label-md">场景预设</span>
             <div className="flex flex-wrap gap-gutter-xs" role="group" aria-label="场景预设">
               {SCENARIOS.map((s) => (
                 <button key={s.key} type="button" title={s.description} onClick={() => applyScenario(s.key)} className={`rounded-full border px-gutter-sm py-gutter-xs text-label-md transition-colors duration-100 ${scenarioKey === s.key ? 'border-primary bg-primary text-on-primary' : 'border-line bg-surface text-on-surface-variant hover:text-ink'}`}>
@@ -224,7 +224,7 @@ export function CalculatorPage() {
           </div>
 
           <div className="flex flex-col gap-gutter-xs border-t border-line pt-gutter-sm">
-            <span className="text-label-md">供应商类型（不选 = 全部）</span>
+            <span className="text-label-md">供应商类型</span>
             <div className="flex flex-wrap gap-gutter-xs">
               {ORG_TYPE_ORDER.map((t) => (
                 <button key={t} type="button" aria-pressed={orgTypes.has(t)} onClick={() => toggleType(t)} className={`chip ${orgTypes.has(t) ? 'chip-on' : ''}`}>
@@ -239,25 +239,26 @@ export function CalculatorPage() {
         <section className="col-span-12 flex min-w-0 flex-col gap-gutter-md lg:col-span-8" aria-label="计算结果">
           <div className="overflow-hidden rounded border border-line bg-surface-lowest">
             <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-line bg-surface-low px-gutter-lg py-gutter-md">
-              <div className="flex flex-col gap-gutter-xs">
-                <h2 className="font-headline text-title-md">匹配报价排序（{scored.length} 个候选，按性价比分降序）</h2>
-                {cheapest && (
-                  <p className="text-body-sm text-on-surface-variant">
-                    最低月成本：
-                    <span className="num font-mono text-mono-sm text-secondary">
-                      {cheapest.offer.provider.name} {yuan(cheapest.cost.monthlyCost)}
-                    </span>
-                    {bestValue && bestValue !== cheapest && (
-                      <>
-                        ；在你当前权重（成本 {wCostPct}% / 能力 {wCapPct}%）下最匹配 <span className="text-ink">{bestValue.offer.provider.name}</span>（性价比分 {bestValue.value!.toFixed(1)}，比最低贵 {(bestValue.premium! * 100).toFixed(0)}%）
-                      </>
-                    )}
-                    · 仅在当前候选集合内比较
-                  </p>
-                )}
+              <div className="flex items-baseline gap-gutter-md">
+                <h2 className="font-headline text-title-md">匹配报价排序</h2>
+                <span className="text-label-md text-on-surface-variant">{scored.length} 个候选，按性价比分降序</span>
               </div>
               <span className="badge badge-success">实时计算</span>
             </div>
+            {cheapest && (
+              <p className="border-b border-line bg-surface-lowest px-gutter-lg py-gutter-sm text-body-sm text-on-surface-variant">
+                最低月成本：
+                <span className="num font-mono text-mono-sm text-secondary">
+                  {cheapest.offer.provider.name} {yuan(cheapest.cost.monthlyCost)}
+                </span>
+                {bestValue && bestValue !== cheapest && (
+                  <>
+                    ；在你当前权重（成本 {wCostPct}% / 能力 {wCapPct}%）下最匹配 <span className="text-ink">{bestValue.offer.provider.name}</span>，性价比分 {bestValue.value!.toFixed(1)}，比最低贵 {(bestValue.premium! * 100).toFixed(0)}%
+                  </>
+                )}
+                · 仅在当前候选集合内比较
+              </p>
+            )}
             <div className="w-full overflow-x-auto">
               <table className="w-full min-w-[960px] border-collapse text-left text-body-md">
                 <thead className="border-b border-line bg-surface-low">
@@ -342,7 +343,8 @@ export function CalculatorPage() {
           {picked.size >= 2 && (
             <div className="overflow-hidden rounded border border-line bg-surface-lowest">
               <div className="flex items-center justify-between border-b border-line bg-surface-low px-gutter-lg py-gutter-md">
-                <h2 className="font-headline text-title-md">勾选对比（{pickedOffers.length} 条，最多 {MAX_PICK} 条）</h2>
+                <h2 className="font-headline text-title-md">勾选对比</h2>
+                <span className="ml-auto text-label-md text-on-surface-variant">{pickedOffers.length} 条，最多 {MAX_PICK} 条</span>
                 <button type="button" className="text-label-md text-primary hover:underline" onClick={() => setPicked(new Set())}>
                   清除勾选
                 </button>
@@ -383,8 +385,8 @@ export function CalculatorPage() {
           {/* 公式透明说明 */}
           <section aria-label="计算公式说明" className="flex flex-col gap-gutter-sm rounded border border-line bg-surface-lowest p-gutter-lg">
             <div className="flex items-center justify-between">
-              <h2 className="font-headline text-title-md">公式透明说明（全部可见）</h2>
-              <span className="text-label-md text-on-surface-variant">未核实字段不参与能力分惩罚</span>
+              <h2 className="font-headline text-title-md">计算公式</h2>
+              <span className="text-label-md text-on-surface-variant">未核实字段不参与能力分计算</span>
             </div>
             <div className="grid gap-gutter-md pt-gutter-xs md:grid-cols-2">
               <div className="flex flex-col gap-gutter-xs rounded border border-line bg-surface-low p-gutter-md">
@@ -452,11 +454,12 @@ function Breakdown({ s, wCost, yuan }: { s: Scored; wCost: number; yuan: (v: num
         </div>
       </div>
       <div>
-        <div className="mb-gutter-xs text-label-md">能力分分项（候选集内分位）</div>
+        <div className="mb-gutter-xs text-label-md">能力分分项</div>
+        <div className="mb-gutter-xs text-label-sm text-on-surface-variant">候选集内分位</div>
         <ul className="space-y-0.5">
           {s.cap.parts.map((p) => (
             <li key={p.key}>
-              {p.label}：{p.raw} → {p.pct == null ? <span className="text-error">未计入</span> : `${(p.pct * 100).toFixed(0)} 分位`}（权重 {(p.weight * 100).toFixed(0)}%）
+              {p.label}：{p.raw} → {p.pct == null ? <span className="text-error">未计入</span> : `${(p.pct * 100).toFixed(0)} 分位`} · 权重 {(p.weight * 100).toFixed(0)}%
             </li>
           ))}
         </ul>

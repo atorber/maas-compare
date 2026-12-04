@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { BillingMode, MicroField, Offer, OrgType, PricingRule } from '@/lib/data';
 import { META, MODELS, OFFERS, usdToCny } from '@/lib/data';
@@ -50,7 +50,8 @@ export function ComparePage() {
   const [drawerId, setDrawerId] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const kw = keyword.trim().toLowerCase();
+  const deferredKeyword = useDeferredValue(keyword);
+  const kw = deferredKeyword.trim().toLowerCase();
 
   // 打开页面时恢复 ?model=（指定模型）与 ?compare=（差异对比模式）
   useEffect(() => {
@@ -102,10 +103,30 @@ export function ComparePage() {
     if (selected.size < 2) setShowDiff(false);
   }, [selected.size]);
 
+  /** 与搜索词、模型选择无关的筛选条件（供应商类型、直连、开票、SLA、部署方式、计费模式） */
+  const matchFacets = (o: Offer) =>
+    (!orgTypes.size || orgTypes.has(o.provider.type)) &&
+    (!direct || o.direct_connect_cn === 1) &&
+    (!invoice || o.invoice_support === 1) &&
+    (!slaOnly || o.service_attributes?.sla_percent_micro != null) &&
+    (!deployment || o.deployment === deployment) &&
+    (!mode || o.pricing_rules.some((r) => r.billing_mode === mode));
+
+  /** 当前筛选下仍有在售报价的模型；用于模型下拉框与搜索联想，避免列出已被筛掉的模型 */
+  const eligibleModels = useMemo(() => {
+    const ids = new Set<number>();
+    for (const o of OFFERS) if (o.status === 'active' && matchFacets(o)) ids.add(o.model.id);
+    return ids;
+  }, [orgTypes, direct, invoice, slaOnly, deployment, mode]);
+
   const modelHits = useMemo(() => {
     if (!kw) return [];
-    return MODELS.filter((m) => [m.display_name, m.canonical_id, ...m.aliases, ...m.provider_aliases].some((s) => s.toLowerCase().includes(kw))).slice(0, 8);
-  }, [kw]);
+    return MODELS.filter(
+      (m) =>
+        eligibleModels.has(m.id) &&
+        [m.display_name, m.canonical_id, ...m.aliases, ...m.provider_aliases].some((s) => s.toLowerCase().includes(kw)),
+    ).slice(0, 8);
+  }, [kw, eligibleModels]);
 
   const rows = useMemo<Row[]>(() => {
     const modelOk = (o: Offer) => {
@@ -114,17 +135,7 @@ export function ComparePage() {
       const m = o.model;
       return [m.display_name, m.canonical_id, ...m.aliases, o.provider_model_id ?? '', o.provider.name].some((s) => s.toLowerCase().includes(kw));
     };
-    return OFFERS.filter(
-      (o) =>
-        o.status === 'active' &&
-        modelOk(o) &&
-        (!orgTypes.size || orgTypes.has(o.provider.type)) &&
-        (!direct || o.direct_connect_cn === 1) &&
-        (!invoice || o.invoice_support === 1) &&
-        (!slaOnly || o.service_attributes?.sla_percent_micro != null) &&
-        (!deployment || o.deployment === deployment) &&
-        (!mode || o.pricing_rules.some((r) => r.billing_mode === mode)),
-    ).map((offer) => {
+    return OFFERS.filter((o) => o.status === 'active' && matchFacets(o) && modelOk(o)).map((offer) => {
       const base = mode
         ? (offer.pricing_rules.find((r) => r.billing_mode === mode) ?? null)
         : (offer.pricing_rules.find((r) => r.billing_mode === 'on_demand') ?? offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak') ?? offer.pricing_rules[0] ?? null);
@@ -246,7 +257,7 @@ export function ComparePage() {
               <h1 className="font-headline text-headline-lg text-ink">报价差异对比</h1>
               <span className="inline-flex min-w-[24px] items-center justify-center rounded-full bg-primary px-gutter-sm py-0 font-mono text-label-md text-on-primary">{selectedOffers.length}</span>
             </div>
-            <p className="text-body-sm text-on-surface-variant">已自动高亮同维度最优项，并计算与最低有效单价的相对差幅（最多支持 4 条报价并排对比）。</p>
+            <p className="text-body-sm text-on-surface-variant">最多支持 4 条报价并排对比，同维度最优项已自动高亮，并给出与最低有效单价的相对差幅。</p>
           </div>
           <div className="flex items-center gap-gutter-sm">
             <label className="inline-flex cursor-pointer items-center gap-gutter-xs rounded border border-line bg-surface-lowest px-gutter-md py-gutter-sm">
@@ -338,11 +349,14 @@ export function ComparePage() {
                   已指定 {pinned.size} 个模型（用搜索可继续添加）
                 </option>
               )}
-              {[...MODELS].sort((a, b) => a.display_name.localeCompare(b.display_name, 'zh-CN')).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.display_name}（{m.active_offers} 条报价）
-                </option>
-              ))}
+              {[...MODELS]
+                .filter((m) => eligibleModels.has(m.id) || pinned.has(m.id))
+                .sort((a, b) => a.display_name.localeCompare(b.display_name, 'zh-CN'))
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.display_name}（{m.active_offers} 条报价）
+                  </option>
+                ))}
             </select>
           </div>
           <div className="relative md:col-span-5">
@@ -437,7 +451,8 @@ export function ComparePage() {
       {/* 对比栏 */}
       <section aria-label="已选对比报价" className="flex flex-wrap items-center justify-between gap-gutter-md rounded border border-line bg-surface-low px-gutter-md py-gutter-sm">
         <div className="flex flex-wrap items-center gap-gutter-sm">
-          <span className="text-label-md">对比栏（勾选 2–4 条报价）：</span>
+          <span className="text-label-md">对比栏</span>
+          <span className="text-label-md text-on-surface-variant">勾选 2–4 条报价</span>
           <div className="flex flex-wrap items-center gap-gutter-xs">
             {selectedOffers.length === 0 && <span className="text-body-sm text-on-surface-variant">暂未勾选报价，点击表格左侧复选框即可加入对比</span>}
             {selectedOffers.map((o) => (
@@ -486,8 +501,14 @@ export function ComparePage() {
                     </SortSpan>
                   </th>
                   <th scope="col" className={`${th} text-right`}>
-                    <SortSpan k="input">输入</SortSpan> / <SortSpan k="output">输出</SortSpan> · <SortSpan k="cache">缓存</SortSpan>
-                    {mode && <span className="block text-label-sm font-normal">（{MODE_LABELS[mode]}）</span>}
+                    <SortSpan k="input">输入</SortSpan>
+                    {mode && <span className="block text-label-sm font-normal">{MODE_LABELS[mode]}计费</span>}
+                  </th>
+                  <th scope="col" className={`${th} text-right`}>
+                    <SortSpan k="output">输出</SortSpan>
+                  </th>
+                  <th scope="col" className={`${th} text-right`}>
+                    <SortSpan k="cache">缓存命中</SortSpan>
                   </th>
                   <th scope="col" className={th}>
                     进阶计费 / 额度
@@ -555,15 +576,14 @@ export function ComparePage() {
                           <span className={`font-mono text-mono-md font-semibold tabular-nums ${isLowest ? 'text-secondary' : ''}`}>{money(effective * MICRO)}</span>
                         )}
                       </td>
-                      <td className="px-gutter-md py-gutter-md text-right align-middle">
-                        <div className="flex flex-col items-end gap-gutter-xs">
-                          <span className="num font-mono text-mono-sm tabular-nums">
-                            {money(conv(base, 'input_price_micro'))} / {money(conv(base, 'output_price_micro'))}
-                          </span>
-                          <span className="num font-mono text-mono-sm tabular-nums text-on-surface-variant">
-                            {conv(cacheRule, 'cache_hit_input_micro') == null ? '·' : `缓存 ${money(conv(cacheRule, 'cache_hit_input_micro'))}`}
-                          </span>
-                        </div>
+                      <td className="num px-gutter-md py-gutter-md text-right align-middle font-mono text-mono-sm tabular-nums">
+                        {money(conv(base, 'input_price_micro'))}
+                      </td>
+                      <td className="num px-gutter-md py-gutter-md text-right align-middle font-mono text-mono-sm tabular-nums">
+                        {money(conv(base, 'output_price_micro'))}
+                      </td>
+                      <td className="num px-gutter-md py-gutter-md text-right align-middle font-mono text-mono-sm tabular-nums text-on-surface-variant">
+                        {conv(cacheRule, 'cache_hit_input_micro') == null ? '·' : money(conv(cacheRule, 'cache_hit_input_micro'))}
                       </td>
                       <td className="px-gutter-md py-gutter-md align-middle">
                         <span className={`line-clamp-2 max-w-[220px] text-body-sm ${special ? 'text-ink' : 'text-on-surface-variant'}`} title={quota ?? undefined}>
@@ -591,7 +611,7 @@ export function ComparePage() {
                 })}
                 {sorted.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-gutter-lg py-8 text-center text-on-surface-variant">
+                    <td colSpan={10} className="px-gutter-lg py-8 text-center text-on-surface-variant">
                       没有匹配的报价，试试放宽筛选条件
                     </td>
                   </tr>
