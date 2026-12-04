@@ -1,1 +1,156 @@
-[]
+[
+  {
+    "source": "src:zhipu-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:deepseek-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:moonshot-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:minimax-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:stepfun-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:aliyun-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:aliyun-sla",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:volcengine-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:tencent-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:tencent-sla",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:baidu-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:huaweicloud-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:huaweicloud-sla",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:siliconflow-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:qiniu-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:gongji-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:mobile-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:unicom-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:telecom-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:spark-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:token5u-pricing",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  },
+  {
+    "source": "src:aliyun-tpm",
+    "last_fact_count": null,
+    "fetch_status": "never",
+    "last_error": null,
+    "last_fetched_at": null
+  }
+]

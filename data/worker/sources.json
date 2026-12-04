@@ -40,12 +40,11 @@
     "provider_org": "org:minimax",
     "adapter": "html_table",
     "enabled": false,
-    "render": true,
     "columns": {
       "model": ["模型"],
       "input_price_micro": ["输入"],
       "output_price_micro": ["输出"],
-      "cache_hit_input_micro": ["缓存命中"]
+      "cache_hit_input_micro": ["缓存读取", "缓存命中"]
     }
   },
   {
@@ -65,7 +64,6 @@
     "provider_org": "org:volcengine-ark",
     "adapter": "html_table",
     "enabled": false,
-    "render": true,
     "columns": {
       "model": ["模型", "模型名称"],
       "input_price_micro": ["输入"],
@@ -93,7 +91,7 @@
     "url": "https://api.siliconflow.cn/v1/models",
     "list_path": "data",
     "fields": { "model": "id", "input_price_micro": "pricing.input", "output_price_micro": "pricing.output" },
-    "unit_scale": 1000000
+    "unit_scale": 1
   },
   {
     "source": "src:qiniu-pricing",
