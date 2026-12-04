@@ -21,14 +21,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - name: Smoke-test native module
         run: node -e "require('better-sqlite3')(':memory:').prepare('select 1').get()"
+      # data/export/*.json 不入库，类型检查与前端构建依赖它，先从 data/seed.json 重建
+      - run: npm run pipeline
       - run: npm run typecheck
       - run: npm run test:worker
       - name: Build (pipeline + static export)
