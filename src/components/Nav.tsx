@@ -9,6 +9,7 @@ import { IconNorthEast } from './icons';
 const LINKS = [
   { href: '/', label: '比价总览' },
   { href: '/providers/', label: '供应商' },
+  { href: '/tokenplan/', label: 'Token Plan' },
   { href: '/calculator/', label: '场景计算器' },
   { href: '/changes/', label: '变更日志' },
 ];
