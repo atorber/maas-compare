@@ -1,18 +1,22 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CHANGES, MODELS, OFFERS, ORGANIZATIONS, REPO, SOURCES } from '@/lib/data';
-import { FIELD_LABELS, fmtDateTime, fmtDate, fmtFieldValue, fieldLabel, MODE_LABELS, NA } from '@/lib/format';
-import { Card, NullText, OfferLink, SourceLink } from './ui';
+import { CHANGES, META, MODELS, OFFERS, ORGANIZATIONS, REPO, SOURCES } from '@/lib/data';
+import { FIELD_LABELS, fmtDateTime, fmtFieldValue, fieldLabel, MODE_LABELS, NA, ORG_TYPE_LABELS } from '@/lib/format';
+import { Card, NullText, OfferLink, OrgTypeTag, SourceLink } from './ui';
+import { IconInfo, IconNorthEast, IconVerified, IconWarning } from './icons';
 
 type FieldKey = 'input_price_micro' | 'output_price_micro' | 'cache_hit_input_micro' | 'cache_write_micro' | 'batch_input_micro' | 'batch_output_micro' | 'peak_multiplier_micro' | 'offpeak_multiplier_micro' | 'free_quota_desc' | 'sla_percent_micro' | 'rate_limit_tpm' | 'direct_connect_cn' | 'invoice_support' | 'data_retention';
+type ReviewStatus = '' | 'auto_detected' | 'manually_confirmed' | 'rejected';
 
 const CORRECTION_FIELDS: FieldKey[] = ['input_price_micro', 'output_price_micro', 'cache_hit_input_micro', 'batch_input_micro', 'batch_output_micro', 'peak_multiplier_micro', 'offpeak_multiplier_micro', 'free_quota_desc', 'sla_percent_micro', 'rate_limit_tpm', 'direct_connect_cn', 'invoice_support', 'data_retention'];
+
+const STATUS_LABEL: Record<Exclude<ReviewStatus, ''>, string> = { auto_detected: '自动检测', manually_confirmed: '人工确认', rejected: '已否决' };
 
 export function ChangesPage() {
   const [providerId, setProviderId] = useState(0);
   const [modelId, setModelId] = useState(0);
-  const [status, setStatus] = useState<'' | 'auto_detected' | 'manually_confirmed' | 'rejected'>('');
+  const [status, setStatus] = useState<ReviewStatus>('');
   // 纠错表单
   const [offerSlug, setOfferSlug] = useState('');
   const [field, setField] = useState<FieldKey>('input_price_micro');
@@ -76,180 +80,223 @@ export function ChangesPage() {
   };
 
   const stale = SOURCES.filter((s) => s.fetch_status === 'stale');
+  const enabled = SOURCES.filter((s) => s.fetch_status !== 'never').length;
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-semibold">变更日志</h1>
-
-      <Card>
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <select className="field" value={providerId} onChange={(e) => setProviderId(Number(e.target.value))}>
-            <option value={0}>全部供应商</option>
-            {ORGANIZATIONS.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
-          </select>
-          <select className="field" value={modelId} onChange={(e) => setModelId(Number(e.target.value))}>
-            <option value={0}>全部模型</option>
-            {MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.display_name}
-              </option>
-            ))}
-          </select>
-          <select className="field" value={status} onChange={(e) => setStatus(e.target.value as '' | 'auto_detected' | 'manually_confirmed' | 'rejected')}>
-            <option value="">全部状态</option>
-            <option value="auto_detected">自动检测</option>
-            <option value="manually_confirmed">人工确认</option>
-            <option value="rejected">已否决</option>
-          </select>
-          <span className="text-xs text-muted">共 {list.length} 条 · 按检测时间倒序</span>
+    <div className="flex flex-col gap-gutter-lg">
+      <section className="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div className="flex flex-col gap-gutter-xs">
+          <h1 className="font-headline text-headline-lg">价格变更日志与纠错</h1>
+          <p className="text-body-sm text-on-surface-variant">追踪各供应商官方定价页的采集状态与历史调价事件，或提交结构化纠错记录。</p>
         </div>
-        {list.length === 0 ? (
-          <p className="text-sm text-muted">暂无变更记录。首次观测的价格作为基线，不生成事件；之后每次采集若数值变化会在此记录（自动检测，待人工确认）。</p>
-        ) : (
-          <table className="w-full text-[13px]">
-            <thead className="border-b border-line text-left text-xs text-muted">
+        <span className="num font-mono text-mono-sm text-on-surface-variant">共 {list.length} 条变更 · 按检测时间倒序</span>
+      </section>
+
+      <div className="flex flex-wrap items-center gap-gutter-sm rounded border border-line bg-surface-lowest px-gutter-md py-gutter-md">
+        <select className="field" value={providerId} onChange={(e) => setProviderId(Number(e.target.value))} aria-label="按供应商筛选">
+          <option value={0}>全部供应商</option>
+          {ORGANIZATIONS.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+        <select className="field" value={modelId} onChange={(e) => setModelId(Number(e.target.value))} aria-label="按模型筛选">
+          <option value={0}>全部模型</option>
+          {MODELS.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.display_name}
+            </option>
+          ))}
+        </select>
+        <select className="field" value={status} onChange={(e) => setStatus(e.target.value as ReviewStatus)} aria-label="按审核状态筛选">
+          <option value="">全部状态</option>
+          <option value="auto_detected">自动检测</option>
+          <option value="manually_confirmed">人工确认</option>
+          <option value="rejected">已否决</option>
+        </select>
+        {stale.length > 0 && (
+          <span className="flex items-center gap-gutter-xs text-label-md text-warn-ink">
+            <IconWarning className="text-body-md" />
+            {stale.length} 个来源抓取异常（已标记 stale，未写入任何数据，对应报价仍显示上次核实值）
+          </span>
+        )}
+      </div>
+
+      {list.length === 0 ? (
+        <div className="flex items-start gap-gutter-sm rounded border border-line bg-surface-lowest px-gutter-md py-gutter-md text-body-sm text-on-surface-variant">
+          <IconInfo className="mt-0.5 shrink-0 text-body-md text-primary" />
+          <span>
+            暂无变更记录。首次观测的价格作为基线入库，不生成事件；后续每次采集若数值变化，将在此自动记录并等待人工确认（当前 {enabled > 0 ? `${enabled} 个来源已启用采集` : '采集来源尚未启用，见下方来源抓取状态'}）。
+          </span>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded border border-line bg-surface-lowest">
+          <table className="w-full border-collapse text-left text-body-sm">
+            <thead className="border-b border-line bg-surface-low text-label-md text-on-surface-variant">
               <tr>
-                <th className="px-2 py-1.5 font-medium">检测时间</th>
-                <th className="px-2 py-1.5 font-medium">供应商 / 模型</th>
-                <th className="px-2 py-1.5 font-medium">计费模式</th>
-                <th className="px-2 py-1.5 font-medium">变更字段</th>
-                <th className="px-2 py-1.5 font-medium">变化</th>
-                <th className="px-2 py-1.5 font-medium">来源</th>
-                <th className="px-2 py-1.5 font-medium">状态</th>
+                <th scope="col" className="px-gutter-md py-gutter-sm font-medium">检测时间</th>
+                <th scope="col" className="px-gutter-md py-gutter-sm font-medium">供应商 / 模型</th>
+                <th scope="col" className="px-gutter-md py-gutter-sm font-medium">计费模式</th>
+                <th scope="col" className="px-gutter-md py-gutter-sm font-medium">变更字段</th>
+                <th scope="col" className="px-gutter-md py-gutter-sm font-medium">变化</th>
+                <th scope="col" className="px-gutter-md py-gutter-sm font-medium">来源</th>
+                <th scope="col" className="px-gutter-md py-gutter-sm font-medium">状态</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-line">
               {list.map((c) => {
                 const o = OFFERS.find((x) => x.id === c.offer_id);
                 return (
-                  <tr key={c.id} className="border-b border-line/60 align-top">
-                    <td className="num px-2 py-2">{fmtDateTime(c.detected_at)}</td>
-                    <td className="px-2 py-2">
-                      {o ? <OfferLink slug={o.slug}>{c.provider_name}</OfferLink> : c.provider_name}
-                      <span className="block text-xs text-muted">{c.model_name}</span>
+                  <tr key={c.id} className="align-top">
+                    <td className="num px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">{fmtDateTime(c.detected_at)}</td>
+                    <td className="px-gutter-md py-gutter-sm">
+                      <div className="flex items-center gap-gutter-xs">
+                        {o ? <OfferLink slug={o.slug} className="font-medium text-ink hover:text-primary">{c.provider_name}</OfferLink> : c.provider_name}
+                        {o && <OrgTypeTag type={o.provider.type} />}
+                      </div>
+                      <span className="block text-label-md text-on-surface-variant">{c.model_name}</span>
                     </td>
-                    <td className="px-2 py-2 text-xs">{c.billing_mode ? MODE_LABELS[c.billing_mode] : '—'}</td>
-                    <td className="px-2 py-2">{fieldLabel(c.field_changed)}</td>
-                    <td className="num px-2 py-2">
-                      {fmtFieldValue(c.field_changed, c.old_value)} → <span className="text-accent">{fmtFieldValue(c.field_changed, c.new_value)}</span>
+                    <td className="px-gutter-md py-gutter-sm">{c.billing_mode ? MODE_LABELS[c.billing_mode] : '—'}</td>
+                    <td className="px-gutter-md py-gutter-sm">{fieldLabel(c.field_changed)}</td>
+                    <td className="num px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">
+                      {fmtFieldValue(c.field_changed, c.old_value)} → <span className="text-primary">{fmtFieldValue(c.field_changed, c.new_value)}</span>
                     </td>
-                    <td className="px-2 py-2">
+                    <td className="px-gutter-md py-gutter-sm">
                       <SourceLink url={c.source_url} publisher={c.source_publisher} />
                     </td>
-                    <td className="px-2 py-2">
-                      <span className={`rounded px-1.5 text-xs ${c.review_status === 'auto_detected' ? 'bg-amber-50 text-amber-700' : c.review_status === 'manually_confirmed' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-muted'}`}>
-                        {c.review_status === 'auto_detected' ? '自动检测' : c.review_status === 'manually_confirmed' ? '人工确认' : '已否决'}
-                      </span>
+                    <td className="px-gutter-md py-gutter-sm">
+                      <span className={`badge ${c.review_status === 'auto_detected' ? 'badge-warning' : c.review_status === 'manually_confirmed' ? 'badge-success' : 'badge-neutral'}`}>{STATUS_LABEL[c.review_status]}</span>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        )}
-      </Card>
+        </div>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <h2 className="mb-2 text-sm font-semibold">来源抓取状态</h2>
-          {stale.length > 0 && (
-            <p className="mb-2 rounded bg-rose-50 px-2 py-1 text-xs text-rose-700">
-              {stale.length} 个来源抓取异常，已标记 stale，未写入任何数据；对应报价仍显示上次核实值。
-            </p>
-          )}
-          <table className="w-full text-xs">
-            <thead className="border-b border-line text-left text-muted">
-              <tr>
-                <th className="px-1 py-1 font-medium">来源</th>
-                <th className="px-1 py-1 font-medium">状态</th>
-                <th className="px-1 py-1 font-medium">上次抓取</th>
-                <th className="px-1 py-1 font-medium">事实数</th>
-              </tr>
-            </thead>
-            <tbody>
-              {SOURCES.map((s) => (
-                <tr key={s.id} className="border-b border-line/60">
-                  <td className="px-1 py-1">
-                    <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="text-accent hover:underline" title={s.url}>
-                      {s.publisher ?? s.seed_key}
-                    </a>
-                    {s.last_error && <span className="block max-w-[260px] truncate text-rose-600" title={s.last_error}>{s.last_error}</span>}
-                  </td>
-                  <td className="px-1 py-1">
-                    <span className={`rounded px-1 ${s.fetch_status === 'ok' ? 'bg-emerald-50 text-emerald-700' : s.fetch_status === 'stale' ? 'bg-rose-50 text-rose-700' : 'bg-gray-100 text-muted'}`}>
-                      {s.fetch_status === 'ok' ? '正常' : s.fetch_status === 'stale' ? 'stale' : '未启用'}
-                    </span>
-                  </td>
-                  <td className="num px-1 py-1">{s.last_fetched_at ? fmtDateTime(s.last_fetched_at) : '—'}</td>
-                  <td className="num px-1 py-1">{s.last_fact_count ?? '—'}</td>
+      <div className="grid grid-cols-12 items-start gap-gutter-lg">
+        {/* 来源抓取状态 */}
+        <Card className="col-span-12 overflow-hidden lg:col-span-7" id="sources">
+          <div className="mb-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+            <h2 className="font-headline text-title-md">来源抓取状态（{SOURCES.length} 个源）</h2>
+            <span className="font-mono text-mono-sm text-on-surface-variant">{META.snapshot_date} 基线快照</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-body-sm">
+              <thead className="border-b border-line bg-surface-low text-label-md text-on-surface-variant">
+                <tr>
+                  <th scope="col" className="px-gutter-sm py-gutter-xs font-medium">来源 / 供应商</th>
+                  <th scope="col" className="px-gutter-sm py-gutter-xs font-medium">抓取状态</th>
+                  <th scope="col" className="px-gutter-sm py-gutter-xs font-medium">上次抓取</th>
+                  <th scope="col" className="px-gutter-sm py-gutter-xs text-right font-medium">事实数</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {SOURCES.map((s) => (
+                  <tr key={s.id} className="align-top">
+                    <td className="px-gutter-sm py-gutter-sm">
+                      <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-gutter-xs text-primary hover:underline" title={s.url}>
+                        {s.publisher ?? s.seed_key}
+                        <IconNorthEast className="text-label-md" />
+                      </a>
+                      <span className="block text-label-md text-on-surface-variant">
+                        {s.source_type === 'official_pricing' ? '官方定价页' : s.source_type === 'official_docs' ? '官方文档' : s.source_type === 'manual_review' ? '人工核实' : s.source_type}
+                        {s.last_error && (
+                          <span className="mt-gutter-xs block max-w-[280px] truncate text-error" title={s.last_error}>
+                            {s.last_error}
+                          </span>
+                        )}
+                      </span>
+                    </td>
+                    <td className="px-gutter-sm py-gutter-sm">
+                      {s.fetch_status === 'ok' ? (
+                        <span className="badge badge-success">
+                          <IconVerified className="mr-gutter-xs text-label-md" />
+                          正常
+                        </span>
+                      ) : s.fetch_status === 'stale' ? (
+                        <span className="badge badge-warning">
+                          <IconWarning className="mr-gutter-xs text-label-md" />
+                          stale
+                        </span>
+                      ) : (
+                        <span className="badge badge-neutral">未启用</span>
+                      )}
+                    </td>
+                    <td className="num px-gutter-sm py-gutter-sm font-mono text-mono-sm tabular-nums">{s.last_fetched_at ? fmtDateTime(s.last_fetched_at) : '—'}</td>
+                    <td className="num px-gutter-sm py-gutter-sm text-right font-mono text-mono-sm tabular-nums">{s.last_fact_count ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
 
-        <Card id="correction">
-          <h2 className="text-sm font-semibold">提交纠错</h2>
-          <p className="mb-3 text-xs text-muted">纠错不会直接修改线上数据：生成一条 correction 记录，由维护者核对后合入 data/corrections.json 并重新构建。</p>
-          <div className="grid gap-2 text-sm">
-            <label className="block">
-              <span className="text-xs text-muted">报价</span>
-              <select className="field mt-1 w-full" value={offerSlug} onChange={(e) => setOfferSlug(e.target.value)}>
+        {/* 提交纠错 */}
+        <Card className="col-span-12 lg:col-span-5" id="correction">
+          <h2 className="font-headline text-title-md">提交价格纠错</h2>
+          <p className="mb-gutter-md text-body-sm text-on-surface-variant">纠错不会直接修改线上数据：生成一条 correction 记录（JSON），由维护者核对后合入 data/corrections.json 并重新构建；也可直接发起 GitHub Issue。</p>
+          <div className="grid gap-gutter-sm text-body-sm">
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="text-label-md">报价</span>
+              <select className="field w-full" value={offerSlug} onChange={(e) => setOfferSlug(e.target.value)}>
                 <option value="">选择供应商 / 模型</option>
                 {OFFERS.map((o) => (
                   <option key={o.id} value={o.slug}>
                     {o.provider.name} · {o.model.display_name}
+                    {o.provider.type === 'third_party_relay' ? '（非官方渠道）' : ''}
                   </option>
                 ))}
               </select>
             </label>
-            <label className="block">
-              <span className="text-xs text-muted">字段</span>
-              <select className="field mt-1 w-full" value={field} onChange={(e) => setField(e.target.value as FieldKey)}>
-                {CORRECTION_FIELDS.map((f) => (
-                  <option key={f} value={f}>
-                    {fieldLabel(f)}
-                    {f.endsWith('_micro') ? '（填写元 / 百万 tokens 或倍率，自动换算微单位）' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="text-xs text-muted">
-              当前值：{currentValue == null ? NA : field.endsWith('_micro') ? fmtFieldValue(field, Number(currentValue)) : String(currentValue)}
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="text-label-md">字段</span>
+                <select className="field w-full" value={field} onChange={(e) => setField(e.target.value as FieldKey)}>
+                  {CORRECTION_FIELDS.map((f) => (
+                    <option key={f} value={f}>
+                      {fieldLabel(f)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex flex-col gap-gutter-xs">
+                <span className="text-label-md">当前值</span>
+                <div className="num min-h-[34px] rounded border border-line bg-surface-low px-gutter-sm py-gutter-xs font-mono text-mono-sm text-on-surface-variant">{currentValue == null ? <NullText /> : field.endsWith('_micro') ? fmtFieldValue(field, Number(currentValue)) : String(currentValue)}</div>
+              </div>
             </div>
-            <label className="block">
-              <span className="text-xs text-muted">建议值</span>
-              <input className="field mt-1 w-full" value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={field.endsWith('_micro') ? '如 8 或 0.3' : '文本'} />
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="text-label-md">建议值{field.endsWith('_micro') ? '（元 / 百万 tokens 或倍率，自动换算微单位）' : ''}</span>
+              <input className="field num w-full font-mono" value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={field.endsWith('_micro') ? '如 8 或 0.3' : '文本'} />
             </label>
-            <label className="block">
-              <span className="text-xs text-muted">依据链接（官方页面）</span>
-              <input className="field mt-1 w-full" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://" />
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="text-label-md">依据链接（官方页面）</span>
+              <input className="field w-full font-mono" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://" />
             </label>
-            <label className="block">
-              <span className="text-xs text-muted">说明</span>
-              <textarea className="field mt-1 w-full" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="text-label-md">补充说明</span>
+              <textarea className="field w-full" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
-            <label className="block">
-              <span className="text-xs text-muted">联系邮箱（可选，仅用于核对）</span>
-              <input className="field mt-1 w-full" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="text-label-md">联系邮箱（可选，仅用于核对）</span>
+              <input className="field w-full font-mono" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="rounded-md bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90 disabled:opacity-40" onClick={buildResult} disabled={!offer}>
+            <div className="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
+              <button type="button" className="btn btn-primary w-full lg:w-auto" onClick={buildResult} disabled={!offer}>
                 生成纠错记录
               </button>
               {result?.issueUrl && (
-                <a href={result.issueUrl} target="_blank" rel="noopener noreferrer" className="rounded-md border border-accent px-3 py-1.5 text-sm text-accent hover:bg-accent/5">
-                  提交 GitHub Issue ↗
+                <a href={result.issueUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary w-full lg:w-auto">
+                  提交 GitHub Issue
+                  <IconNorthEast className="text-body-md" />
                 </a>
               )}
             </div>
             {result && (
-              <div className="relative rounded-md bg-gray-50 p-3 font-mono text-xs">
-                <button type="button" className="absolute right-2 top-1 text-accent hover:underline" onClick={copy}>
+              <div className="relative rounded border border-line bg-surface-low p-gutter-md font-mono text-mono-sm">
+                <button type="button" className="absolute right-gutter-sm top-gutter-xs text-label-md text-primary hover:underline" onClick={copy}>
                   {copied ? '已复制' : '复制'}
                 </button>
                 <pre className="overflow-auto whitespace-pre">{result.json}</pre>

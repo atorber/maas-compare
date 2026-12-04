@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { OrgType } from '@/lib/data';
 import { MODELS, OFFERS } from '@/lib/data';
-import { CAP_COMPONENTS, DEFAULT_SCENARIO, DEFAULT_W_COST, SCENARIOS, fmtMoney, scoreOffers, type Scenario } from '@/lib/pricing';
-import { fmtDate, fmtMult, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER } from '@/lib/format';
-import { Card, NullText, OfferLink, OrgTypeTag, SectionTitle } from './ui';
+import { CAP_COMPONENTS, DEFAULT_SCENARIO, DEFAULT_W_COST, SCENARIOS, scoreOffers, type Scenario } from '@/lib/pricing';
+import { fmtDate, fmtMult, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER, fmtPrice } from '@/lib/format';
+import { NullText, OrgTypeTag, OfferLink } from './ui';
+import { useCurrency } from './currency';
+import { IconLink } from './icons';
 
 type Scored = ReturnType<typeof scoreOffers>[number];
 
@@ -13,6 +15,7 @@ const ALL_MODELS = 0; // 模型选择框“全部模型”的值
 const MAX_PICK = 4;
 
 export function CalculatorPage() {
+  const { currency, fx } = useCurrency();
   const modelsWithOffers = useMemo(() => MODELS.filter((m) => OFFERS.some((o) => o.model.id === m.id && o.status === 'active')), []);
   const [modelId, setModelId] = useState<number>(modelsWithOffers[0]?.id ?? ALL_MODELS);
   const [scenarioKey, setScenarioKey] = useState(DEFAULT_SCENARIO.key);
@@ -25,6 +28,7 @@ export function CalculatorPage() {
   const [orgTypes, setOrgTypes] = useState<Set<OrgType>>(new Set());
   const [expanded, setExpanded] = useState<number | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [copied, setCopied] = useState(false);
 
   const scenario = SCENARIOS.find((s) => s.key === scenarioKey)!;
   const supportsModality = (s: Scenario, id: number) => !s.requiresModality || id === ALL_MODELS || (MODELS.find((m) => m.id === id)?.modalities ?? []).includes(s.requiresModality);
@@ -126,18 +130,48 @@ export function CalculatorPage() {
       return n;
     });
 
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+    } catch {
+      /* 剪贴板不可用时仍提示已生成链接 */
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  // 金额显示：内部一律按 CNY 计算，按头部币种换算展示
+  const sym = currency === 'CNY' ? '¥' : '$';
+  const yuan = (v: number | null | undefined, digits = 0) =>
+    v == null ? null : sym + (currency === 'CNY' ? v : v / fx).toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const micro = (v: number | null | undefined) => (v == null ? null : yuan(v / 1e6, 3));
+
   const currentModelUnsupported = modelId !== ALL_MODELS && !supportsModality(scenario, modelId);
+  const wCostPct = Math.round(wCost);
+  const wCapPct = Math.round(100 - wCost);
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-semibold">场景性价比计算器</h1>
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        {/* 输入 */}
-        <Card className="space-y-3 self-start">
-          <SectionTitle>场景与用量</SectionTitle>
-          <label className="block text-sm">
-            <span className="text-muted">模型</span>
-            <select className="field mt-1 w-full" value={modelId} onChange={(e) => setModelId(Number(e.target.value))}>
+    <div className="flex flex-col gap-gutter-lg">
+      <section className="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div className="flex flex-col gap-gutter-xs">
+          <h1 className="font-headline text-headline-lg">场景性价比计算器</h1>
+          <p className="text-body-sm text-on-surface-variant">按实际业务用量、缓存命中率与成本/能力权重，即时测算月度账单与性价比排序（计算条件自动写入 URL）。</p>
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={share}>
+          <IconLink className="text-body-md" /> {copied ? '已复制当前链接' : '分享当前测算链接'}
+        </button>
+      </section>
+
+      <div className="grid grid-cols-12 items-start gap-gutter-lg">
+        {/* 左侧参数面板 */}
+        <aside aria-label="场景与用量参数" className="col-span-12 flex flex-col gap-gutter-md rounded border border-line bg-surface-lowest p-gutter-lg lg:col-span-4">
+          <h2 className="border-b border-line pb-gutter-sm font-headline text-title-md">场景与用量</h2>
+
+          <div className="flex flex-col gap-gutter-xs">
+            <label htmlFor="calc-model" className="text-label-md">
+              模型范围
+            </label>
+            <select id="calc-model" className="field w-full" value={modelId} onChange={(e) => setModelId(Number(e.target.value))}>
               <option value={ALL_MODELS}>全部模型（跨模型比较）</option>
               {[...modelsWithOffers]
                 .sort((a, b) => a.display_name.localeCompare(b.display_name, 'zh-CN'))
@@ -147,119 +181,139 @@ export function CalculatorPage() {
                   </option>
                 ))}
             </select>
-          </label>
-          <label className="block text-sm">
-            <span className="text-muted">场景预设（会覆盖下方默认用量）</span>
-            <select className="field mt-1 w-full" value={scenarioKey} onChange={(e) => applyScenario(e.target.value)}>
+          </div>
+
+          <div className="flex flex-col gap-gutter-xs">
+            <span className="text-label-md">场景预设（自动填充下方用量）</span>
+            <div className="flex flex-wrap gap-gutter-xs" role="group" aria-label="场景预设">
               {SCENARIOS.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label} — {s.description}
-                </option>
+                <button key={s.key} type="button" title={s.description} onClick={() => applyScenario(s.key)} className={`rounded-full border px-gutter-sm py-gutter-xs text-label-md transition-colors duration-100 ${scenarioKey === s.key ? 'border-primary bg-primary text-on-primary' : 'border-line bg-surface text-on-surface-variant hover:text-ink'}`}>
+                  {s.label}
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </div>
           {scenario.requiresModality && (
-            <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800">
+            <p className="rounded border border-line bg-surface-low px-gutter-sm py-gutter-xs text-label-md text-tertiary">
               该场景只比较支持{scenario.requiresModality === 'image' ? '图片' : scenario.requiresModality}输入的模型；图片已按 token 折算计入月输入量。
             </p>
           )}
-          {currentModelUnsupported && (
-            <p className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-xs text-rose-700">当前模型不支持{scenario.requiresModality}输入，请切换模型或选择“全部模型”。</p>
-          )}
-          <div className="grid grid-cols-2 gap-2 text-sm">
+          {currentModelUnsupported && <p className="rounded border border-line bg-warn-bg px-gutter-sm py-gutter-xs text-label-md text-warn-ink">当前模型不支持{scenario.requiresModality}输入，请切换模型或选择“全部模型”。</p>}
+
+          <div className="grid grid-cols-2 gap-gutter-sm">
             <NumField label="月输入（百万 tokens）" value={inputTokensM} onChange={setInputTokensM} />
             <NumField label="月输出（百万 tokens）" value={outputTokensM} onChange={setOutputTokensM} />
           </div>
-          <RangeField label="缓存命中率" value={cacheRatio} onChange={setCacheRatio} />
-          <RangeField label="Batch 占比" value={batchRatio} onChange={setBatchRatio} />
-          <RangeField label="高峰时段占比（其余按闲时计）" value={peakShare} onChange={setPeakShare} />
-          <div className="border-t border-line pt-3 text-sm">
-            <div className="mb-1 flex justify-between">
-              <span className="text-muted">权重：成本 vs 能力</span>
-              <span className="num">
-                {Math.round(wCost)} / {Math.round(100 - wCost)}
+
+          <div className="flex flex-col gap-gutter-md pt-gutter-xs">
+            <RangeField label="缓存命中率" value={cacheRatio} onChange={setCacheRatio} />
+            <RangeField label="Batch 占比" value={batchRatio} onChange={setBatchRatio} />
+            <RangeField label="高峰时段占比（其余按闲时计）" value={peakShare} onChange={setPeakShare} />
+            <div className="flex flex-col gap-gutter-xs border-t border-line pt-gutter-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-label-md">权重：成本 vs 能力</span>
+                <span className="num font-mono text-mono-sm text-primary">
+                  {wCostPct} / {wCapPct}
+                </span>
+              </div>
+              <input type="range" min={0} max={100} step={5} value={wCost} onChange={(e) => setWCost(Number(e.target.value))} className="w-full accent-primary" />
+              <span className="text-label-md text-on-surface-variant">
+                默认 {DEFAULT_W_COST * 100} / {Math.round((1 - DEFAULT_W_COST) * 100)}，拖动即时重算
               </span>
             </div>
-            <input type="range" min={0} max={100} step={5} value={wCost} onChange={(e) => setWCost(Number(e.target.value))} className="w-full" />
-            <p className="mt-1 text-xs text-muted">默认 {DEFAULT_W_COST * 100} / {Math.round((1 - DEFAULT_W_COST) * 100)}，拖动即时重算</p>
           </div>
-          <div className="border-t border-line pt-3 text-sm">
-            <div className="mb-1 text-muted">供应商类型</div>
-            <div className="flex flex-wrap gap-1.5">
+
+          <div className="flex flex-col gap-gutter-xs border-t border-line pt-gutter-sm">
+            <span className="text-label-md">供应商类型（不选 = 全部）</span>
+            <div className="flex flex-wrap gap-gutter-xs">
               {ORG_TYPE_ORDER.map((t) => (
-                <button key={t} type="button" onClick={() => toggleType(t)} className={`rounded-full border px-2.5 py-0.5 text-[13px] ${orgTypes.has(t) ? 'border-accent bg-accent text-white' : 'border-line bg-white hover:border-accent'}`}>
+                <button key={t} type="button" aria-pressed={orgTypes.has(t)} onClick={() => toggleType(t)} className={`chip ${orgTypes.has(t) ? 'chip-on' : ''}`}>
                   {ORG_TYPE_LABELS[t]}
                 </button>
               ))}
             </div>
-            <p className="mt-1 text-xs text-muted">不选 = 全部类型</p>
           </div>
-          <p className="text-xs text-muted">计算条件会写入地址栏，可直接分享当前计算的链接。</p>
-        </Card>
+        </aside>
 
-        {/* 输出 */}
-        <div className="space-y-4">
-          <Card>
-            <SectionTitle>在你的权重下更匹配的报价（{scored.length} 个候选，按性价比分排序）</SectionTitle>
-            {cheapest && (
-              <p className="mb-2 text-[13px]">
-                最低月成本：<strong>{cheapest.offer.provider.name}</strong> {fmtMoney(cheapest.cost.monthlyCost)}
-                {bestValue && bestValue !== cheapest && (
-                  <>
-                    ；在你当前权重（成本 {Math.round(wCost)}% / 能力 {Math.round(100 - wCost)}%）下最匹配：<strong>{bestValue.offer.provider.name}</strong>（性价比分 {bestValue.value!.toFixed(1)}，比最低贵 {(bestValue.premium! * 100).toFixed(0)}%）
-                  </>
+        {/* 右侧结果 */}
+        <section className="col-span-12 flex min-w-0 flex-col gap-gutter-md lg:col-span-8" aria-label="计算结果">
+          <div className="overflow-hidden rounded border border-line bg-surface-lowest">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-line bg-surface-low px-gutter-lg py-gutter-md">
+              <div className="flex flex-col gap-gutter-xs">
+                <h2 className="font-headline text-title-md">匹配报价排序（{scored.length} 个候选，按性价比分降序）</h2>
+                {cheapest && (
+                  <p className="text-body-sm text-on-surface-variant">
+                    最低月成本：
+                    <span className="num font-mono text-mono-sm text-secondary">
+                      {cheapest.offer.provider.name} {yuan(cheapest.cost.monthlyCost)}
+                    </span>
+                    {bestValue && bestValue !== cheapest && (
+                      <>
+                        ；在你当前权重（成本 {wCostPct}% / 能力 {wCapPct}%）下最匹配 <span className="text-ink">{bestValue.offer.provider.name}</span>（性价比分 {bestValue.value!.toFixed(1)}，比最低贵 {(bestValue.premium! * 100).toFixed(0)}%）
+                      </>
+                    )}
+                    · 仅在当前候选集合内比较
+                  </p>
                 )}
-                。结果只在当前候选集合内比较。
-              </p>
-            )}
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] text-[13px]">
-                <thead className="border-b border-line text-left text-xs text-muted">
+              </div>
+              <span className="badge badge-success">实时计算</span>
+            </div>
+            <div className="w-full overflow-x-auto">
+              <table className="w-full min-w-[960px] border-collapse text-left text-body-md">
+                <thead className="border-b border-line bg-surface-low">
                   <tr>
-                    <th className="px-2 py-1.5 font-medium">对比</th>
-                    <th className="px-2 py-1.5 font-medium">#</th>
-                    <th className="px-2 py-1.5 font-medium">供应商</th>
-                    <th className="num px-2 py-1.5 text-right font-medium">有效输入价</th>
-                    <th className="num px-2 py-1.5 text-right font-medium">有效输出价</th>
-                    <th className="num px-2 py-1.5 text-right font-medium">月成本</th>
-                    <th className="num px-2 py-1.5 text-right font-medium">相对最低</th>
-                    <th className="num px-2 py-1.5 text-right font-medium">成本分位</th>
-                    <th className="num px-2 py-1.5 text-right font-medium">能力分</th>
-                    <th className="num px-2 py-1.5 text-right font-medium">性价比分</th>
-                    <th className="px-2 py-1.5" />
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-label-md font-medium text-on-surface-variant">对比</th>
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-label-md font-medium text-on-surface-variant">#</th>
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-label-md font-medium text-on-surface-variant">供应商 / 模型</th>
+                    <th scope="col" className="num px-gutter-md py-gutter-sm text-right text-label-md font-medium text-on-surface-variant">有效输入 / 输出</th>
+                    <th scope="col" className="num px-gutter-md py-gutter-sm text-right text-label-md font-medium text-on-surface-variant">月成本</th>
+                    <th scope="col" className="num px-gutter-md py-gutter-sm text-right text-label-md font-medium text-on-surface-variant">成本 / 能力分位</th>
+                    <th scope="col" className="num px-gutter-md py-gutter-sm text-right text-label-md font-medium text-primary">性价比分</th>
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-right text-label-md font-medium text-on-surface-variant">分项</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-line">
                   {scored.map((s, i) => {
                     const open = expanded === s.offer.id;
+                    const isCheapest = cheapest?.offer.id === s.offer.id;
                     return (
-                      <tr key={s.offer.id} className={`border-b border-line/60 align-top ${open ? 'bg-blue-50/40' : 'hover:bg-blue-50/30'}`}>
-                        <td className="px-2 py-2">
+                      <tr key={s.offer.id} className={`align-top transition-colors duration-100 ${open ? 'bg-surface-low' : 'hover:bg-surface-low'}`}>
+                        <td className="px-gutter-md py-gutter-md">
                           <input type="checkbox" checked={picked.has(s.offer.id)} disabled={!picked.has(s.offer.id) && picked.size >= MAX_PICK} onChange={() => togglePick(s.offer.id)} title="勾选 2–4 条进行对比" />
                         </td>
-                        <td className="px-2 py-2">{i + 1}</td>
-                        <td className="px-2 py-2">
-                          <div className="flex items-center gap-1.5">
-                            <OfferLink slug={s.offer.slug}>{s.offer.provider.name}</OfferLink>
-                            <OrgTypeTag type={s.offer.provider.type} />
-                          </div>
-                          <div className="text-[11px] text-muted">
-                            {s.offer.model.display_name}
-                            {s.cost.basis && ` · ${s.cost.rulesUsed.map((r) => r.billing_mode).join(' + ')}`}
-                          </div>
-                          <div className="text-[11px] text-muted">
-                            基于 {s.cost.verifiedCount} 条已核实报价{s.cost.lastVerified ? `，最后核实 ${fmtDate(s.cost.lastVerified)}` : ''}
+                        <td className="num px-gutter-md py-gutter-md font-mono text-mono-md tabular-nums text-on-surface-variant">{i + 1}</td>
+                        <td className="px-gutter-md py-gutter-md">
+                          <div className="flex flex-col gap-gutter-xs">
+                            <div className="flex items-center gap-gutter-xs">
+                              <OfferLink slug={s.offer.slug} className="font-medium text-ink hover:text-primary">
+                                {s.offer.provider.name}
+                              </OfferLink>
+                              <OrgTypeTag type={s.offer.provider.type} />
+                            </div>
+                            <span className="font-mono text-mono-sm text-on-surface-variant">
+                              {s.offer.model.display_name}
+                              {s.cost.basis && ` · ${s.cost.rulesUsed.map((r) => r.billing_mode).join(' + ')}`}
+                            </span>
+                            <span className="text-label-md text-on-surface-variant">
+                              基于 {s.cost.verifiedCount} 条已核实报价{s.cost.lastVerified ? `，最后核实 ${fmtDate(s.cost.lastVerified)}` : ''}
+                            </span>
                           </div>
                         </td>
-                        <td className="num px-2 py-2 text-right">{s.cost.effInputMicro == null ? <NullText /> : `¥${(s.cost.effInputMicro / 1e6).toFixed(3)}`}</td>
-                        <td className="num px-2 py-2 text-right">{s.cost.effOutputMicro == null ? <NullText /> : `¥${(s.cost.effOutputMicro / 1e6).toFixed(3)}`}</td>
-                        <td className="num px-2 py-2 text-right font-medium">{fmtMoney(s.cost.monthlyCost)}</td>
-                        <td className="num px-2 py-2 text-right">{s.premium == null ? <NullText /> : s.premium === 0 ? <span className="text-emerald-700">最低</span> : `+${(s.premium * 100).toFixed(0)}%`}</td>
-                        <td className="num px-2 py-2 text-right">{s.costPct == null ? <NullText /> : `${Math.round(s.costPct * 100)}`}</td>
-                        <td className="num px-2 py-2 text-right">{s.cap.score == null ? <NullText /> : s.cap.score.toFixed(0)}</td>
-                        <td className="num px-2 py-2 text-right font-medium">{s.value == null ? <NullText /> : s.value.toFixed(1)}</td>
-                        <td className="px-2 py-2 text-right">
-                          <button type="button" className="text-xs text-accent hover:underline" onClick={() => setExpanded(open ? null : s.offer.id)}>
+                        <td className="num px-gutter-md py-gutter-md text-right font-mono text-mono-sm tabular-nums">
+                          {s.cost.effInputMicro == null && s.cost.effOutputMicro == null ? <NullText /> : `${micro(s.cost.effInputMicro) ?? NA} / ${micro(s.cost.effOutputMicro) ?? NA}`}
+                        </td>
+                        <td className="num px-gutter-md py-gutter-md text-right">
+                          <div className="flex flex-col items-end gap-gutter-xs">
+                            <span className={`font-mono text-mono-md tabular-nums ${isCheapest ? 'text-secondary' : ''}`}>{yuan(s.cost.monthlyCost) ?? <NullText />}</span>
+                            {s.premium != null && <span className={`text-label-md ${s.premium === 0 ? 'text-secondary' : 'text-on-surface-variant'}`}>{s.premium === 0 ? '最低' : `相对最低 +${(s.premium * 100).toFixed(0)}%`}</span>}
+                          </div>
+                        </td>
+                        <td className="num px-gutter-md py-gutter-md text-right font-mono text-mono-sm tabular-nums text-on-surface-variant">
+                          {s.costPct == null && s.cap.score == null ? <NullText /> : `${s.costPct == null ? NA : Math.round(s.costPct * 100)} / ${s.cap.score == null ? NA : s.cap.score.toFixed(0)}`}
+                        </td>
+                        <td className="num px-gutter-md py-gutter-md text-right font-mono text-mono-md tabular-nums text-primary">{s.value == null ? <NullText /> : s.value.toFixed(1)}</td>
+                        <td className="px-gutter-md py-gutter-md text-right">
+                          <button type="button" className="text-label-md text-primary hover:underline" onClick={() => setExpanded(open ? null : s.offer.id)}>
                             {open ? '收起' : '展开分项'}
                           </button>
                         </td>
@@ -268,7 +322,7 @@ export function CalculatorPage() {
                   })}
                   {scored.length === 0 && (
                     <tr>
-                      <td colSpan={11} className="px-4 py-6 text-center text-muted">
+                      <td colSpan={8} className="px-gutter-lg py-gutter-lg text-center text-on-surface-variant">
                         {currentModelUnsupported ? '当前模型不满足该场景的输入模态要求' : '暂无候选报价'}
                       </td>
                     </tr>
@@ -280,41 +334,41 @@ export function CalculatorPage() {
               (() => {
                 const s = scored.find((x) => x.offer.id === expanded);
                 if (!s) return null;
-                return <Breakdown wCost={wCost / 100} s={s} />;
+                return <Breakdown wCost={wCost / 100} s={s} yuan={yuan} />;
               })()}
-          </Card>
+          </div>
 
           {/* 勾选对比 */}
           {picked.size >= 2 && (
-            <Card>
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-sm font-semibold">勾选对比（{pickedOffers.length} 条，最多 {MAX_PICK} 条）</h2>
-                <button type="button" className="text-xs text-accent hover:underline" onClick={() => setPicked(new Set())}>
+            <div className="overflow-hidden rounded border border-line bg-surface-lowest">
+              <div className="flex items-center justify-between border-b border-line bg-surface-low px-gutter-lg py-gutter-md">
+                <h2 className="font-headline text-title-md">勾选对比（{pickedOffers.length} 条，最多 {MAX_PICK} 条）</h2>
+                <button type="button" className="text-label-md text-primary hover:underline" onClick={() => setPicked(new Set())}>
                   清除勾选
                 </button>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-[13px]">
-                  <thead className="border-b border-line text-left text-xs text-muted">
+              <div className="w-full overflow-x-auto">
+                <table className="w-full border-collapse text-left text-body-sm">
+                  <thead className="border-b border-line">
                     <tr>
-                      <th className="px-2 py-1.5 font-medium">项目</th>
+                      <th className="px-gutter-md py-gutter-sm text-left text-label-md font-medium text-on-surface-variant">项目</th>
                       {pickedOffers.map((s) => (
-                        <th key={s.offer.id} className="px-2 py-1.5 font-medium">
-                          {s.offer.provider.name} <span className="text-muted">{s.offer.model.display_name}</span>
+                        <th key={s.offer.id} className="px-gutter-md py-gutter-sm text-left text-label-md font-medium text-on-surface-variant">
+                          {s.offer.provider.name} <span className="text-on-surface-variant">{s.offer.model.display_name}</span>
                         </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     <CompareRow label="计费依据" values={pickedOffers.map((s) => s.cost.rulesUsed.map((r) => r.billing_mode).join(' + ') || '—')} />
-                    <CompareRow label="有效输入价（元/百万 tokens）" values={pickedOffers.map((s) => (s.cost.effInputMicro == null ? NA : (s.cost.effInputMicro / 1e6).toFixed(3)))} highlight="min" nums={pickedOffers.map((s) => s.cost.effInputMicro)} />
-                    <CompareRow label="有效输出价（元/百万 tokens）" values={pickedOffers.map((s) => (s.cost.effOutputMicro == null ? NA : (s.cost.effOutputMicro / 1e6).toFixed(3)))} highlight="min" nums={pickedOffers.map((s) => s.cost.effOutputMicro)} />
-                    <CompareRow label="月输入成本" values={pickedOffers.map((s) => fmtMoney(s.cost.inputCost))} highlight="min" nums={pickedOffers.map((s) => s.cost.inputCost)} />
-                    <CompareRow label="月输出成本" values={pickedOffers.map((s) => fmtMoney(s.cost.outputCost))} highlight="min" nums={pickedOffers.map((s) => s.cost.outputCost)} />
-                    <CompareRow label="月成本" values={pickedOffers.map((s) => fmtMoney(s.cost.monthlyCost))} highlight="min" nums={pickedOffers.map((s) => s.cost.monthlyCost)} strong />
+                    <CompareRow label={`有效输入价（${currency === 'CNY' ? '元' : '美元'}/百万 tokens）`} values={pickedOffers.map((s) => micro(s.cost.effInputMicro) ?? NA)} highlight="min" nums={pickedOffers.map((s) => s.cost.effInputMicro)} />
+                    <CompareRow label={`有效输出价（${currency === 'CNY' ? '元' : '美元'}/百万 tokens）`} values={pickedOffers.map((s) => micro(s.cost.effOutputMicro) ?? NA)} highlight="min" nums={pickedOffers.map((s) => s.cost.effOutputMicro)} />
+                    <CompareRow label="月输入成本" values={pickedOffers.map((s) => yuan(s.cost.inputCost) ?? NA)} highlight="min" nums={pickedOffers.map((s) => s.cost.inputCost)} />
+                    <CompareRow label="月输出成本" values={pickedOffers.map((s) => yuan(s.cost.outputCost) ?? NA)} highlight="min" nums={pickedOffers.map((s) => s.cost.outputCost)} />
+                    <CompareRow label="月成本" values={pickedOffers.map((s) => yuan(s.cost.monthlyCost) ?? NA)} highlight="min" nums={pickedOffers.map((s) => s.cost.monthlyCost)} strong />
                     <CompareRow label="相对最低" values={pickedOffers.map((s) => (s.premium == null ? NA : s.premium === 0 ? '最低' : `+${(s.premium * 100).toFixed(0)}%`))} />
                     <CompareRow label="成本分位 / 能力分" values={pickedOffers.map((s) => `${s.costPct == null ? NA : Math.round(s.costPct * 100)} / ${s.cap.score == null ? NA : s.cap.score.toFixed(0)}`)} />
-                    <CompareRow label={`性价比分（成本 ${Math.round(wCost)}% / 能力 ${Math.round(100 - wCost)}%）`} values={pickedOffers.map((s) => (s.value == null ? NA : s.value.toFixed(1)))} highlight="max" nums={pickedOffers.map((s) => s.value)} strong />
+                    <CompareRow label={`性价比分（成本 ${wCostPct}% / 能力 ${wCapPct}%）`} values={pickedOffers.map((s) => (s.value == null ? NA : s.value.toFixed(1)))} highlight="max" nums={pickedOffers.map((s) => s.value)} strong />
                     <CompareRow label="SLA" values={pickedOffers.map((s) => s.cap.parts.find((p) => p.key === 'sla')?.raw ?? NA)} />
                     <CompareRow label="限流（TPM）" values={pickedOffers.map((s) => s.cap.parts.find((p) => p.key === 'rate_limit')?.raw ?? NA)} />
                     <CompareRow label="上下文窗口" values={pickedOffers.map((s) => s.cap.parts.find((p) => p.key === 'context')?.raw ?? NA)} />
@@ -323,27 +377,35 @@ export function CalculatorPage() {
                   </tbody>
                 </table>
               </div>
-            </Card>
+            </div>
           )}
 
-          <Card>
-            <SectionTitle>公式（全部可见）</SectionTitle>
-            <ol className="list-decimal space-y-1 pl-5 text-xs leading-5 text-ink">
-              <li>
-                有效输入价 = 输入价 × (1 − 缓存命中率 {cacheRatio}%) + 缓存命中价 × {cacheRatio}%；Batch 占比 {batchRatio}% 的部分取 min(有效输入价, Batch 输入价)（二者不可叠加，展开分项会说明）；峰谷按高峰占比 {peakShare}% 加权倍率。
-              </li>
-              <li>
-                月成本 = 有效输入价 × 月输入 {inputTokensM}M + 有效输出价 × 月输出 {outputTokensM}M（USD 报价按汇率折算为 CNY）。
-              </li>
-              <li>
-                成本分位 = 候选集合内百分位（越便宜越高）。能力分 = {CAP_COMPONENTS.map((c) => `${c.label} ${(c.weight * 100).toFixed(0)}%`).join('、')} 各分项在候选集合内百分位归一化后加权；未核实字段不参与并重新归一化，不把未知当最差。
-              </li>
-              <li>
-                性价比分 = 成本分位 × {Math.round(wCost)}% + 能力分位 × {Math.round(100 - wCost)}%，× 100。只在当前候选集合内比较，不输出“总冠军”。
-              </li>
-            </ol>
-          </Card>
-        </div>
+          {/* 公式透明说明 */}
+          <section aria-label="计算公式说明" className="flex flex-col gap-gutter-sm rounded border border-line bg-surface-lowest p-gutter-lg">
+            <div className="flex items-center justify-between">
+              <h2 className="font-headline text-title-md">公式透明说明（全部可见）</h2>
+              <span className="text-label-md text-on-surface-variant">未核实字段不参与能力分惩罚</span>
+            </div>
+            <div className="grid gap-gutter-md pt-gutter-xs md:grid-cols-2">
+              <div className="flex flex-col gap-gutter-xs rounded border border-line bg-surface-low p-gutter-md">
+                <span className="text-label-md">1. 有效单价与月成本</span>
+                <p className="font-mono text-mono-sm text-on-surface-variant">有效输入价 = 输入价 × (1 − 缓存命中率 {cacheRatio}%) + 缓存命中价 × {cacheRatio}%</p>
+                <p className="font-mono text-mono-sm text-on-surface-variant">
+                  月成本 = 有效输入价 × 月输入 {inputTokensM}M + 有效输出价 × 月输出 {outputTokensM}M
+                </p>
+                <p className="text-label-md text-on-surface-variant">Batch 占比 {batchRatio}% 的部分取 min(有效输入价, Batch 输入价)（二者不可叠加，展开分项会说明）；峰谷按高峰占比 {peakShare}% 加权倍率；USD 报价按汇率折算。</p>
+              </div>
+              <div className="flex flex-col gap-gutter-xs rounded border border-line bg-surface-low p-gutter-md">
+                <span className="text-label-md">2. 性价比分加权</span>
+                <p className="text-body-sm text-on-surface-variant">
+                  能力分 = {CAP_COMPONENTS.map((c) => `${c.label} ${(c.weight * 100).toFixed(0)}%`).join(' + ')}。各分项在候选集合内百分位归一化后加权；未核实字段不参与并重新归一化，不把未知当最差。
+                </p>
+                <p className="font-mono text-mono-sm text-primary">性价比分 = 成本分位 × {wCostPct}% + 能力分位 × {wCapPct}%</p>
+                <p className="text-label-md text-on-surface-variant">只在当前候选集合内比较，不输出“总冠军”；订阅 / 套餐类规则无法按 token 估算，未纳入月成本。</p>
+              </div>
+            </div>
+          </section>
+        </section>
       </div>
     </div>
   );
@@ -353,12 +415,12 @@ function CompareRow({ label, values, nums, highlight, strong }: { label: string;
   const known = (nums ?? []).filter((x): x is number => x != null);
   const target = known.length ? (highlight === 'min' ? Math.min(...known) : Math.max(...known)) : null;
   return (
-    <tr className="border-b border-line/60 align-top">
-      <td className="px-2 py-1.5 text-muted">{label}</td>
+    <tr className="border-b border-line align-top">
+      <td className="px-gutter-md py-gutter-sm text-on-surface-variant">{label}</td>
       {values.map((v, i) => {
         const best = target != null && nums?.[i] === target;
         return (
-          <td key={i} className={`num px-2 py-1.5 ${strong ? 'font-medium' : ''} ${best ? 'text-emerald-700' : ''}`}>
+          <td key={i} className={`num px-gutter-md py-gutter-sm ${strong ? 'font-medium' : ''} ${best ? 'text-secondary' : ''}`}>
             {v}
           </td>
         );
@@ -367,43 +429,44 @@ function CompareRow({ label, values, nums, highlight, strong }: { label: string;
   );
 }
 
-function Breakdown({ s, wCost }: { s: Scored; wCost: number }) {
+function Breakdown({ s, wCost, yuan }: { s: Scored; wCost: number; yuan: (v: number | null | undefined, d?: number) => string | null }) {
   return (
-    <div className="mt-3 grid gap-3 rounded-lg border border-line bg-gray-50/60 p-3 text-xs sm:grid-cols-3">
+    <div className="grid gap-gutter-md border-t border-line bg-surface-low p-gutter-md text-body-sm md:grid-cols-3">
       <div>
-        <div className="mb-1 font-medium">成本构成</div>
+        <div className="mb-gutter-xs text-label-md">成本构成</div>
         <ul className="space-y-0.5">
           {s.cost.notes.length === 0 && <li>无额外折算</li>}
           {s.cost.notes.map((n) => (
             <li key={n}>· {n}</li>
           ))}
-          <li>· 使用缓存：{s.cost.usedCache ? '是' : '否'}；峰谷：{s.cost.usedPeak ? '是' : '否'}；Batch：{s.cost.usedBatch ? '是' : '否'}</li>
           <li>
-            · 输入部分 {fmtMoney(s.cost.inputCost)} + 输出部分 {fmtMoney(s.cost.outputCost)}
+            · 使用缓存：{s.cost.usedCache ? '是' : '否'}；峰谷：{s.cost.usedPeak ? '是' : '否'}；Batch：{s.cost.usedBatch ? '是' : '否'}
+          </li>
+          <li>
+            · 输入部分 {yuan(s.cost.inputCost)} + 输出部分 {yuan(s.cost.outputCost)}
           </li>
           {s.cost.usedPeak && s.cost.basis && <li>· 峰谷倍率：高峰 {fmtMult(s.cost.rulesUsed.find((r) => r.billing_mode === 'peak_offpeak')?.peak_multiplier_micro)} / 闲时 {fmtMult(s.cost.rulesUsed.find((r) => r.billing_mode === 'peak_offpeak')?.offpeak_multiplier_micro)}</li>}
         </ul>
-        <div className="mt-2">
+        <div className="mt-gutter-sm">
           基于 <strong>{s.cost.verifiedCount}</strong> 条已核实报价{s.cost.lastVerified ? <>，最后核实 {fmtDate(s.cost.lastVerified)}</> : ''}
         </div>
       </div>
       <div>
-        <div className="mb-1 font-medium">能力分分项（候选集内分位）</div>
+        <div className="mb-gutter-xs text-label-md">能力分分项（候选集内分位）</div>
         <ul className="space-y-0.5">
           {s.cap.parts.map((p) => (
             <li key={p.key}>
-              {p.label}：{p.raw} → {p.pct == null ? <span className="text-rose-600">未计入</span> : `${(p.pct * 100).toFixed(0)} 分位`}（权重 {(p.weight * 100).toFixed(0)}%）
+              {p.label}：{p.raw} → {p.pct == null ? <span className="text-error">未计入</span> : `${(p.pct * 100).toFixed(0)} 分位`}（权重 {(p.weight * 100).toFixed(0)}%）
             </li>
           ))}
         </ul>
-        {s.cap.excluded.length > 0 && <div className="mt-1 text-rose-600">因 {s.cap.excluded.join('、')} 字段未核实，该项未计入</div>}
+        {s.cap.excluded.length > 0 && <div className="mt-1 text-error">因 {s.cap.excluded.join('、')} 字段未核实，该项未计入</div>}
       </div>
       <div>
-        <div className="mb-1 font-medium">合成分</div>
+        <div className="mb-gutter-xs text-label-md">合成分</div>
         <div>成本分位：{s.costPct == null ? NA : `${(s.costPct * 100).toFixed(0)}`} × {Math.round(wCost * 100)}%</div>
         <div>能力分位：{s.capPct == null ? NA : `${(s.capPct * 100).toFixed(0)}`} × {Math.round((1 - wCost) * 100)}%</div>
-        <div className="mt-1 font-medium">性价比分：{s.value == null ? NA : s.value.toFixed(1)}</div>
-        <div className="mt-2 text-muted">订阅 / 套餐类规则无法按 token 估算，未纳入月成本；详情页有单独说明。</div>
+        <div className="mt-gutter-xs font-medium">性价比分：{s.value == null ? NA : s.value.toFixed(1)}</div>
       </div>
     </div>
   );
@@ -411,21 +474,21 @@ function Breakdown({ s, wCost }: { s: Scored; wCost: number }) {
 
 function NumField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
-    <label className="block">
-      <span className="text-xs text-muted">{label}</span>
-      <input type="number" min={0} step={10} className="field num mt-1 w-full" value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    <label className="flex flex-col gap-gutter-xs">
+      <span className="text-label-md">{label}</span>
+      <input type="number" min={0} step={10} className="field num w-full font-mono" value={value} onChange={(e) => onChange(Number(e.target.value))} />
     </label>
   );
 }
 
 function RangeField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
-    <label className="block text-sm">
-      <span className="flex justify-between">
-        <span className="text-muted">{label}</span>
-        <span className="num">{value}%</span>
+    <label className="flex flex-col gap-gutter-xs">
+      <span className="flex items-center justify-between">
+        <span className="text-label-md">{label}</span>
+        <span className="num font-mono text-mono-sm text-primary">{value}%</span>
       </span>
-      <input type="range" min={0} max={100} step={5} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full" />
+      <input type="range" min={0} max={100} step={5} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-primary" />
     </label>
   );
 }

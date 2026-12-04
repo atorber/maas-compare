@@ -1,17 +1,87 @@
 @import "tailwindcss";
 
+/* 设计令牌：对应设计稿的 Material 风格浅色配色、紧凑圆角与字号阶梯 */
 @theme {
-  --color-accent: #1d4ed8;
-  --color-surface: #ffffff;
-  --color-canvas: #f6f7f9;
-  --color-ink: #111827;
-  --color-muted: #6b7280;
-  --color-line: #e5e7eb;
-  --color-warn-bg: #fff7ed;
-  --color-warn-ink: #9a3412;
-  --color-ok: #047857;
-  --font-sans: ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* 品牌与语义色 */
+  --color-primary: #0037b0;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #1d4ed8;
+  --color-on-primary-container: #cad3ff;
+  --color-secondary: #006a63;
+  --color-secondary-container: #99efe5;
+  --color-on-secondary-container: #006f67;
+  --color-tertiary: #7f2500;
+  --color-tertiary-container: #a73400;
+  --color-on-tertiary-container: #ffc9b7;
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+
+  /* 中性色（Material surface 阶梯） */
+  --color-canvas: #f7f9fb;
+  --color-surface: #f7f9fb;
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #f2f4f6;
+  --color-surface-container: #eceef0;
+  --color-surface-high: #e6e8ea;
+  --color-surface-highest: #e0e3e5;
+  --color-ink: #191c1e;
+  --color-muted: #434655;
+  --color-outline: #747686;
+  --color-line: #c4c5d7;
+
+  /* 兼容旧类名的别名 */
+  --color-accent: #0037b0;
+  --color-ok: #006a63;
+  --color-warn-bg: #ffdad6;
+  --color-warn-ink: #93000a;
+
+  /* 圆角：紧凑型 */
+  --radius-sm: 2px;
+  --radius-DEFAULT: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* 间距刻度 */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 40px;
+  --spacing-page-margin: 24px;
+
+  /* 字体 */
+  --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-headline: "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans SC", monospace;
+
+  /* 字号阶梯 */
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 32px;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-md: 20px;
+  --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.1px;
+  --text-title-md: 16px;
+  --text-title-md--line-height: 24px;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 21px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 19px;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-mono-md: 14px;
+  --text-mono-md--line-height: 20px;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
 }
 
 html {
@@ -23,20 +93,31 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+.num,
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 .num {
-  font-variant-numeric: tabular-nums;
   font-family: var(--font-mono);
   font-size: 13px;
 }
 
 .card {
-  background: var(--color-surface);
+  background: var(--color-surface-lowest);
   border: 1px solid var(--color-line);
-  border-radius: 10px;
+  border-radius: var(--radius-DEFAULT);
 }
 
 .th-sort {
@@ -45,17 +126,70 @@ body {
   white-space: nowrap;
 }
 .th-sort:hover {
-  color: var(--color-accent);
+  color: var(--color-primary);
 }
 
-input[type="range"] {
-  accent-color: var(--color-accent);
-}
-
+input[type="range"],
 input[type="checkbox"] {
-  accent-color: var(--color-accent);
+  accent-color: var(--color-primary);
 }
 
 .field {
-  @apply rounded-md border border-line bg-white px-2 py-1 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20;
+  @apply rounded border border-line bg-surface-lowest px-gutter-md py-gutter-sm text-body-sm text-ink outline-none placeholder:text-muted focus:border-primary focus:ring-1 focus:ring-primary;
+}
+
+/* 搜索框：与 .field 相同 + 左侧图标占位（需同时写 field 类；Tailwind 4 不支持 @apply 自定义类） */
+.search-input {
+  padding-left: calc(var(--spacing-gutter-md) * 2 + 0.25rem);
+}
+
+/* 按钮与徽章基础类（与下方变体组合使用） */
+.btn {
+  @apply inline-flex items-center justify-center gap-gutter-xs rounded px-gutter-md py-gutter-xs font-sans text-label-md font-medium transition-colors duration-100;
+}
+.badge {
+  @apply inline-flex items-center gap-gutter-xs rounded px-gutter-sm py-px font-sans text-label-md font-medium leading-4 whitespace-nowrap;
+}
+
+/* 按钮变体（与 .btn 组合使用：class="btn btn-primary"） */
+.btn-primary {
+  @apply bg-primary text-on-primary hover:bg-primary-container disabled:opacity-40;
+}
+.btn-secondary {
+  @apply border border-line bg-surface-lowest text-ink hover:bg-surface-container;
+}
+.btn-ghost {
+  @apply text-primary hover:underline;
+}
+
+/* 徽章（与 .badge 组合使用：class="badge badge-neutral"） */
+.badge-neutral {
+  @apply border border-line bg-surface-container text-ink;
+}
+.badge-success {
+  @apply bg-secondary-container text-on-secondary-container;
+}
+.badge-warning {
+  @apply bg-error-container text-on-error-container;
+}
+
+/* 类型筛选 chip */
+.chip {
+  @apply inline-flex items-center rounded-full border border-line bg-surface-lowest px-gutter-md py-gutter-xs font-sans text-label-md font-medium text-muted transition-colors duration-100;
+}
+.chip:hover {
+  @apply bg-surface-low text-ink;
+}
+.chip-on {
+  @apply border-primary bg-primary text-on-primary;
+}
+
+/* 表格单元格默认留白 */
+.td {
+  @apply px-gutter-md py-gutter-sm align-middle;
+}
+
+/* 抽屉遮罩 */
+.drawer-backdrop {
+  background: rgba(25, 28, 30, 0.4);
 }

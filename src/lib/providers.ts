@@ -85,8 +85,10 @@ export function modePrice(offer: Offer, mode: BillingMode): { text: string; titl
   if (outV != null) parts.push(`${trim(outV / 1_000_000)}`);
   const title: string[] = [];
   if (rule.cache_hit_input_micro != null) title.push(`缓存命中 ${trim(toCny(rule.cache_hit_input_micro, rule)! / 1_000_000)}`);
-  if (rule.batch_input_micro != null) title.push(`Batch 输入 ${trim(toCny(rule.batch_input_micro, rule)! / 1_000_000)}`);
-  if (rule.batch_output_micro != null) title.push(`Batch 输出 ${trim(toCny(rule.batch_output_micro, rule)! / 1_000_000)}`);
+  const batchIn = rule.batch_input_micro ?? (mode === 'batch' ? rule.input_price_micro : null);
+  const batchOut = rule.batch_output_micro ?? (mode === 'batch' ? rule.output_price_micro : null);
+  if (batchIn != null) title.push(`Batch 输入 ${trim(toCny(batchIn, rule)! / 1_000_000)}`);
+  if (batchOut != null) title.push(`Batch 输出 ${trim(toCny(batchOut, rule)! / 1_000_000)}`);
   if (rule.peak_multiplier_micro != null) title.push(`高峰 ${trim(rule.peak_multiplier_micro / 1_000_000)}×`);
   if (rule.offpeak_multiplier_micro != null) title.push(`闲时 ${trim(rule.offpeak_multiplier_micro / 1_000_000)}×`);
   if (rule.free_quota_desc) title.push(rule.free_quota_desc);

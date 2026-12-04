@@ -3,13 +3,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BILLING_MODES, listProviders, modePrice, type ProviderInfo } from '@/lib/providers';
+import { listProviders, modePrice } from '@/lib/providers';
+import { META } from '@/lib/data';
 import { FIELD_LABELS, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER, fmtDate, fmtDateTime, fmtInt, fmtMult, fmtPercent, fmtPrice } from '@/lib/format';
-import type { ChangeEvent, OrgType } from '@/lib/data';
-import { Card, ExternalLink, NullText, OfferLink, OrgTypeTag, RelayWarning, SectionTitle, SourceLink } from './ui';
+import type { BillingMode, ChangeEvent, MicroField, Offer, OrgType } from '@/lib/data';
+import { NullText, OfferLink, RelayWarning, SourceLink } from './ui';
+import { useCurrency } from './currency';
+import { IconNorthEast, IconSearch, IconVerified, IconWarning } from './icons';
 
 const DEPLOYMENT_LABEL = { public_api: '公有 API', hybrid: '混合部署', private: '私有化部署' } as const;
 const STATUS_LABEL: Record<ChangeEvent['review_status'], string> = { auto_detected: '自动检测', manually_confirmed: '人工确认', rejected: '已否决' };
+const SOURCE_TYPE_LABEL: Record<string, string> = { official_pricing: '官方定价页', official_docs: '官方文档', vendor_submitted: '厂商提交', manual_review: '人工复核' };
 
 function changeText(c: ChangeEvent): string {
   if (c.old_value == null && c.new_value == null) return '—';
@@ -21,8 +25,10 @@ function changeText(c: ChangeEvent): string {
 
 export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
   const router = useRouter();
+  const { currency, fx } = useCurrency();
   const providers = useMemo(() => listProviders(), []);
   const [query, setQuery] = useState('');
+  const [slaOnly, setSlaOnly] = useState(false);
   const [slug, setSlug] = useState(initialSlug ?? providers[0]?.slug ?? '');
   useEffect(() => {
     if (initialSlug) return;
@@ -32,7 +38,9 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
 
   const current = providers.find((p) => p.slug === slug) ?? providers[0];
   const kw = query.trim().toLowerCase();
-  const visible = providers.filter((p) => !kw || p.org.name.toLowerCase().includes(kw) || ORG_TYPE_LABELS[p.org.type].includes(kw));
+  const visible = providers.filter(
+    (p) => (!kw || p.org.name.toLowerCase().includes(kw) || ORG_TYPE_LABELS[p.org.type].includes(kw)) && (!slaOnly || p.services.some((s) => s.sla_percent_micro != null)),
+  );
 
   const select = (next: string) => {
     setSlug(next);
@@ -41,62 +49,100 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
     else window.history.replaceState(null, '', `/providers/?p=${encodeURIComponent(next)}`);
   };
 
-  if (!current) return <div className="text-sm text-muted">暂无供应商数据。</div>;
+  const sym = currency === 'CNY' ? '¥' : '$';
+  const conv = (o: Offer, m: BillingMode, f: MicroField): number | null => {
+    const r = o.pricing_rules.find((x) => x.billing_mode === m);
+    if (!r || r[f] == null) return null;
+    const v = r[f]!;
+    const cny = r.currency === 'USD' ? v * (r.fx_rate_micro / 1e6) : v;
+    return currency === 'CNY' ? cny : cny / fx;
+  };
+  const money = (micro: number | null) => (micro == null ? null : `${sym}${fmtPrice(micro)}`);
+  /** 单元格：按当前币种显示「输入 / 输出」，title 沿用 modePrice 的口径说明 */
+  const priceCell = (o: Offer, m: BillingMode) => {
+    const p = modePrice(o, m);
+    if (!p) return null;
+    const a = money(conv(o, m, 'input_price_micro'));
+    const b = money(conv(o, m, 'output_price_micro'));
+    return { text: a || b ? `${a ?? NA} / ${b ?? NA}` : p.text, title: p.title };
+  };
+
+  if (!current) return <div className="text-body-sm text-on-surface-variant">暂无供应商数据。</div>;
   const { org, offers, billingModes, services, sources, changes } = current;
   const modelCount = new Set(offers.map((o) => o.model.id)).size;
   const sla = services.map((s) => s.sla_percent_micro).filter((v): v is number => v != null);
   const maxSla = sla.length ? Math.max(...sla) : null;
   const deploySet = [...new Set(offers.map((o) => o.deployment))];
   const allDirect = offers.length > 0 && offers.every((o) => o.direct_connect_cn === 1);
-  const anyDirect = offers.some((o) => o.direct_connect_cn === 1);
   const allInvoice = offers.length > 0 && offers.every((o) => o.invoice_support === 1);
   const anyInvoice = offers.some((o) => o.invoice_support === 1);
+  const minInput = current.minInputMicro == null ? null : currency === 'CNY' ? current.minInputMicro : current.minInputMicro / fx;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]">
-      {/* 左侧：供应商切换 */}
-      <aside className="card h-fit p-3 lg:sticky lg:top-16">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜索供应商…"
-          className="mb-2 w-full rounded border border-line px-2 py-1 text-sm outline-none focus:border-accent"
-        />
-        <div className="mb-2 text-xs text-muted">共 {providers.length} 家，点击切换</div>
-        <ul className="max-h-[70vh] space-y-0.5 overflow-y-auto text-sm">
+    <div className="grid grid-cols-12 items-start gap-gutter-lg">
+      {/* 左侧：供应商目录 */}
+      <aside aria-label="供应商列表" className="col-span-12 overflow-hidden rounded border border-line bg-surface-lowest lg:col-span-3">
+        <div className="flex flex-col gap-gutter-sm border-b border-line p-gutter-md">
+          <div className="relative">
+            <IconSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-body-md text-on-surface-variant" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索供应商…" className="field search-input w-full" />
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-label-md text-on-surface-variant">共 {visible.length} 家，点击切换</span>
+            <label className="inline-flex cursor-pointer items-center gap-gutter-xs text-label-md text-on-surface-variant">
+              <input type="checkbox" checked={slaOnly} onChange={(e) => setSlaOnly(e.target.checked)} /> 有 SLA
+            </label>
+          </div>
+        </div>
+        <div className="flex max-h-[820px] flex-col gap-gutter-md overflow-y-auto p-gutter-sm">
           {ORG_TYPE_ORDER.filter((t) => visible.some((p) => p.org.type === t)).map((t) => (
-            <li key={t}>
-              <div className="px-2 pb-0.5 pt-2 text-[11px] font-medium text-muted">{ORG_TYPE_LABELS[t]}</div>
+            <div key={t} className="flex flex-col gap-gutter-xs">
+              <span className="px-gutter-sm text-label-md text-on-surface-variant">{ORG_TYPE_LABELS[t]}</span>
               {visible
                 .filter((p) => p.org.type === t)
-                .map((p) => (
-                  <button
-                    key={p.slug}
-                    type="button"
-                    onClick={() => select(p.slug)}
-                    title={`${p.org.name}：${p.offers.length} 条在售报价`}
-                    className={`flex w-full items-center justify-between rounded px-2 py-1 text-left hover:bg-gray-100 ${p.slug === current.slug ? 'bg-accent/10 font-medium text-accent' : 'text-ink'}`}
-                  >
-                    <span className="truncate">{p.org.name}</span>
-                    <span className="num ml-2 text-[11px] text-muted">{p.offers.length}</span>
-                  </button>
-                ))}
-            </li>
+                .map((p) => {
+                  const active = p.slug === current.slug;
+                  return (
+                    <button
+                      key={p.slug}
+                      type="button"
+                      onClick={() => select(p.slug)}
+                      title={`${p.org.name}：${p.offers.length} 条在售报价`}
+                      className={`flex w-full items-center justify-between gap-gutter-sm rounded border px-gutter-sm py-gutter-sm text-left transition-colors duration-100 ${
+                        active ? 'border-line bg-surface-container text-primary' : 'border-transparent bg-surface-lowest text-ink hover:bg-surface-low'
+                      }`}
+                    >
+                      <span className="truncate text-body-sm font-medium">{p.org.name}</span>
+                      <span className="num font-mono text-mono-sm tabular-nums text-on-surface-variant">{p.offers.length}</span>
+                    </button>
+                  );
+                })}
+            </div>
           ))}
-          {visible.length === 0 && <li className="px-2 py-1 text-muted">无匹配供应商</li>}
-        </ul>
+          {visible.length === 0 && <p className="px-gutter-sm text-body-sm text-on-surface-variant">无匹配供应商</p>}
+        </div>
       </aside>
 
       {/* 右侧：供应商详情 */}
-      <div className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold">{org.name}</h1>
-              <OrgTypeTag type={org.type} />
-              {org.type === 'third_party_relay' && <span className="rounded bg-rose-50 px-1.5 py-px text-[11px] text-rose-700">非官方渠道</span>}
+      <section className="col-span-12 flex min-w-0 flex-col gap-gutter-md lg:col-span-9" aria-label="供应商详情">
+        <header className="flex flex-wrap items-start justify-between gap-gutter-md rounded border border-line bg-surface-lowest p-gutter-lg">
+          <div className="flex flex-col gap-gutter-xs">
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              <h1 className="font-headline text-headline-lg">{org.name}</h1>
+              <span className="badge badge-neutral">{ORG_TYPE_LABELS[org.type]}</span>
+              {maxSla != null ? (
+                <span className="badge badge-success">
+                  <IconVerified className="text-label-md" /> SLA {fmtPercent(maxSla, 2)}
+                </span>
+              ) : org.type === 'third_party_relay' ? (
+                <span className="badge badge-warning">
+                  <IconWarning className="text-label-md" /> 非官方渠道
+                </span>
+              ) : (
+                <span className="badge badge-neutral">SLA 未核实</span>
+              )}
             </div>
-            <div className="mt-1 text-sm text-muted">
+            <p className="text-body-sm text-on-surface-variant">
               在售报价 {offers.length} 条 · 模型 {modelCount} 个 · 计费方式 {billingModes.length} 种
               {current.oldestVerifiedAt && (
                 <>
@@ -104,118 +150,118 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
                   · 报价最早核实于 <span className="num">{fmtDate(current.oldestVerifiedAt)}</span>
                 </>
               )}
-            </div>
+            </p>
           </div>
-          <ExternalLink href={org.official_site}>前往官方：{org.name}</ExternalLink>
-        </div>
+          {org.official_site && (
+            <a href={org.official_site} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-primary">
+              前往官方：{org.name} <IconNorthEast className="text-body-sm" />
+            </a>
+          )}
+        </header>
         {org.type === 'third_party_relay' && <RelayWarning name={org.name} />}
-        {org.notes && <p className="text-xs text-muted">{org.notes}</p>}
+        {org.notes && <p className="text-label-md text-on-surface-variant">{org.notes}</p>}
 
-        {/* 概览 */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Card>
-            <div className="text-xs text-muted">最低按量输入价</div>
-            {current.minInputMicro == null ? (
+        {/* 核心指标 */}
+        <section aria-label="核心指标概览" className="grid grid-cols-2 divide-line rounded border border-line bg-surface-lowest md:grid-cols-4 md:divide-x">
+          <div className="flex flex-col gap-gutter-xs p-gutter-md">
+            <span className="text-label-md text-on-surface-variant">最低按量输入价</span>
+            {minInput == null ? (
               <NullText />
             ) : (
               <>
-                <div className="num text-lg font-semibold">
-                  {fmtPrice(current.minInputMicro)} <span className="text-xs font-normal text-muted">元/百万 tokens</span>
-                </div>
-                <div className="truncate text-xs text-muted">{current.minInputOffer?.model.display_name}</div>
+                <span className="num font-mono text-headline-md tabular-nums text-secondary">
+                  {sym}{fmtPrice(minInput)} <span className="font-sans text-body-sm font-normal text-on-surface-variant">/ 百万</span>
+                </span>
+                <span className="text-body-sm text-on-surface-variant">{current.minInputOffer?.model.display_name}</span>
               </>
             )}
-          </Card>
-          <Card>
-            <div className="text-xs text-muted">计费方式</div>
-            <div className="mt-1 flex flex-wrap gap-1">
+          </div>
+          <div className="flex flex-col gap-gutter-xs p-gutter-md">
+            <span className="text-label-md text-on-surface-variant">支持计费方式</span>
+            <div className="flex flex-wrap gap-gutter-xs pt-gutter-xs">
               {billingModes.length === 0 && <NullText />}
               {billingModes.map((m) => (
-                <span key={m} className="rounded border border-line bg-gray-50 px-1.5 py-px text-[11px]">
+                <span key={m} className="rounded bg-surface-container px-gutter-sm py-gutter-xs text-label-md">
                   {MODE_LABELS[m]}
                 </span>
               ))}
             </div>
-          </Card>
-          <Card>
-            <div className="text-xs text-muted">SLA</div>
-            <div className="num mt-1 text-lg font-semibold">{maxSla == null ? <NullText /> : fmtPercent(maxSla, 2)}</div>
-            <div className="text-xs text-muted">{services.length ? `${services.length} 条已核实服务属性` : '暂无已核实的服务属性'}</div>
-          </Card>
-          <Card>
-            <div className="text-xs text-muted">接入条件</div>
-            <div className="mt-1 space-y-0.5 text-xs">
-              <div>
-                部署：
-                {deploySet.length === 0 ? (
-                  <NullText />
-                ) : (
-                  deploySet.map((d) => (
-                    <span key={d} className="mr-1 rounded border border-line bg-gray-50 px-1.5 py-px text-[11px]">
-                      {DEPLOYMENT_LABEL[d]}
-                    </span>
-                  ))
-                )}
-              </div>
-              <div>
-                国内直连：{offers.length === 0 ? <NullText /> : allDirect ? '全部支持' : anyDirect ? '部分支持' : '均不支持'}
-              </div>
-              <div>
-                可开票：{offers.length === 0 ? <NullText /> : allInvoice ? '全部支持' : anyInvoice ? '部分支持' : '均不支持'}
-              </div>
-            </div>
-          </Card>
-        </div>
+          </div>
+          <div className="flex flex-col gap-gutter-xs p-gutter-md">
+            <span className="text-label-md text-on-surface-variant">SLA 服务等级</span>
+            <span className="num font-mono text-headline-md tabular-nums">{maxSla == null ? <NullText /> : fmtPercent(maxSla, 2)}</span>
+            <span className="text-body-sm text-on-surface-variant">{services.length ? '官方公开 SLA 协议' : '暂无已核实 SLA 协议'}</span>
+          </div>
+          <div className="flex flex-col gap-gutter-xs p-gutter-md">
+            <span className="text-label-md text-on-surface-variant">接入与开票条件</span>
+            <span className="text-body-sm">
+              部署：{deploySet.length === 0 ? <NullText /> : deploySet.map((d) => DEPLOYMENT_LABEL[d]).join(' / ')}
+            </span>
+            <span className={`text-body-sm ${allInvoice || anyInvoice ? 'text-secondary' : 'text-error'}`}>
+              {offers.length === 0 ? NA : allDirect ? '国内直连' : '部分直连'} · {allInvoice ? '可开票' : anyInvoice ? '部分可开票' : '不可开票'}
+            </span>
+          </div>
+        </section>
 
-        {/* 支持的模型与计费方式 */}
-        <Card>
-          <SectionTitle right={<span className="text-xs text-muted">单元格为「输入 / 输出」元/百万 tokens（人民币）</span>}>支持的模型与计费方式</SectionTitle>
+        {/* 模型与计费方式 */}
+        <section aria-label="支持的模型与计费方式" className="overflow-hidden rounded border border-line bg-surface-lowest">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-line bg-surface-low px-gutter-md py-gutter-sm">
+            <h2 className="font-headline text-title-md">支持的模型与计费方式</h2>
+            <span className="text-label-md text-on-surface-variant">单位：{currency === 'CNY' ? '元' : '美元'} / 百万 tokens（点击模型名可加入比价）</span>
+          </div>
           {offers.length === 0 ? (
-            <NullText>暂无在售报价</NullText>
+            <p className="p-gutter-md text-body-sm text-on-surface-variant">
+              <NullText>暂无在售报价</NullText>
+            </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-[13px]">
-                <thead className="border-b border-line bg-gray-50/60 text-left text-[12px] text-muted">
+            <div className="w-full overflow-x-auto">
+              <table className="w-full border-collapse text-left text-body-md">
+                <thead className="border-b border-line bg-surface-low">
                   <tr>
-                    <th className="px-2 py-2 font-medium">模型</th>
-                    <th className="px-2 py-2 font-medium">部署</th>
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-label-md font-medium text-on-surface-variant">模型 / ID</th>
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-label-md font-medium text-on-surface-variant">部署方式</th>
                     {billingModes.map((m) => (
-                      <th key={m} className="num px-2 py-2 text-right font-medium">
+                      <th key={m} scope="col" className="px-gutter-md py-gutter-sm text-right text-label-md font-medium text-on-surface-variant">
                         {MODE_LABELS[m]}
                       </th>
                     ))}
-                    <th className="px-2 py-2 font-medium">最后核实</th>
-                    <th className="px-2 py-2" />
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-label-md font-medium text-on-surface-variant">最后核实</th>
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-right text-label-md font-medium text-on-surface-variant">操作</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-line">
                   {offers.map((o) => {
                     const verified = o.pricing_rules.map((r) => r.verified_at).sort()[0];
                     return (
-                      <tr key={o.id} className="border-b border-line/60 hover:bg-gray-50/50">
-                        <td className="px-2 py-2">
-                          <Link href={`/compare/?model=${encodeURIComponent(o.model.display_name)}#top`} className="font-medium text-accent hover:underline">
-                            {o.model.display_name}
-                          </Link>
-                          <div className="text-[11px] text-muted">
-                            <code className="rounded bg-gray-100 px-1">{o.provider_model_id ?? o.model.canonical_id}</code>
-                            {o.model.context_window ? <span className="ml-1">· 上下文 {fmtInt(o.model.context_window)}</span> : null}
+                      <tr key={o.id} className="transition-colors duration-100 hover:bg-surface-low">
+                        <td className="px-gutter-md py-gutter-md align-middle">
+                          <div className="flex flex-col gap-gutter-xs">
+                            <Link href={`/compare/?model=${encodeURIComponent(o.model.display_name)}`} className="font-medium text-ink hover:text-primary hover:underline">
+                              {o.model.display_name}
+                            </Link>
+                            <span className="font-mono text-mono-sm text-on-surface-variant">
+                              {o.provider_model_id ?? o.model.canonical_id}
+                              {o.model.context_window ? ` · 上下文 ${fmtInt(o.model.context_window)}` : ''}
+                            </span>
                           </div>
                         </td>
-                        <td className="px-2 py-2 text-xs">{DEPLOYMENT_LABEL[o.deployment]}</td>
+                        <td className="px-gutter-md py-gutter-md text-body-sm">{DEPLOYMENT_LABEL[o.deployment]}</td>
                         {billingModes.map((m) => {
-                          const p = modePrice(o, m);
+                          const p = priceCell(o, m);
                           return (
-                            <td key={m} className="num px-2 py-2 text-right" title={p?.title || undefined}>
-                              {p ? <span className="whitespace-nowrap">{p.text}</span> : <span className="text-muted">—</span>}
+                            <td key={m} className="num px-gutter-md py-gutter-md text-right font-mono text-mono-md tabular-nums" title={p?.title || undefined}>
+                              {p ? <span className="whitespace-nowrap">{p.text}</span> : <span className="font-sans text-on-surface-variant">·</span>}
                             </td>
                           );
                         })}
-                        <td className="num px-2 py-2">
-                          {verified ? fmtDate(verified) : NA}
-                        </td>
-                        <td className="px-2 py-2 text-right">
-                          <OfferLink slug={o.slug}>详情</OfferLink>
+                        <td className="num px-gutter-md py-gutter-md font-mono text-mono-sm tabular-nums text-on-surface-variant">{verified ? fmtDate(verified) : NA}</td>
+                        <td className="px-gutter-md py-gutter-md text-right">
+                          <Link href={`/compare/?model=${encodeURIComponent(o.model.display_name)}`} className="btn btn-secondary">
+                            加入比价
+                          </Link>
+                          <OfferLink slug={o.slug} className="ml-2 text-label-md">
+                            详情
+                          </OfferLink>
                         </td>
                       </tr>
                     );
@@ -224,108 +270,72 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
               </table>
             </div>
           )}
-        </Card>
+        </section>
 
-        {/* 服务属性 */}
-        <Card>
-          <SectionTitle>服务属性</SectionTitle>
-          {services.length === 0 ? (
-            <NullText>暂无已核实的服务属性</NullText>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-[13px]">
-                <thead className="border-b border-line bg-gray-50/60 text-left text-[12px] text-muted">
-                  <tr>
-                    <th className="px-2 py-2 font-medium">SLA</th>
-                    <th className="px-2 py-2 font-medium">口径说明</th>
-                    <th className="num px-2 py-2 text-right font-medium">限流 TPM</th>
-                    <th className="num px-2 py-2 text-right font-medium">限流 RPM</th>
-                    <th className="num px-2 py-2 text-right font-medium">P95 延迟</th>
-                    <th className="px-2 py-2 font-medium">私有化</th>
-                    <th className="px-2 py-2 font-medium">审计日志</th>
-                    <th className="px-2 py-2 font-medium">合规说明</th>
-                    <th className="px-2 py-2 font-medium">核实</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {services.map((s, i) => (
-                    <tr key={i} className="border-b border-line/60">
-                      <td className="num px-2 py-2">{s.sla_percent_micro == null ? <NullText /> : fmtPercent(s.sla_percent_micro, 2)}</td>
-                      <td className="px-2 py-2 text-xs">{s.sla_scope_note ?? <NullText />}</td>
-                      <td className="num px-2 py-2 text-right">{s.rate_limit_tpm == null ? <NullText /> : fmtInt(s.rate_limit_tpm)}</td>
-                      <td className="num px-2 py-2 text-right">{s.rate_limit_rpm == null ? <NullText /> : fmtInt(s.rate_limit_rpm)}</td>
-                      <td className="num px-2 py-2 text-right">{s.p95_latency_ms == null ? <NullText /> : `${fmtInt(s.p95_latency_ms)} ms`}</td>
-                      <td className="px-2 py-2">{s.private_deployment ? '支持' : <NullText>未提供</NullText>}</td>
-                      <td className="px-2 py-2">{s.audit_log ? '支持' : <NullText>未提供</NullText>}</td>
-                      <td className="px-2 py-2 text-xs">{s.compliance_notes ?? <NullText />}</td>
-                      <td className="px-2 py-2 text-xs">
-                        {s.verified_at ? fmtDate(s.verified_at) : NA}
-                        {s.source && (
-                          <>
-                            {' '}
-                            <a href={s.source.url} target="_blank" rel="noopener noreferrer nofollow" className="text-accent hover:underline" title={s.source.url}>
-                              来源↗
-                            </a>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
+        {/* 元数据 2 栏 */}
+        <section aria-label="服务属性与核实信息" className="grid gap-gutter-md md:grid-cols-2">
+          <div className="rounded border border-line bg-surface-lowest p-gutter-md">
+            <h2 className="mb-gutter-sm font-headline text-title-md">服务属性与采购核验</h2>
+            {services.length === 0 ? (
+              <p className="text-body-sm text-on-surface-variant">
+                <NullText>暂无已核实的服务属性</NullText>
+              </p>
+            ) : (
+              <dl className="divide-y divide-line">
+                {services.map((s, i) => {
+                  const rows: [string, React.ReactNode][] = [
+                    ['SLA 协议', s.sla_percent_micro == null ? <NullText /> : <>{fmtPercent(s.sla_percent_micro, 2)}{s.sla_scope_note ? ` · ${s.sla_scope_note}` : ''}</>],
+                    ['限流（TPM / RPM）', s.rate_limit_tpm == null && s.rate_limit_rpm == null ? <NullText /> : `${s.rate_limit_tpm ? fmtInt(s.rate_limit_tpm) : NA} / ${s.rate_limit_rpm ? fmtInt(s.rate_limit_rpm) : NA}`],
+                    ['P95 延迟', s.p95_latency_ms == null ? <NullText /> : `${fmtInt(s.p95_latency_ms)} ms`],
+                    ['私有化部署 / 审计日志', `${s.private_deployment ? '支持' : NA} / ${s.audit_log ? '支持' : NA}`],
+                    ['合规说明', s.compliance_notes ?? <NullText />],
+                    ['核实时间与来源', <>{s.verified_at ? fmtDate(s.verified_at) : NA}{s.source && <SourceLink url={s.source.url} publisher={s.source.publisher} />}</>],
+                  ];
+                  return rows.map(([k, v]) => (
+                    <div key={`${i}-${k}`} className="flex items-start justify-between gap-gutter-md py-gutter-sm">
+                      <dt className="text-label-md text-on-surface-variant">{k}</dt>
+                      <dd className="text-right text-body-sm">{v}</dd>
+                    </div>
+                  ));
+                })}
+              </dl>
+            )}
+          </div>
 
-        {/* 来源与核实 */}
-        <Card>
-          <SectionTitle>来源与核实</SectionTitle>
-          {sources.length === 0 ? (
-            <NullText>暂无来源</NullText>
-          ) : (
-            <ul className="space-y-1 text-sm">
-              {sources.map((s) => (
-                <li key={s.url} className="flex flex-wrap items-center gap-2">
-                  <SourceLink url={s.url} publisher={s.publisher} />
-                  <span className="text-xs text-muted">{s.publisher ?? ''}</span>
-                  {s.fetch_status === 'stale' && <span className="rounded bg-amber-50 px-1 text-[11px] text-amber-700">最近一次抓取失败</span>}
-                  <span className="text-[11px] text-muted">{s.source_type === 'official_pricing' ? '官方定价页' : s.source_type === 'official_docs' ? '官方文档' : s.source_type === 'vendor_submitted' ? '厂商提交' : '人工复核'}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-2 text-xs text-muted">各报价的核实时间见上方表格；价格为厂商页面转载，以官方页面为准。</div>
-        </Card>
-
-        {/* 变更记录 */}
-        <Card>
-          <SectionTitle right={<Link href="/changes/" className="text-xs text-accent hover:underline">查看全部变更</Link>}>变更记录</SectionTitle>
-          {changes.length === 0 ? (
-            <NullText>暂无变更记录</NullText>
-          ) : (
-            <table className="w-full text-[13px]">
-              <thead className="border-b border-line text-left text-[12px] text-muted">
-                <tr>
-                  <th className="px-2 py-1.5 font-medium">检测时间</th>
-                  <th className="px-2 py-1.5 font-medium">模型</th>
-                  <th className="px-2 py-1.5 font-medium">变化</th>
-                  <th className="px-2 py-1.5 font-medium">状态</th>
-                </tr>
-              </thead>
-              <tbody>
-                {changes.slice(0, 10).map((c) => (
-                  <tr key={c.id} className="border-b border-line/60">
-                    <td className="num px-2 py-1.5">{fmtDateTime(c.detected_at)}</td>
-                    <td className="px-2 py-1.5">{c.model_name}</td>
-                    <td className="px-2 py-1.5">{changeText(c)}</td>
-                    <td className="px-2 py-1.5 text-xs">{STATUS_LABEL[c.review_status]}</td>
-                  </tr>
+          <div className="flex flex-col justify-between gap-gutter-sm rounded border border-line bg-surface-lowest p-gutter-md">
+            <div className="flex flex-col gap-gutter-sm">
+              <div className="flex items-center justify-between">
+                <h2 className="font-headline text-title-md">来源与变更记录</h2>
+                <Link href="/changes/" className="text-label-md text-primary hover:underline">
+                  查看全部变更
+                </Link>
+              </div>
+              <ul className="space-y-1 text-body-sm">
+                {sources.map((s) => (
+                  <li key={s.url} className="flex flex-wrap items-center gap-gutter-sm">
+                    <SourceLink url={s.url} publisher={s.publisher} />
+                    {s.fetch_status === 'stale' && <span className="badge badge-warning">最近一次抓取失败</span>}
+                    <span className="text-label-md text-on-surface-variant">{SOURCE_TYPE_LABEL[s.source_type] ?? s.source_type}</span>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
-      </div>
+                {sources.length === 0 && <li className="text-on-surface-variant">暂无来源</li>}
+              </ul>
+              <p className="text-body-sm text-on-surface-variant">各报价核实时间见上方表格；价格转载自官方定价页，以官方为准。</p>
+            </div>
+            <div className="rounded border border-line bg-surface-low p-gutter-sm text-body-sm text-on-surface-variant">
+              {changes.length === 0
+                ? `${META.snapshot_date} 初始快照入库，暂无后续价格变更记录。`
+                : changes.slice(0, 10).map((c) => (
+                    <div key={c.id} className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-line py-gutter-xs last:border-0">
+                      <span className="num font-mono text-mono-sm">{fmtDateTime(c.detected_at)}</span>
+                      <span className="text-ink">{changeText(c)}</span>
+                      <span className="text-label-md">{STATUS_LABEL[c.review_status]}</span>
+                    </div>
+                  ))}
+            </div>
+          </div>
+        </section>
+      </section>
     </div>
   );
 }

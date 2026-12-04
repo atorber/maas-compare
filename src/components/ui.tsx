@@ -2,19 +2,11 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { fmtDate, ORG_TYPE_LABELS, NA } from '@/lib/format';
 import type { OrgType } from '@/lib/data';
+import { IconNorthEast, IconVerified, IconWarning } from './icons';
 
-export function OrgTypeTag({ type }: { type: OrgType }) {
-  const cls: Record<OrgType, string> = {
-    cloud: 'bg-sky-50 text-sky-700 border-sky-200',
-    model_vendor: 'bg-violet-50 text-violet-700 border-violet-200',
-    aggregator: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    telecom: 'bg-amber-50 text-amber-700 border-amber-200',
-    vertical: 'bg-pink-50 text-pink-700 border-pink-200',
-    third_party_relay: 'bg-rose-50 text-rose-700 border-rose-200',
-  };
-  return (
-    <span className={`inline-flex items-center rounded border px-1.5 py-px text-[11px] leading-4 ${cls[type]}`}>{ORG_TYPE_LABELS[type]}</span>
-  );
+export function OrgTypeTag({ type, className = '' }: { type: OrgType; className?: string }) {
+  const cls = type === 'third_party_relay' ? 'badge-warning' : 'badge-neutral';
+  return <span className={`badge ${cls} ${className}`}>{ORG_TYPE_LABELS[type]}</span>;
 }
 
 export function NullText({ children, title }: { children?: ReactNode; title?: string }) {
@@ -28,19 +20,20 @@ export function NullText({ children, title }: { children?: ReactNode; title?: st
 export function SourceLink({ url, publisher, verifiedAt, verifiedBy }: { url: string | null; publisher?: string | null; verifiedAt?: string | null; verifiedBy?: 'auto' | 'manual' | null }) {
   if (!url) return <NullText>无来源</NullText>;
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+    <span className="inline-flex items-center gap-gutter-xs whitespace-nowrap">
       {verifiedAt && <span className="num text-muted">{fmtDate(verifiedAt)}</span>}
       <a
         href={url}
         target="_blank"
         rel="noopener noreferrer nofollow"
         title={`${publisher ?? '来源'}：${url}${verifiedBy === 'auto' ? '（自动核实）' : verifiedBy === 'manual' ? '（人工核实）' : ''}`}
-        className="text-accent hover:underline"
+        className="inline-flex items-center gap-gutter-xs text-primary hover:underline"
       >
-        来源↗
+        {publisher?.trim() || '来源'}
+        <IconNorthEast className="text-label-md" />
       </a>
       {verifiedBy === 'auto' && (
-        <span title="由定时 Worker 自动核实" className="rounded bg-gray-100 px-1 text-[10px] text-muted">
+        <span title="由定时 Worker 自动核实" className="badge badge-neutral">
           自动
         </span>
       )}
@@ -51,13 +44,14 @@ export function SourceLink({ url, publisher, verifiedAt, verifiedBy }: { url: st
 export function VerifiedBadge({ verifiedBy }: { verifiedBy: 'auto' | 'manual' | null | undefined }) {
   if (verifiedBy === 'auto')
     return (
-      <span title="由定时 Worker 自动核实" className="rounded bg-gray-100 px-1 text-[10px] text-muted">
+      <span title="由定时 Worker 自动核实" className="badge badge-neutral">
         自动
       </span>
     );
   if (verifiedBy === 'manual')
     return (
-      <span title="人工核实" className="rounded bg-blue-50 px-1 text-[10px] text-accent">
+      <span title="人工核实" className="badge badge-success">
+        <IconVerified className="mr-gutter-xs text-label-md" />
         人工
       </span>
     );
@@ -66,8 +60,8 @@ export function VerifiedBadge({ verifiedBy }: { verifiedBy: 'auto' | 'manual' | 
 
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-base font-semibold">{children}</h2>
+    <div className="mb-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+      <h2 className="font-headline text-title-md text-ink">{children}</h2>
       {right}
     </div>
   );
@@ -75,24 +69,25 @@ export function SectionTitle({ children, right }: { children: ReactNode; right?:
 
 export function Card({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <div id={id} className={`card p-4 ${className}`}>
+    <div id={id} className={`card p-gutter-lg ${className}`}>
       {children}
     </div>
   );
 }
 
-export function ExternalLink({ href, children }: { href: string | null | undefined; children: ReactNode }) {
+export function ExternalLink({ href, children, className }: { href: string | null | undefined; children: ReactNode; className?: string }) {
   if (!href) return <NullText />;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-accent hover:underline">
-      {children} ↗
+    <a href={href} target="_blank" rel="noopener noreferrer nofollow" className={`inline-flex items-center gap-gutter-xs text-primary hover:underline ${className ?? ''}`}>
+      {children}
+      <IconNorthEast className="text-label-md" />
     </a>
   );
 }
 
-export function OfferLink({ slug, children }: { slug: string; children: ReactNode }) {
+export function OfferLink({ slug, children, className }: { slug: string; children: ReactNode; className?: string }) {
   return (
-    <Link href={`/offers/${slug}/`} className="text-accent hover:underline">
+    <Link href={`/offers/${slug}/`} className={`text-primary hover:underline ${className ?? ''}`}>
       {children}
     </Link>
   );
@@ -102,7 +97,7 @@ export function OfferLink({ slug, children }: { slug: string; children: ReactNod
 export function ProviderLink({ seedKey, children, className }: { seedKey: string; children: ReactNode; className?: string }) {
   const slug = seedKey.replace(/^org:/, '');
   return (
-    <Link href={`/providers/${slug}/`} className={`text-accent hover:underline ${className ?? ''}`}>
+    <Link href={`/providers/${slug}/`} className={`text-primary hover:underline ${className ?? ''}`}>
       {children}
     </Link>
   );
@@ -110,8 +105,11 @@ export function ProviderLink({ seedKey, children, className }: { seedKey: string
 
 export function RelayWarning({ name }: { name: string }) {
   return (
-    <div className="mb-4 rounded-md border border-amber-300 bg-warn-bg px-3 py-2 text-[13px] text-warn-ink">
-      ⚠️ <strong>{name}</strong> 为第三方中转站（非官方渠道）。价格、SLA、发票、数据留存均需自行核实，本站仅做信息索引。
+    <div className="mb-gutter-md flex items-start gap-gutter-xs rounded border border-warn-ink/40 bg-warn-bg px-gutter-md py-gutter-sm text-body-sm text-warn-ink">
+      <IconWarning className="mt-0.5 shrink-0 text-body-md" />
+      <span>
+        <strong>{name}</strong> 为第三方中转站（非官方渠道）。价格、SLA、发票、数据留存均需自行核实，本站仅做信息索引。
+      </span>
     </div>
   );
 }
