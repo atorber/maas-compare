@@ -23,7 +23,7 @@
     { "_key": "src:unicom-pricing", "url": "https://www.unicom.com/product/yuanjing", "publisher": "联通元景", "source_type": "official_pricing", "captured_at": "2026-12-03T08:00:00Z", "min_facts": 3, "shrink_tolerance": 0.7 },
     { "_key": "src:telecom-pricing", "url": "https://www.ctyun.cn/products/mas", "publisher": "天翼云", "source_type": "official_pricing", "captured_at": "2026-12-03T08:00:00Z", "min_facts": 3, "shrink_tolerance": 0.7 },
     { "_key": "src:spark-pricing", "url": "https://xinghuo.xfyun.cn/sparkapi", "publisher": "讯飞星火", "source_type": "official_pricing", "captured_at": "2026-12-03T08:00:00Z", "min_facts": 3, "shrink_tolerance": 0.7 },
-    { "_key": "src:relay-example-pricing", "url": "https://relay.example.test/pricing", "publisher": "示例中转站", "source_type": "vendor_submitted", "captured_at": "2026-12-03T08:00:00Z" }
+    { "_key": "src:token5u-pricing", "url": "https://token5u.cn/api/pricing", "publisher": "词元无忧 API（Token5U）", "source_type": "official_pricing", "captured_at": "2026-12-04T09:15:00Z", "min_facts": 3, "shrink_tolerance": 0.7 }
   ],
   "organizations": [
     { "_key": "org:aliyun-bailian", "name": "阿里云百炼", "type": "cloud", "official_site": "https://www.aliyun.com/product/bailian", "notes": "通义系列模型官方平台，同时托管第三方模型" },
@@ -43,7 +43,7 @@
     { "_key": "org:china-mobile", "name": "移动云", "type": "telecom", "official_site": "https://ecloud.10086.cn", "notes": "运营商云，支持政企专线接入" },
     { "_key": "org:china-unicom", "name": "联通元景", "type": "telecom", "official_site": "https://www.unicom.com", "notes": "运营商 MaaS 平台" },
     { "_key": "org:china-telecom", "name": "天翼云", "type": "telecom", "official_site": "https://www.ctyun.cn", "notes": "运营商云" },
-    { "_key": "org:relay-example", "name": "示例中转站（非官方渠道）", "type": "third_party_relay", "official_site": null, "notes": "仅作分类示例：第三方中转站并非模型厂商授权渠道，资质、SLA、发票、数据留存均需自行核实" }
+    { "_key": "org:token5u", "name": "词元无忧 API", "type": "third_party_relay", "official_site": "https://token5u.cn", "notes": "第三方 API 中转站，非模型厂商官方渠道；公开价格取自站点 /api/pricing 接口，按分组倍率折算。资质、SLA、发票、数据留存均需自行核实" }
   ],
   "models": [
     { "_key": "model:glm-5.4", "canonical_id": "glm-5.4", "display_name": "GLM-5.4", "owner_org": "org:zhipu", "context_window": 200000, "modalities": ["text"], "aliases": ["GLM 5.4", "GLM-5.4"] },
@@ -98,7 +98,7 @@
     { "_key": "offer:unicom-qwen35plus", "provider_org": "org:china-unicom", "model": "model:qwen3.5-plus", "provider_model_id": "Qwen3.5-Plus", "deployment": "public_api", "direct_connect_cn": 1, "invoice_support": 1, "data_retention": null, "status": "active" },
     { "_key": "offer:telecom-deepseekv4", "provider_org": "org:china-telecom", "model": "model:deepseek-v4", "provider_model_id": "deepseek-v4", "deployment": "public_api", "direct_connect_cn": 1, "invoice_support": 1, "data_retention": null, "status": "active" },
     { "_key": "offer:telecom-qwen35plus", "provider_org": "org:china-telecom", "model": "model:qwen3.5-plus", "provider_model_id": "qwen3.5-plus", "deployment": "public_api", "direct_connect_cn": 1, "invoice_support": 1, "data_retention": null, "status": "active" },
-    { "_key": "offer:relay-deepseekv4", "provider_org": "org:relay-example", "model": "model:deepseek-v4", "provider_model_id": "deepseek-v4", "deployment": "public_api", "direct_connect_cn": 1, "invoice_support": 0, "data_retention": "未知", "status": "active" }
+    { "_key": "offer:token5u-deepseekv4flash", "provider_org": "org:token5u", "model": "model:deepseek-v4-flash", "provider_model_id": "deepseek-v4-flash", "deployment": "public_api", "direct_connect_cn": 1, "invoice_support": 0, "data_retention": "未知", "status": "active" }
   ],
   "pricing_rules": [
     { "_key": "rule:zhipu-glm54-ondemand", "offer": "offer:zhipu-glm54", "billing_mode": "on_demand", "input_price_micro": 8000000, "output_price_micro": 28000000, "cache_hit_input_micro": 2000000, "currency": "CNY", "fx_rate_micro": 1000000, "source": "src:zhipu-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
@@ -145,7 +145,7 @@
     { "_key": "rule:unicom-qwen35plus-ondemand", "offer": "offer:unicom-qwen35plus", "billing_mode": "on_demand", "input_price_micro": 1200000, "output_price_micro": 3600000, "cache_hit_input_micro": 300000, "currency": "CNY", "fx_rate_micro": 1000000, "source": "src:unicom-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
     { "_key": "rule:telecom-deepseekv4-ondemand", "offer": "offer:telecom-deepseekv4", "billing_mode": "on_demand", "input_price_micro": 4000000, "output_price_micro": 16000000, "cache_hit_input_micro": 1000000, "currency": "CNY", "fx_rate_micro": 1000000, "source": "src:telecom-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
     { "_key": "rule:telecom-qwen35plus-ondemand", "offer": "offer:telecom-qwen35plus", "billing_mode": "on_demand", "input_price_micro": 1200000, "output_price_micro": 3600000, "cache_hit_input_micro": 300000, "currency": "CNY", "fx_rate_micro": 1000000, "source": "src:telecom-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
-    { "_key": "rule:relay-deepseekv4-ondemand", "offer": "offer:relay-deepseekv4", "billing_mode": "on_demand", "input_price_micro": 2000000, "output_price_micro": 8000000, "cache_hit_input_micro": 500000, "free_quota_desc": "非官方渠道，价格随时可能变动", "currency": "CNY", "fx_rate_micro": 1000000, "source": "src:relay-example-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" }
+    { "_key": "rule:token5u-deepseekv4flash-ondemand", "offer": "offer:token5u-deepseekv4flash", "billing_mode": "on_demand", "input_price_micro": 2250000, "output_price_micro": 6750000, "cache_hit_input_micro": 75000, "free_quota_desc": "分组「deepseek-云厂」倍率 0.75；模型倍率 1.5、补全倍率 3、缓存倍率 0.0333（按官方价折算）；充值与开票规则以站点为准", "currency": "CNY", "fx_rate_micro": 1000000, "source": "src:token5u-pricing", "verified_at": "2026-12-04T09:15:00Z", "verified_by": "manual" }
   ],
   "service_attributes": [
     { "offer": "offer:aliyun-qwen35max", "sla_percent_micro": 99900000, "sla_scope_note": "百炼模型服务调用成功率，不含免费额度与不可用时段", "rate_limit_tpm": null, "rate_limit_rpm": null, "private_deployment": 0, "audit_log": 0, "source": "src:aliyun-sla", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
@@ -155,6 +155,6 @@
     { "offer": "offer:huawei-qwen35plus", "sla_percent_micro": 99500000, "sla_scope_note": "华为云 ModelArts 公共资源池可用性；专属资源池另议", "private_deployment": 1, "audit_log": 1, "source": "src:huaweicloud-sla", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
     { "offer": "offer:mobile-deepseekv4", "sla_percent_micro": 99900000, "sla_scope_note": "移动云 MaaS 公共服务可用性", "private_deployment": 1, "audit_log": 1, "compliance_notes": "政企客户可签署数据不落地协议", "source": "src:mobile-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
     { "offer": "offer:mobile-qwen35plus", "sla_percent_micro": 99900000, "sla_scope_note": "移动云 MaaS 公共服务可用性", "private_deployment": 1, "audit_log": 1, "source": "src:mobile-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" },
-    { "offer": "offer:relay-deepseekv4", "sla_percent_micro": null, "sla_scope_note": "非官方渠道，未提供 SLA 承诺", "private_deployment": 0, "audit_log": 0, "compliance_notes": "资质、发票、数据留存均未核实", "source": "src:relay-example-pricing", "verified_at": "2026-12-03T08:00:00Z", "verified_by": "manual" }
+    { "offer": "offer:token5u-deepseekv4flash", "sla_percent_micro": null, "sla_scope_note": "中转站未公布 SLA 承诺", "private_deployment": 0, "audit_log": 0, "compliance_notes": "第三方中转，资质、发票、数据留存均未核实", "source": "src:token5u-pricing", "verified_at": "2026-12-04T09:15:00Z", "verified_by": "manual" }
   ]
 }
