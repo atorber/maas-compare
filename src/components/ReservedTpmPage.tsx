@@ -131,7 +131,7 @@ export function ReservedTpmPage() {
             汇总各厂商以「吞吐预留 / TPM 保障包 / TPM 配额」方式售卖的容量能力：预留 TPM 规格、计费周期、溢出策略、折算成本与官方来源核实，适合对并发与延迟稳定性有确定性要求的生产场景。
           </p>
         </div>
-        <Link href="/compare/" className="btn btn-secondary">返回比价总览</Link>
+        <Link href="/compare/" className="btn btn-secondary">返回找模型</Link>
       </header>
 
       {plans.length === 0 ? (

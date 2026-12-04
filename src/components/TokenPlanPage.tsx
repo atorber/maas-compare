@@ -120,7 +120,7 @@ export function TokenPlanPage() {
             汇总各厂商以「订阅 / 套餐」方式售卖的 Token 额度，展示月费、套餐内单价、夜间与包年折扣、超额计费方式。
           </p>
         </div>
-        <Link href="/compare/" className="btn btn-secondary">返回比价总览</Link>
+        <Link href="/compare/" className="btn btn-secondary">返回找模型</Link>
       </header>
 
       {plans.length === 0 ? (
