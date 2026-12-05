@@ -239,7 +239,7 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
                       <tr key={o.id} className="transition-colors duration-100 hover:bg-surface-low">
                         <td className="px-gutter-md py-gutter-md align-middle">
                           <div className="flex flex-col gap-gutter-xs">
-                            <Link href={`/compare/?model=${encodeURIComponent(o.model.display_name)}`} className="font-medium text-ink hover:text-primary hover:underline">
+                            <Link href={`/models/${encodeURIComponent(o.model.canonical_id)}/`} className="font-medium text-ink hover:text-primary hover:underline">
                               {o.model.display_name}
                             </Link>
                             <span className="font-mono text-mono-sm text-on-surface-variant">

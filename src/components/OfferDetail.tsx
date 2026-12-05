@@ -14,7 +14,6 @@ export function OfferDetail({ offer }: { offer: Offer }) {
   const sa = offer.service_attributes;
   const changes = CHANGES.filter((c) => c.offer_id === offer.id).sort((a, b) => b.detected_at.localeCompare(a.detected_at));
   const eff = effectivePrices(offer, DEFAULT_SCENARIO);
-  const sameModel = offer.model.display_name;
   const sources = [...new Map(offer.pricing_rules.map((r) => [r.source.id, r.source])).values()];
   const others = OFFERS.filter((o) => o.model.id === offer.model.id && o.id !== offer.id);
   return (
@@ -28,7 +27,7 @@ export function OfferDetail({ offer }: { offer: Offer }) {
           </div>
           <p className="text-body-sm text-on-surface-variant">
             模型{' '}
-            <Link href={`/compare/?model=${encodeURIComponent(sameModel)}#top`} className="font-medium text-primary hover:underline">
+            <Link href={`/models/${encodeURIComponent(offer.model.canonical_id)}/`} className="font-medium text-primary hover:underline">
               {offer.model.display_name}
             </Link>
             <span className="mx-gutter-xs">·</span>
