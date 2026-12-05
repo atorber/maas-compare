@@ -436,6 +436,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
       modalities: parseJsonArray(m.modalities),
       aliases: parseJsonArray(m.aliases),
       provider_aliases: providerAliases.get(Number(m.id)) ?? [],
+      owner_org_id: num(m.owner_org_id),
       active_offers: activeOffers.get(Number(m.id)) ?? 0,
     }));
 

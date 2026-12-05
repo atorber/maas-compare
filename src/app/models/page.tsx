@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import { ModelCatalog } from '@/components/ModelCatalog';
-import { MODELS, OFFERS } from '@/lib/data';
+import { ModelCatalog, type CatalogModel } from '@/components/ModelCatalog';
+import { MODELS, OFFERS, ORGANIZATIONS, type Offer } from '@/lib/data';
+import { toCnyMicro } from '@/lib/pricing';
 
 export const metadata: Metadata = {
   title: '模型目录 - MaaS 比价',
@@ -8,15 +9,37 @@ export const metadata: Metadata = {
 };
 
 export default function ModelsPage() {
-  const providersByModel = new Map<number, Set<number>>();
+  const offersByModel = new Map<number, Offer[]>();
   for (const offer of OFFERS) {
-    if (offer.status !== 'active') continue;
-    const providers = providersByModel.get(offer.model.id) ?? new Set<number>();
-    providers.add(offer.provider.id);
-    providersByModel.set(offer.model.id, providers);
+    const offers = offersByModel.get(offer.model.id) ?? [];
+    offers.push(offer);
+    offersByModel.set(offer.model.id, offers);
   }
-  const models = MODELS.map((model) => ({ ...model, providerCount: providersByModel.get(model.id)?.size ?? 0 }))
-    .sort((a, b) => b.providerCount - a.providerCount || a.display_name.localeCompare(b.display_name, 'zh-CN'));
+  const organizations = new Map(ORGANIZATIONS.map((org) => [org.id, org]));
+  const models: CatalogModel[] = MODELS.map((model) => {
+    const offers = offersByModel.get(model.id) ?? [];
+    const owner = model.owner_org_id != null ? organizations.get(model.owner_org_id) : undefined;
+    return {
+      ...model,
+      owner: owner?.name ?? null,
+      family: owner ? FAMILY_NAMES[owner.seed_key] ?? owner.name : null,
+      providerNames: [...new Set(offers.map((offer) => offer.provider.name))],
+      activeOffers: offers.filter((offer) => offer.status === 'active').map((offer) => {
+        const prices = offer.pricing_rules.flatMap((rule) => {
+          if (rule.billing_mode !== 'on_demand' && rule.billing_mode !== 'tiered') return [];
+          const value = toCnyMicro(rule.input_price_micro, rule);
+          return value == null ? [] : [value];
+        });
+        return { providerId: offer.provider.id, direct: offer.direct_connect_cn === 1, invoice: offer.invoice_support === 1, inputMicro: prices.length ? Math.min(...prices) : null };
+      }),
+    };
+  });
 
   return <ModelCatalog models={models} />;
 }
+
+const FAMILY_NAMES: Record<string, string> = {
+  'org:deepseek': 'DeepSeek', 'org:zhipu': 'GLM', 'org:aliyun-bailian': 'Qwen',
+  'org:moonshot': 'Kimi', 'org:volcengine-ark': '豆包 Seed', 'org:minimax': 'MiniMax',
+  'org:baidu-qianfan': 'ERNIE', 'org:tencent': '混元', 'org:stepfun': 'Step', 'org:spark': '星火',
+};

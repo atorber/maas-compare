@@ -187,6 +187,7 @@ export interface ModelIndexItem {
   modalities: string[];
   aliases: string[];
   provider_aliases: string[];
+  owner_org_id: number | null;
   active_offers: number;
 }
 
