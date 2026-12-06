@@ -3,7 +3,7 @@
   "currency": "CNY",
   "personal": {
     "source": "https://cloud.baidu.com/doc/qianfan/s/Dmrabu8b6",
-    "verified_at": "2026-12-06T16:33:18.424Z",
+    "verified_at": "2026-12-06T21:05:52.364Z",
     "note": "Token 与积分是两种计费模式，不能相加或视为同时发放。",
     "plans": [
       {
@@ -40,7 +40,7 @@
   },
   "enterprise": {
     "source": "https://cloud.baidu.com/doc/qianfan/s/ymq8wwch2",
-    "verified_at": "2026-12-06T16:33:18.424Z",
+    "verified_at": "2026-12-06T21:05:52.364Z",
     "note": "活动价及赠送积分为页面所列活动口径，不代表长期适用。共享包独立于席位。",
     "seats": [
       {
