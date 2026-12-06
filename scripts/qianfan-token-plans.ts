@@ -14,7 +14,7 @@ function rowsAt(page: string, id: string, header: string[], minimum: number) {
   const tables = [...page.slice(start, next?.index).matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
   if (tables.length !== 1) throw new Error(`章节表格数量异常：${id}`);
   const [actual, ...rows] = buildGrid(tables[0][1]).grid;
-  if (JSON.stringify(actual) !== JSON.stringify(header) || rows.length < minimum || rows.some((row) => row.length !== header.length)) {
+  if (JSON.stringify(actual) !== JSON.stringify(header) || rows.length < minimum || rows.some((row) => row.length !== header.length || header.some((_, column) => row[column] == null))) {
     throw new Error(`表头或档位数量异常：${id}`);
   }
   return rows;
@@ -50,7 +50,9 @@ export function parseQianfanPersonal(page: string, minimum = 1) {
 export function parseQianfanEnterprise(page: string, minimumSeats = 1, minimumPacks = 1) {
   const seats = unique(rowsAt(page, '席位定价', ['席位类型', '月度额度（单位：积分）', '原价（元/月）', '活动价（元/月）', '适用场景'], minimumSeats)
     .map(([name, points, price, promo]) => {
-      const [base, bonus] = points.split(/\s*\+\s*赠送\s*/);
+      const parts = points.split(/\s*\+\s*赠送\s*/);
+      if (parts.length > 2) throw new Error(`席位积分格式异常：${points}`);
+      const [base, bonus] = parts;
       return { name, monthly_fee_micro: fee(price), advertised_promo_monthly_fee_micro: empty(promo) ? null : fee(promo), monthly_points: amount(base), advertised_bonus_points: bonus == null ? null : amount(bonus) };
     }));
   const shared_point_packs = unique(rowsAt(page, '共享积分包定价', ['类型', '规格', '额度（积分）', '原价（元/月）'], minimumPacks)
