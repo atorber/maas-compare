@@ -2,7 +2,7 @@
 
 - **provider_org**: `org:baidu-qianfan`
 - **source**: `src:baidu-model-pricing`（价格，已启用 `qianfan_pricing`）、`src:baidu-model-catalog`（模型列表元数据）
-- **自动采集状态**: 已启用 `src:baidu-model-pricing`（`qianfan_pricing` 适配器）；Token Plan 与模型列表仅作独立核验，未接入 `collect`
+- **自动采集状态**: `collect` 同时刷新在线模型刊例价和个人／企业 Token Plan。模型列表仍独立核验。
 - **最近核验日期**: `2026-12-06`
 
 ## 数据源总览
@@ -11,8 +11,8 @@
 | --- | --- | --- | --- | --- |
 | 模型价格 | https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya | HTTP GET（`qianfan_pricing`） | 是（`src:baidu-model-pricing`） | 仅更新已匹配规则的在线刊例价 |
 | 模型列表 | https://cloud.baidu.com/doc/qianfan/s/rmh4stp0j | HTTP GET（HTML 表） | 否（`src:baidu-model-catalog`） | 仅核对接入点 ID、能力与流控 |
-| Token Plan 个人版 | https://cloud.baidu.com/doc/qianfan/s/Dmrabu8b6 | HTTP GET（HTML 表） | 否 | 厂商级订阅快照存 `data/qianfan-token-plans.json` |
-| Token Plan 企业版 | https://cloud.baidu.com/doc/qianfan/s/ymq8wwch2 | HTTP GET（HTML 表） | 否 | 含席位定价与共享积分包 |
+| Token Plan 个人版 | https://cloud.baidu.com/doc/qianfan/s/Dmrabu8b6 | HTTP GET（HTML 表） | 由 `collect` 调用套餐采集器 | 厂商级订阅快照存 `data/qianfan-token-plans.json` |
+| Token Plan 企业版 | https://cloud.baidu.com/doc/qianfan/s/ymq8wwch2 | HTTP GET（HTML 表） | 由 `collect` 调用套餐采集器 | 含席位定价与共享积分包 |
 
 ## Token Plan（个人版 / 企业版）
 
@@ -28,7 +28,7 @@
 
 2. 个人版按表格采集各档月费、Token 额度与积分额度；两种额度是不同计费模式，不能相加或视为同时发放。换算 `万` / `亿` 为整数 Token，`——` 为 `null`。实测主表有 5 档，即使「套餐说明」当时只列 4 档；例如 Mini 为 `9.9 元/月`、`1000万 Token`、`1400 积分`，Standard 为 `100 元/月`、Token 额度 `null`、`22000 积分`。不要用 `4.9 元` 的 Mini 特惠覆盖月费。
 3. 企业版按席位保留原价、活动价、基础积分及赠送积分，分别记录；如轻享版 `198 / 149 元/月`、`20,000 + 赠送5,000`，不能把活动价当长期价，或把赠送算入基础额度。共享积分包另列，不当作席位费；表头在 `<td>` 中，`类型`列有 `rowspan="3"`，先展平再按`规格`区分三档。去掉数字中的千位逗号，金额以 `Decimal` 等十进制算法乘 `1,000,000` 转整数微单位，积分和 Token 保持各自原始单位。
-4. 本次取到 **5 个个人档位、4 个企业席位档位、3 个共享积分包**，仅作为本次结构核验的参考，不是永久行数。若后续需入库，按版本独立保存来源 URL 和实际核验的 UTC 时间。固定订阅月费使用订阅口径（`billing_mode: "subscription"`、`plan_monthly_fee_micro`），不能写入模型的 `input_price_micro` 等按量单价；积分抵扣示例也不等于固定换算率。现有 `collect` 不自动更新月费、积分/Token 额度或共享积分包；仅验证过独立只读取数，不能直接把这两个页面作为模型价格源启用。
+4. 启用 `src:baidu-model-pricing` 后，`npm run collect` 会独立核验个人版和企业版，成功后更新对应快照和 `verified_at`。结构异常或档位少于上次时保留该版本的上一份数据；官方确认撤档后，再人工调整基线。实测 **5 个个人档位、4 个企业席位档位、3 个共享积分包**。GitHub Actions 提交该快照并触发站点构建，`/tokenplan/` 直接展示厂商级套餐。
 
 ## 模型列表（模型元数据，不含价格）
 
@@ -46,7 +46,7 @@
 - 先按 HTML 行组还原 `rowspan`，不得让不完整的合并单元格跨到下一个模型。用「版本名称」对照模型列表的「版本」或接入点 ID，只做明确的格式清理（如末尾多余的 `）`），不按同系列名称串价。同一版本在多个类别出现时，只合并已核实一致的报价。
 - 用「子项」区分输入、输出、缓存命中及峰谷或输入区间，用「在线推理」取在线价；`元/千tokens` 先乘 1000 转成 `元/百万 tokens`，再乘 1,000,000 转成整数微单位。活动价与原价并列时取原价作为长期比价基准；没有明确对应价格的字段留空。按页、按张、按次的报价不进入 Token 单价。
 - 实测 DeepSeek 部分版本缺少空闲输入价，不能只根据空闲输出价推导统一折扣；峰价可入库，空闲输出价备注。标注期限已过或无法确认仍有效的缓存报价不写为现价。区间有歧义的档位不要猜。
-- `qianfan_pricing` 已加入现有 Worker 定时流程。仅更新已匹配到现有千帆规则的在线刊例价；章节缺失、同版本报价冲突或匹配事实不足时整源不写入。新增模型、流控、空闲时段细则和 Token Plan 不随该任务更新，仍需独立核验。个人套餐、企业席位和共享积分包单独保存在 `data/qianfan-token-plans.json`，不挂到任一模型或混入比价单价；该快照尚未接入站点页面。
+- `qianfan_pricing` 仅更新已匹配到现有千帆规则的在线刊例价；章节缺失、同版本报价冲突或匹配事实不足时整源不写入。新增模型、流控及空闲时段细则仍需独立核验。Token Plan 由同一入口另行采集并独立保存。
 
 ## 已知边界与注意事项
 

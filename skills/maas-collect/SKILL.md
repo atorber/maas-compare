@@ -13,7 +13,7 @@ description: 统一调度并路由各 MaaS 厂商子文档（providers/*.md）�
 skills/maas-collect/providers/*.md  ← 各供应商取数规范（页面校验、表头、地域与口径边界）
 data/worker/sources.json            ← 每个来源的抓取配置（url、表头别名、enabled 开关）
 data/seed.json                      ← 唯一事实源：机构 / 模型 / 报价 / 计价规则
-scripts/collect.ts                  ← 采集入口：读配置 → 抓取 → 提取 → 熔断 → 幂等写 → 回写三个 JSON
+scripts/collect.ts                  ← 采集入口：读配置 → 抓取 → 提取 → 熔断 → 回写价格及套餐快照
 SQLite(构建期)                      ← reset → migrate → import → export → check
 ```
 
@@ -53,7 +53,7 @@ SQLite(构建期)                      ← reset → migrate → import → expo
 3. **手动抓取核验**：用 `fetch` / HTTP GET 检查目标页面（JS 渲染页需标记 `render: true` 并使用 Playwright），从表格读取模型名、输入价、输出价、缓存命中价并按微单位（`元 × 1,000,000`）换算；如实测结构变化，先更新对应 `providers/<slug>.md`。
 4. **更新 `sources.json`**：核准某厂商表头或 JSON 路径（`list_path` + `fields` / `spec_fields`）后，再调整 `data/worker/sources.json` 并设 `enabled: true`。
 5. **重建 SQLite 并跑采集**：跑采集前先按需同步本地库（`npm run db:reset && npm run db:migrate && npm run db:import`），再运行 `npm run collect`（= `tsx scripts/collect.ts`）。输出逐来源 `✓`/`✗` 状态、事实数、变更明细（`offer_seed_key.field: old → new`）。熔断规则：事实数 < `min_facts`（默认 6，可按源调）或骤降超过 `shrink_tolerance`（默认 0.7）→ 该来源标 `stale`、**不写任何数据**。
-6. **回写结果**：`collect` 自动回写 `data/seed.json`（价格 + `verified_at` + `verified_by: "auto"`）、`data/history/change_events.json`（`review_status: "auto_detected"`）、`data/worker/state.json`。内容不变时不写入（无空 diff）。
+6. **回写结果**：`collect` 自动回写 `data/seed.json`（价格 + `verified_at` + `verified_by: "auto"`）、`data/history/change_events.json`（`review_status: "auto_detected"`）、`data/worker/state.json`。启用百度千帆价格源时，还独立刷新 `data/qianfan-token-plans.json`，供 `/tokenplan/` 展示。即使套餐金额和额度未变，成功核验也会更新对应版本的 `verified_at`。
 7. **手动修正价格**（跳过自动抓取时）：直接编辑 `data/seed.json` 中对应 `rule:*` 的 `input_price_micro` / `output_price_micro` / `cache_hit_input_micro`，同时更新 `verified_at` 为当前 UTC 时间（如 `2026-12-07T00:00:00Z`）。
 8. **验证并上线**：`npm run pipeline` → `npm run test:worker` → `npm run typecheck` → `npm run build` → `git add` → `git commit` → `git push origin main`。GitHub Actions 自动部署（`deploy.yml`），2–3 分钟后线上生效（https://atorber.github.io/maas-compare/）。
 9. **定时采集**：`.github/workflows/collect.yml` 已配置每天 01:00 / 13:00 UTC 自动重建 SQLite 并跑 `npm run collect`，有变更时自动提交并触发部署。
