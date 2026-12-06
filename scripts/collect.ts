@@ -13,6 +13,7 @@ import {
 } from '../src/db/export';
 import type { SeedFile } from '../src/db/seed';
 import { collectQianfanTokenPlans } from './qianfan-token-plans';
+import { collectTencentTokenPlans } from './tencent-token-plans';
 
 /**
  * GitHub Actions 定时调用的采集入口：
@@ -47,14 +48,21 @@ const changed = {
 console.log(`回写：seed.json ${changed.seed ? '已更新' : '无变化'}，history ${changed.history ? '已更新' : '无变化'}，worker/state.json ${changed.workerState ? '已更新' : '无变化'}`);
 db.close();
 
-const planOk = enabled.some((config) => config.source === 'src:baidu-model-pricing')
+const qianfanPlanOk = enabled.some((config) => config.source === 'src:baidu-model-pricing')
   ? await collectQianfanTokenPlans().catch((error: unknown) => {
       console.warn('千帆 Token Plan 快照采集失败', error);
       return false;
     })
   : false;
 
-if (!anyOk && !planOk) {
+const tencentPlanOk = enabled.some((config) => config.source === 'src:tencent-pricing')
+  ? await collectTencentTokenPlans().catch((error: unknown) => {
+      console.warn('腾讯 Token Plan 快照采集失败', error);
+      return false;
+    })
+  : false;
+
+if (!anyOk && !qianfanPlanOk && !tencentPlanOk) {
   console.error('所有来源均失败，请检查 data/worker/sources.json 与网络');
   process.exit(1);
 }

@@ -9,6 +9,7 @@ import { cnyToDisplay, convertMicro, currencySymbol } from '@/lib/money';
 import { Card, NullText, OfferLink, OrgTypeTag, ProviderLink, SourceLink } from './ui';
 import { IconInfo } from './icons';
 import qianfan from '../../data/qianfan-token-plans.json';
+import tencent from '../../data/tencent-token-plans.json';
 
 const DEPLOYMENT_LABEL = { public_api: '公有 API', hybrid: '混合部署', private: '私有化部署' } as const;
 
@@ -49,6 +50,33 @@ export function TokenPlanPage() {
     },
   ];
   const qianfanCount = qianfanTables.reduce((total, table) => total + table.rows.length, 0);
+  const tencentTables = [
+    {
+      title: '个人版 · 通用 Token Plan',
+      source: tencent.personal,
+      headers: ['套餐', '月费', '月度积分'],
+      rows: tencent.personal.general_plans.map((plan) => [plan.name, fee(plan.monthly_fee_micro / 1_000_000), quantity(plan.monthly_points)]),
+    },
+    {
+      title: '个人版 · Hy Token Plan',
+      source: tencent.personal,
+      headers: ['套餐', '月费', '月度积分'],
+      rows: tencent.personal.hy_plans.map((plan) => [plan.name, fee(plan.monthly_fee_micro / 1_000_000), quantity(plan.monthly_points)]),
+    },
+    {
+      title: '企业版 · 专业套餐（积分池）',
+      source: tencent.enterprise.pro,
+      headers: ['规格', '月费', '月度积分'],
+      rows: tencent.enterprise.pro.plans.map((plan) => [plan.name, fee(plan.monthly_fee_micro / 1_000_000), quantity(plan.monthly_points)]),
+    },
+    {
+      title: '企业版 · 轻享套餐（Token 池 · Auto）',
+      source: tencent.enterprise.lite,
+      headers: ['规格', '地域', '月费', '月度 Token'],
+      rows: tencent.enterprise.lite.plans.map((plan) => [plan.name, plan.region, fee(plan.monthly_fee_micro / 1_000_000), quantity(plan.monthly_tokens)]),
+    },
+  ];
+  const tencentCount = tencentTables.reduce((total, table) => total + table.rows.length, 0);
 
   return (
     <div className="flex flex-col gap-gutter-lg">
@@ -56,7 +84,7 @@ export function TokenPlanPage() {
         <div className="flex flex-col gap-gutter-xs">
           <div className="flex flex-wrap items-center gap-gutter-sm">
             <h1 className="font-headline text-headline-lg text-ink">Token Plan 订阅套餐</h1>
-            <span className="badge badge-neutral">{plans.length + qianfanCount} 个套餐</span>
+            <span className="badge badge-neutral">{plans.length + qianfanCount + tencentCount} 个套餐</span>
           </div>
           <p className="text-body-sm text-on-surface-variant">
             汇总各厂商以「订阅 / 套餐」方式售卖的 Token 额度，展示月费、套餐内单价、夜间与包年折扣、超额计费方式。
@@ -159,6 +187,34 @@ export function TokenPlanPage() {
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md">
               <h3 className="font-medium text-ink">{table.title}</h3>
               <SourceLink url={table.source.source} publisher="百度千帆" verifiedAt={table.source.verified_at} />
+            </div>
+            <p className="px-gutter-md pb-gutter-sm text-body-sm text-on-surface-variant">{table.source.note}</p>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-body-md" aria-label={table.title}>
+                <thead className="border-y border-line bg-surface-low">
+                  <tr>{table.headers.map((label) => <th key={label} scope="col" className={TH}>{label}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {table.rows.map(([name, ...values]) => (
+                    <tr key={String(name)}>
+                      <th scope="row" className={`${TD} text-left font-medium whitespace-nowrap`}>{name}</th>
+                      {values.map((value, column) => <td key={table.headers[column + 1]} className={`${TD} whitespace-nowrap`}>{value}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        ))}
+      </section>
+
+      <section className="flex flex-col gap-gutter-md" aria-labelledby="tencent-token-plan">
+        <h2 id="tencent-token-plan" className="font-headline text-headline-md text-ink">腾讯云 TokenHub Token Plan</h2>
+        {tencentTables.map((table) => (
+          <Card key={table.title}>
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md">
+              <h3 className="font-medium text-ink">{table.title}</h3>
+              <SourceLink url={table.source.source} publisher="腾讯云 TokenHub" verifiedAt={table.source.verified_at} />
             </div>
             <p className="px-gutter-md pb-gutter-sm text-body-sm text-on-surface-variant">{table.source.note}</p>
             <div className="overflow-x-auto">

@@ -35,7 +35,7 @@ SQLite(构建期)                      ← reset → migrate → import → expo
 | 供应商 | `provider_org` | 主价格源 (`source`) | 适配器 / 状态 | 已核验范围 | 子文档 |
 | --- | --- | --- | --- | --- | --- |
 | 百度千帆 | `org:baidu-qianfan` | `src:baidu-model-pricing` | `qianfan_pricing` / 已启用 | 模型价格、模型列表、Token Plan（个人/企业） | [providers/baidu-qianfan.md](providers/baidu-qianfan.md) |
-| 腾讯 TokenHub | `org:tencent` | `src:tencent-pricing` | `html_table` / 已启用 | 模型价格（广州）、模型列表、Token Plan（个人/企业） | [providers/tencent-tokenhub.md](providers/tencent-tokenhub.md) |
+| 腾讯 TokenHub | `org:tencent` | `src:tencent-pricing` | `tencent_pricing` / 已启用 | 模型价格（广州按量含峰谷/阶梯/多 ID）、模型列表、Token Plan（个人/企业） | [providers/tencent-tokenhub.md](providers/tencent-tokenhub.md) |
 | 阿里云百炼 | `org:aliyun-bailian` | `src:aliyun-pricing` | `html_table`（含 `tier_column`） / 已启用 | 模型价格（Worker 配置已核验） | [providers/aliyun-bailian.md](providers/aliyun-bailian.md) |
 | DeepSeek | `org:deepseek` | `src:deepseek-pricing` | `html_table`（转置表） / 已启用 | 模型价格（Worker 配置已核验） | [providers/deepseek.md](providers/deepseek.md) |
 | 火山方舟 | `org:volcengine-ark` | `src:volcengine-pricing` | `markdown_table` / 已启用 | 模型价格（Worker 配置已核验） | [providers/volcengine-ark.md](providers/volcengine-ark.md) |
@@ -53,7 +53,7 @@ SQLite(构建期)                      ← reset → migrate → import → expo
 3. **手动抓取核验**：用 `fetch` / HTTP GET 检查目标页面（JS 渲染页需标记 `render: true` 并使用 Playwright），从表格读取模型名、输入价、输出价、缓存命中价并按微单位（`元 × 1,000,000`）换算；如实测结构变化，先更新对应 `providers/<slug>.md`。
 4. **更新 `sources.json`**：核准某厂商表头或 JSON 路径（`list_path` + `fields` / `spec_fields`）后，再调整 `data/worker/sources.json` 并设 `enabled: true`。
 5. **重建 SQLite 并跑采集**：跑采集前先按需同步本地库（`npm run db:reset && npm run db:migrate && npm run db:import`），再运行 `npm run collect`（= `tsx scripts/collect.ts`）。输出逐来源 `✓`/`✗` 状态、事实数、变更明细（`offer_seed_key.field: old → new`）。熔断规则：事实数 < `min_facts`（默认 6，可按源调）或骤降超过 `shrink_tolerance`（默认 0.7）→ 该来源标 `stale`、**不写任何数据**。
-6. **回写结果**：`collect` 自动回写 `data/seed.json`（价格 + `verified_at` + `verified_by: "auto"`）、`data/history/change_events.json`（`review_status: "auto_detected"`）、`data/worker/state.json`。启用百度千帆价格源时，还独立刷新 `data/qianfan-token-plans.json`，供 `/tokenplan/` 展示。即使套餐金额和额度未变，成功核验也会更新对应版本的 `verified_at`。
+6. **回写结果**：`collect` 自动回写 `data/seed.json`（价格 + `verified_at` + `verified_by: "auto"`）、`data/history/change_events.json`（`review_status: "auto_detected"`）、`data/worker/state.json`。启用百度千帆或腾讯 TokenHub 价格源时，还会分别独立刷新 `data/qianfan-token-plans.json` 与 `data/tencent-token-plans.json`，供 `/tokenplan/` 展示。即使套餐金额和额度未变，成功核验也会更新对应版本的 `verified_at`。
 7. **手动修正价格**（跳过自动抓取时）：直接编辑 `data/seed.json` 中对应 `rule:*` 的 `input_price_micro` / `output_price_micro` / `cache_hit_input_micro`，同时更新 `verified_at` 为当前 UTC 时间（如 `2026-12-07T00:00:00Z`）。
 8. **验证并上线**：`npm run pipeline` → `npm run test:worker` → `npm run typecheck` → `npm run build` → `git add` → `git commit` → `git push origin main`。GitHub Actions 自动部署（`deploy.yml`），2–3 分钟后线上生效（https://atorber.github.io/maas-compare/）。
 9. **定时采集**：`.github/workflows/collect.yml` 已配置每天 01:00 / 13:00 UTC 自动重建 SQLite 并跑 `npm run collect`，有变更时自动提交并触发部署。

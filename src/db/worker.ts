@@ -14,7 +14,7 @@ import type { MicroField, WorkerStateEntry } from './seed';
  *   - 新值为 NULL 时写入 NULL（页面显示"未核实"），不沿用旧值。
  */
 
-export type SourceAdapter = 'html_table' | 'markdown_table' | 'json' | 'embedded_json' | 'qianfan_pricing';
+export type SourceAdapter = 'html_table' | 'markdown_table' | 'json' | 'embedded_json' | 'qianfan_pricing' | 'tencent_pricing';
 export type FactField = MicroField | 'model';
 export type CellKind = 'multiplier' | 'percent';
 
@@ -441,10 +441,103 @@ function extractQianfanFacts(text: string): Fact[] {
   return [...facts.values()];
 }
 
+function sliceHeadingSection(html: string, level: number, title: string): string {
+  const headings = [...html.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
+  const matches = headings.filter((h) => Number(h[1]) === level && stripTags(h[2]) === title);
+  if (matches.length !== 1) throw new Error(`腾讯报价章节缺失或重复：H${level} ${title}`);
+  const match = matches[0];
+  const start = (match.index ?? 0) + match[0].length;
+  const next = headings.find((h) => (h.index ?? 0) >= start && Number(h[1]) <= level);
+  return html.slice(start, next?.index);
+}
+
+const TENCENT_PRICING_HEADERS = [
+  '模型名称',
+  'model（调用参数）',
+  '条件（token）',
+  '峰谷计费',
+  '推理输入（元/百万tokens）',
+  '推理输出（元/百万tokens）',
+  '缓存命中（元/百万tokens）',
+  '缓存写入-5min（元/百万tokens）',
+  '缓存写入-1h（元/百万tokens）',
+];
+
+/** 腾讯云 TokenHub 模型价格（广州地域语言模型按量主表）：含多调用 ID、峰谷时段与长度阶梯。 */
+function extractTencentFacts(text: string): Fact[] {
+  const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(text);
+  if (!h1 || stripTags(h1[1]) !== '模型价格') throw new Error('腾讯报价页面标题不符');
+  const onlineSection = sliceHeadingSection(text, 2, '在线推理场景');
+  const langSection = sliceHeadingSection(onlineSection, 3, '语言模型');
+  const onDemandSection = sliceHeadingSection(langSection, 4, '按 Token 计费（后付费）');
+  const tables = [...onDemandSection.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
+  if (!tables.length) throw new Error('腾讯报价缺少广州主表');
+  const { grid } = buildGrid(tables[0][1]);
+  if (grid.length < 2) throw new Error('腾讯报价主表数据为空');
+  const [header, ...rows] = grid;
+  const normHeader = header.map((cell) => normCell(cell).toLowerCase());
+  if (JSON.stringify(normHeader) !== JSON.stringify(TENCENT_PRICING_HEADERS)) {
+    throw new Error(`腾讯报价表头变更：${header.join(' | ')}`);
+  }
+
+  const facts = new Map<string, Fact>();
+  const priceCols: ReadonlyArray<readonly [number, MicroField]> = [
+    [4, 'input_price_micro'],
+    [5, 'output_price_micro'],
+    [6, 'cache_hit_input_micro'],
+  ];
+  let carriedModel = '';
+  for (const row of rows) {
+    if (row.length !== header.length || row.some((cell) => cell == null)) {
+      throw new Error('腾讯报价行列数异常');
+    }
+    const modelCell = row[1].trim() || carriedModel;
+    if (!modelCell) continue;
+    carriedModel = modelCell;
+
+    const peakCell = normCell(row[3]);
+    let billingMode: Fact['billingMode'];
+    if (peakCell === '空闲时段') continue;
+    else if (peakCell === '高峰时段') billingMode = 'peak_offpeak';
+    else if (isExplicitEmpty(peakCell)) billingMode = 'on_demand';
+    else throw new Error(`腾讯峰谷计费列无法识别：${row[3]}`);
+
+    let tierMin: number | null = null;
+    let tierMax: number | null = null;
+    if (!isExplicitEmpty(row[2])) {
+      const range = parseTierRange(row[2]);
+      if (!range) throw new Error(`腾讯阶梯条件无法识别：${row[2]}`);
+      tierMin = range.min;
+      tierMax = range.max;
+      if (billingMode === 'on_demand') billingMode = 'tiered';
+    }
+
+    const modelIds = modelCell.split(/\s+/).filter(Boolean);
+    for (const [colIdx, field] of priceCols) {
+      const cell = row[colIdx];
+      const valueMicro = parseCellMicro(cell);
+      if (valueMicro == null && !isExplicitEmpty(cell)) {
+        throw new Error(`腾讯模型价格无法识别：${modelCell} ${cell}`);
+      }
+      for (const id of modelIds) {
+        const modelText = id.toLowerCase();
+        const key = JSON.stringify([modelText, field, billingMode, tierMin, tierMax]);
+        const previous = facts.get(key);
+        if (previous && previous.valueMicro !== valueMicro) {
+          throw new Error(`腾讯同模型报价不一致：${id} ${field}`);
+        }
+        facts.set(key, { modelText, field, billingMode, tierMin, tierMax, valueMicro });
+      }
+    }
+  }
+  return [...facts.values()];
+}
+
 /** 从页面/接口文本中提取事实（不访问数据库）。 */
 export function extractFacts(cfg: WorkerSourceConfig, text: string): Fact[] {
   const facts: Fact[] = [];
   if (cfg.adapter === 'qianfan_pricing') return extractQianfanFacts(text);
+  if (cfg.adapter === 'tencent_pricing') return extractTencentFacts(text);
   if (cfg.adapter === 'embedded_json') {
     // Next.js RSC flight：价格嵌在多个 self.__next_f.push([1,"…"]) 字符串里，先拼接并反转义，再按括号匹配取出目标数组
     const re = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g;
@@ -679,6 +772,8 @@ export function parseTierRange(cell: string): { min: number; max: number | null 
   if (m) { const min = tok(m[1]), max = tok(m[2]); return min != null && max != null ? { min, max } : null; }
   m = /^>(\d+(?:\.\d+)?(?:k|m)?)$/.exec(s);
   if (m) { const min = tok(m[1]); return min != null ? { min, max: null } : null; }
+  m = /^(?:[^0-9<≤>-]*)(\d+(?:\.\d+)?(?:k|m)?)\+$/.exec(s);
+  if (m) { const min = tok(m[1]); return min != null ? { min, max: null } : null; }
   return null;
 }
 
@@ -705,7 +800,7 @@ function resolveFacts(db: DB, cfg: WorkerSourceConfig, facts: Fact[]): { resolve
     if (seen.has(key)) continue;
     const cand = byModel.get(f.modelText.trim().toLowerCase()) ?? [];
     const row = cand.find((r) => {
-      if (cfg.adapter === 'qianfan_pricing' && r.source_key !== cfg.source) return false;
+      if ((cfg.adapter === 'qianfan_pricing' || cfg.adapter === 'tencent_pricing') && r.source_key !== cfg.source) return false;
       if (tMin == null) return r.billing_mode === (f.billingMode ?? mode);
       return r.billing_mode === 'tiered' && r.tier_min === tMin && (!f.billingMode || r.tier_max === f.tierMax);
     });
@@ -745,7 +840,7 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
       throw new Error(`事实数骤降：${facts.length} < ${Math.floor(src.last_fact_count * src.shrink_tolerance)}（上次 ${src.last_fact_count} × ${src.shrink_tolerance}）`);
     }
     const { resolved, unresolved } = resolveFacts(db, cfg, facts);
-    if (cfg.adapter === 'qianfan_pricing' && resolved.length < src.min_facts) throw new Error(`千帆匹配报价数 ${resolved.length} 低于 minFacts ${src.min_facts}，本次不写入`);
+    if ((cfg.adapter === 'qianfan_pricing' || cfg.adapter === 'tencent_pricing') && resolved.length < src.min_facts) throw new Error(`${cfg.source} 匹配报价数 ${resolved.length} 低于 minFacts ${src.min_facts}，本次不写入`);
     if (unresolved) console.warn(`[${cfg.source}] ${unresolved} 条事实未匹配到 offer`);
 
     const ts = now();

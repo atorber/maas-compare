@@ -90,30 +90,9 @@
   {
     "source": "src:tencent-pricing",
     "provider_org": "org:tencent",
-    "adapter": "html_table",
+    "adapter": "tencent_pricing",
     "url": "https://cloud.tencent.com/document/product/1823/130055",
-    "enabled": true,
-    "header_rows": 1,
-    "table_index": 0,
-    "model_carry": true,
-    "skip_rows_where": {
-      "column": "峰谷计费",
-      "contains": "空闲时段"
-    },
-    "columns": {
-      "model": [
-        "model（调用参数）"
-      ],
-      "input_price_micro": [
-        "推理输入"
-      ],
-      "output_price_micro": [
-        "推理输出"
-      ],
-      "cache_hit_input_micro": [
-        "缓存命中"
-      ]
-    }
+    "enabled": true
   },
   {
     "source": "src:gongji-pricing",

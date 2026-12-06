@@ -6,6 +6,7 @@ import { openDb, type DB } from '../src/db/index';
 import { runMigrations } from '../src/db/migrate';
 import { importSeed, type SeedFile } from '../src/db/seed';
 import { extractFacts, isExplicitEmpty, parseCellMicro, parsePlainNumber, parseTierRange, processSource, runWorker, type Fetcher, type WorkerSourceConfig } from '../src/db/worker';
+import { parseTencentEnterpriseLite, parseTencentEnterprisePro, parseTencentPersonal } from './tencent-token-plans';
 
 /**
  * Worker 行为验证（全部使用注入的 mock fetcher，不访问网络）：
@@ -274,6 +275,7 @@ console.log('✓ markdown_table 适配器 + section 过滤');
 assert.deepEqual(parseTierRange('0<Token≤256K'), { min: 0, max: 256_000 });
 assert.deepEqual(parseTierRange('256K<Token≤1M'), { min: 256_000, max: 1_000_000 });
 assert.deepEqual(parseTierRange('输入长度 (0, 512k]'), { min: 0, max: 512_000 });
+assert.deepEqual(parseTierRange('输入长度 512k+'), { min: 512_000, max: null });
 assert.deepEqual(parseTierRange('0-32K'), { min: 0, max: 32_000 });
 assert.deepEqual(parseTierRange('>1M'), { min: 1_000_000, max: null });
 assert.equal(parseTierRange('原价 6 元'), null);
@@ -339,6 +341,86 @@ assert.deepEqual(extractFacts(qianfanCfg, qianfanPage()).map((f) => [f.modelText
 assert.throws(() => extractFacts(qianfanCfg, qianfanPage(qianfanRows.replace('原价：0.002', '原价：0.003'))), /同版本报价不一致/);
 assert.throws(() => extractFacts(qianfanCfg, qianfanTable('按量后付费', qianfanRows)), /缺少章节/);
 console.log('✓ 千帆纵向报价：原价、峰谷、阶梯、跨表去重和改版熔断');
+
+const tencentCfg: WorkerSourceConfig = { ...cfg, adapter: 'tencent_pricing' };
+const tencentHeader = `<tr><td>模型名称</td><td>model（调用参数）</td><td>条件 （token）</td><td>峰谷计费</td><td>推理输入 （元/百万 tokens）</td><td>推理输出 （元/百万 tokens）</td><td>缓存命中 （元/百万 tokens）</td><td>缓存写入-5min（元/百万 tokens）</td><td>缓存写入-1h（元/百万 tokens）</td></tr>`;
+const tencentPage = (rows: string) => `<h1>模型价格</h1><h2>在线推理场景</h2><h3>语言模型</h3><h4>按 Token 计费（后付费）</h4><table>${tencentHeader}${rows}</table>`;
+const tencentRows = `<tr><td>Hy4</td><td>hy4</td><td>-</td><td>-</td><td>6</td><td>18</td><td>0.3</td><td>-</td><td>-</td></tr>
+<tr><td>Hy-MT3-Pro</td><td>hy-mt3-pro hy-mt2-pro</td><td>-</td><td>-</td><td>0.5</td><td>2</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td>DeepSeek-V4.1-Flash</td><td>deepseek-v4.1-flash</td><td>-</td><td>空闲时段</td><td>1</td><td>4</td><td>0.02</td><td>-</td><td>-</td></tr>
+<tr><td>DeepSeek-V4.1-Flash</td><td>deepseek-v4.1-flash</td><td>-</td><td>高峰时段</td><td>2</td><td>8</td><td>0.04</td><td>-</td><td>-</td></tr>
+<tr><td>MiniMax-M3</td><td>minimax-m3</td><td>输入长度（0, 512k]</td><td>-</td><td>2.1</td><td>8.4</td><td>0.42</td><td>-</td><td>-</td></tr>
+<tr><td>MiniMax-M3</td><td>minimax-m3</td><td>输入长度 512k+</td><td>-</td><td>4.2</td><td>16.8</td><td>0.84</td><td>-</td><td>-</td></tr>`;
+assert.deepEqual(
+  extractFacts(tencentCfg, tencentPage(tencentRows)).map((f) => [f.modelText, f.field, f.billingMode, f.valueMicro, f.tierMin, f.tierMax]),
+  [
+    ['hy4', 'input_price_micro', 'on_demand', 6000000, null, null],
+    ['hy4', 'output_price_micro', 'on_demand', 18000000, null, null],
+    ['hy4', 'cache_hit_input_micro', 'on_demand', 300000, null, null],
+    ['hy-mt3-pro', 'input_price_micro', 'on_demand', 500000, null, null],
+    ['hy-mt2-pro', 'input_price_micro', 'on_demand', 500000, null, null],
+    ['hy-mt3-pro', 'output_price_micro', 'on_demand', 2000000, null, null],
+    ['hy-mt2-pro', 'output_price_micro', 'on_demand', 2000000, null, null],
+    ['hy-mt3-pro', 'cache_hit_input_micro', 'on_demand', null, null, null],
+    ['hy-mt2-pro', 'cache_hit_input_micro', 'on_demand', null, null, null],
+    ['deepseek-v4.1-flash', 'input_price_micro', 'peak_offpeak', 2000000, null, null],
+    ['deepseek-v4.1-flash', 'output_price_micro', 'peak_offpeak', 8000000, null, null],
+    ['deepseek-v4.1-flash', 'cache_hit_input_micro', 'peak_offpeak', 40000, null, null],
+    ['minimax-m3', 'input_price_micro', 'tiered', 2100000, 0, 512000],
+    ['minimax-m3', 'output_price_micro', 'tiered', 8400000, 0, 512000],
+    ['minimax-m3', 'cache_hit_input_micro', 'tiered', 420000, 0, 512000],
+    ['minimax-m3', 'input_price_micro', 'tiered', 4200000, 512000, null],
+    ['minimax-m3', 'output_price_micro', 'tiered', 16800000, 512000, null],
+    ['minimax-m3', 'cache_hit_input_micro', 'tiered', 840000, 512000, null],
+  ],
+);
+assert.throws(() => extractFacts(tencentCfg, '<h1>模型价格</h1>'), /章节缺失/);
+assert.throws(() => extractFacts(tencentCfg, tencentPage(tencentRows).replace('缓存命中', '缓存')), /表头变更/);
+assert.throws(() => extractFacts(tencentCfg, tencentPage('<tr><td>X</td><td>x</td><td>未知区间</td><td>-</td><td>1</td><td>2</td><td>-</td><td>-</td><td>-</td></tr>')), /阶梯条件无法识别/);
+assert.throws(
+  () => extractFacts(tencentCfg, tencentPage(`<tr><td>Hy4</td><td>hy4</td><td>-</td><td>-</td><td>6</td><td>18</td><td>0.3</td><td>-</td><td>-</td></tr><tr><td>Hy4</td><td>hy4</td><td>-</td><td>-</td><td>7</td><td>18</td><td>0.3</td><td>-</td><td>-</td></tr>`)),
+  /报价不一致/,
+);
+console.log('✓ 腾讯报价适配器：按量、峰谷、多 ID 拆分、阶梯与改版熔断');
+
+const tencentPersonalHtml = `<h1>Token Plan 个人版套餐概览</h1>
+<h2>通用 Token Plan 套餐</h2><h3>套餐详情</h3><table>
+<tr><td>套餐</td><td>用量限制</td><td>价格</td><td>适用场景</td></tr>
+<tr><td>体验套餐 （Lite）</td><td>每订阅月 780 积分</td><td>39元/月</td><td>入门</td></tr>
+</table>
+<h2>Hy Token Plan 套餐</h2><h3>套餐详情</h3><table>
+<tr><td>套餐</td><td>用量限制</td><td>价格</td><td>适用场景</td></tr>
+<tr><td>体验套餐 （Lite）</td><td>每订阅月 560 积分</td><td>28元/月</td><td>入门</td></tr>
+</table>`;
+assert.deepEqual(parseTencentPersonal(tencentPersonalHtml, 1, 1), {
+  general_plans: [{ name: '体验套餐（Lite）', monthly_fee_micro: 39000000, monthly_points: 780 }],
+  hy_plans: [{ name: '体验套餐（Lite）', monthly_fee_micro: 28000000, monthly_points: 560 }],
+});
+assert.throws(() => parseTencentPersonal(tencentPersonalHtml, 2, 1), /档位数量异常/);
+
+const tencentEntProHtml = `<h1>Token Plan 企业版专业套餐</h1><h2>套餐详情</h2><h3>套餐规格与定价</h3><table>
+<tr><td>层级</td><td>说明</td></tr>
+<tr><td>套餐规格</td><td>单次购买最低 5 万积分</td></tr>
+<tr><td>刊例价</td><td>5 万积分售价为 500 元/月</td></tr>
+</table>`;
+assert.deepEqual(parseTencentEnterprisePro(tencentEntProHtml), {
+  plans: [{ name: '专业套餐起步规格（广州）', monthly_fee_micro: 500000000, monthly_points: 50000 }],
+});
+assert.throws(() => parseTencentEnterprisePro(tencentEntProHtml.replace('500 元/月', '价格面议')), /刊例价格式异常/);
+
+const tencentEntLiteHtml = `<h1>Token Plan 企业版轻享套餐</h1><h2>套餐详情</h2><table>
+<tr><td>配置项</td><td>说明</td></tr>
+<tr><td>套餐规格</td><td>单次购买最低 5,000 万 tokens</td></tr>
+<tr><td>刊例价</td><td>广州： 5,000 万 tokens 售价 100 元/月 新加坡：5,000 万 tokens 售价 130 元/月</td></tr>
+</table>`;
+assert.deepEqual(parseTencentEnterpriseLite(tencentEntLiteHtml), {
+  plans: [
+    { name: '轻享套餐起步规格（广州）', region: '广州', monthly_fee_micro: 100000000, monthly_tokens: 50000000 },
+    { name: '轻享套餐起步规格（新加坡）', region: '新加坡', monthly_fee_micro: 130000000, monthly_tokens: 50000000 },
+  ],
+});
+assert.throws(() => parseTencentEnterpriseLite(tencentEntLiteHtml.replace('新加坡：5,000 万 tokens 售价 130 元/月', '')), /地域刊例价异常/);
+console.log('✓ 腾讯 Token Plan 解析：个人版双系列与企业版专业/轻享套餐');
 
 db.close();
 for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.unlinkSync(f);

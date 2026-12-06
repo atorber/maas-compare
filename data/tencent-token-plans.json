@@ -1,0 +1,86 @@
+{
+  "provider_org": "org:tencent",
+  "currency": "CNY",
+  "personal": {
+    "source": "https://cloud.tencent.com/document/product/1823/130060",
+    "verified_at": "2026-12-06T16:33:18.948Z",
+    "note": "通用与 Hy 为两个独立系列，月度额度以积分计，不可与按量 Token 单价混算；每个主账号最多同时持有 2 个套餐（每系列 1 档）。",
+    "general_plans": [
+      {
+        "name": "体验套餐（Lite）",
+        "monthly_fee_micro": 39000000,
+        "monthly_points": 780
+      },
+      {
+        "name": "基础套餐（Standard）",
+        "monthly_fee_micro": 99000000,
+        "monthly_points": 1980
+      },
+      {
+        "name": "进阶套餐（Pro）",
+        "monthly_fee_micro": 299000000,
+        "monthly_points": 5980
+      },
+      {
+        "name": "专业套餐（Max）",
+        "monthly_fee_micro": 599000000,
+        "monthly_points": 11980
+      }
+    ],
+    "hy_plans": [
+      {
+        "name": "体验套餐（Lite）",
+        "monthly_fee_micro": 28000000,
+        "monthly_points": 560
+      },
+      {
+        "name": "基础套餐（Standard）",
+        "monthly_fee_micro": 78000000,
+        "monthly_points": 1560
+      },
+      {
+        "name": "进阶套餐（Pro）",
+        "monthly_fee_micro": 238000000,
+        "monthly_points": 4760
+      },
+      {
+        "name": "专业套餐（Max）",
+        "monthly_fee_micro": 468000000,
+        "monthly_points": 9360
+      }
+    ]
+  },
+  "enterprise": {
+    "pro": {
+      "source": "https://cloud.tencent.com/document/product/1823/130659",
+      "verified_at": "2026-12-06T16:33:18.948Z",
+      "note": "按月自定义购买积分池，单次最低 5 万积分，月度未使用积分月底作废。",
+      "plans": [
+        {
+          "name": "专业套餐起步规格（广州）",
+          "monthly_fee_micro": 500000000,
+          "monthly_points": 50000
+        }
+      ]
+    },
+    "lite": {
+      "source": "https://cloud.tencent.com/document/product/1823/131173",
+      "verified_at": "2026-12-06T16:33:18.948Z",
+      "note": "按月自定义购买 Token 池，单次最低 5,000 万 tokens，仅支持 Auto 智能路由模型（auto）；广州与新加坡分地域定价。",
+      "plans": [
+        {
+          "name": "轻享套餐起步规格（广州）",
+          "region": "广州",
+          "monthly_fee_micro": 100000000,
+          "monthly_tokens": 50000000
+        },
+        {
+          "name": "轻享套餐起步规格（新加坡）",
+          "region": "新加坡",
+          "monthly_fee_micro": 130000000,
+          "monthly_tokens": 50000000
+        }
+      ]
+    }
+  }
+}
