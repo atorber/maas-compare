@@ -174,6 +174,20 @@
       "publisher": "阿里云百炼",
       "source_type": "official_docs",
       "captured_at": "2026-12-04T15:30:00Z"
+    },
+    {
+      "_key": "src:baidu-model-pricing",
+      "url": "https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya",
+      "publisher": "百度千帆",
+      "source_type": "official_pricing",
+      "captured_at": "2026-12-06T15:42:12Z"
+    },
+    {
+      "_key": "src:baidu-model-catalog",
+      "url": "https://cloud.baidu.com/doc/qianfan/s/rmh4stp0j",
+      "publisher": "百度千帆",
+      "source_type": "official_docs",
+      "captured_at": "2026-12-06T15:42:12Z"
     }
   ],
   "organizations": [
@@ -664,6 +678,66 @@
       "aliases": [
         "qwen3.7-plus"
       ]
+    },
+    {
+      "_key": "model:ernie-5.5-flash-preview",
+      "canonical_id": "ernie-5.5-flash-preview",
+      "display_name": "ERNIE-5.5-Flash-Preview",
+      "owner_org": "org:baidu-qianfan",
+      "context_window": 1000000,
+      "modalities": [
+        "text"
+      ]
+    },
+    {
+      "_key": "model:ernie-light-dt-1.0",
+      "canonical_id": "ernie-light-dt-1.0",
+      "display_name": "ERNIE-Light-DT-1.0",
+      "owner_org": "org:baidu-qianfan",
+      "context_window": 1000000,
+      "modalities": [
+        "text"
+      ]
+    },
+    {
+      "_key": "model:deepseek-v4.1-flash",
+      "canonical_id": "deepseek-v4.1-flash",
+      "display_name": "DeepSeek-V4.1-flash",
+      "owner_org": "org:deepseek",
+      "context_window": 1000000,
+      "modalities": [
+        "text"
+      ]
+    },
+    {
+      "_key": "model:deepseek-v4.1-flash-1017",
+      "canonical_id": "deepseek-v4.1-flash-1017",
+      "display_name": "DeepSeek-V4.1-flash-1017",
+      "owner_org": "org:deepseek",
+      "context_window": 1000000,
+      "modalities": [
+        "text"
+      ]
+    },
+    {
+      "_key": "model:deepseek-v4-pro-0813",
+      "canonical_id": "deepseek-v4-pro-0813",
+      "display_name": "DeepSeek-V4-Pro-0813",
+      "owner_org": "org:deepseek",
+      "context_window": 1000000,
+      "modalities": [
+        "text"
+      ]
+    },
+    {
+      "_key": "model:ernie-5.1",
+      "canonical_id": "ernie-5.1",
+      "display_name": "ERNIE 5.1",
+      "owner_org": "org:baidu-qianfan",
+      "context_window": 128000,
+      "modalities": [
+        "text"
+      ]
     }
   ],
   "offers": [
@@ -869,7 +943,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "stale"
     },
     {
       "_key": "offer:baidu-deepseekv4",
@@ -879,7 +953,7 @@
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
-      "status": "active"
+      "status": "stale"
     },
     {
       "_key": "offer:huawei-deepseekv4",
@@ -1275,6 +1349,116 @@
       "direct_connect_cn": 1,
       "invoice_support": 1,
       "data_retention": "官方声明不用于训练",
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-ernie-5.5-flash-preview",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:ernie-5.5-flash-preview",
+      "provider_model_id": "ernie-5.5-flash-preview",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-ernie-light-dt-1.0",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:ernie-light-dt-1.0",
+      "provider_model_id": "ernie-light-dt-1.0",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-deepseek-v4.1-flash",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:deepseek-v4.1-flash",
+      "provider_model_id": "deepseek-v4.1-flash",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-deepseek-v4.1-flash-1017",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:deepseek-v4.1-flash-1017",
+      "provider_model_id": "deepseek-v4.1-flash-1017",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-deepseek-v4-pro-0813",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:deepseek-v4-pro-0813",
+      "provider_model_id": "deepseek-v4-pro-0813",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-deepseek-v4-pro",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:deepseek-v4-pro",
+      "provider_model_id": "deepseek-v4-pro",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-glm-5.3-flash",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:glm-5.3-flash",
+      "provider_model_id": "glm-5.3-flash",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-glm-5.3",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:glm-5.3",
+      "provider_model_id": "glm-5.3",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-glm-5.2",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:glm-5.2",
+      "provider_model_id": "glm-5.2",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-kimi-k2.6",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:kimi-k2.6",
+      "provider_model_id": "kimi-k2.6",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
+      "status": "active"
+    },
+    {
+      "_key": "offer:baidu-ernie-5.1",
+      "provider_org": "org:baidu-qianfan",
+      "model": "model:ernie-5.1",
+      "provider_model_id": "ernie-5.1",
+      "deployment": "public_api",
+      "direct_connect_cn": 1,
+      "invoice_support": 1,
       "status": "active"
     }
   ],
@@ -2129,6 +2313,178 @@
       "output_price_micro": 68000000,
       "cache_hit_input_micro": 1300000,
       "free_quota_desc": "缓存命中输入 1.3 元/百万 tokens"
+    },
+    {
+      "_key": "rule:baidu-ernie-5.5-flash-preview-peak-offpeak",
+      "offer": "offer:baidu-ernie-5.5-flash-preview",
+      "billing_mode": "peak_offpeak",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 2000000,
+      "output_price_micro": 8000000,
+      "cache_hit_input_micro": 200000,
+      "peak_multiplier_micro": 1000000,
+      "offpeak_multiplier_micro": 500000,
+      "free_quota_desc": "原价；高峰 08:00–22:00，空闲 22:00–次日08:00；活动价未计入"
+    },
+    {
+      "_key": "rule:baidu-ernie-light-dt-1.0-ondemand",
+      "offer": "offer:baidu-ernie-light-dt-1.0",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 8000000,
+      "output_price_micro": 28000000,
+      "cache_hit_input_micro": 800000
+    },
+    {
+      "_key": "rule:baidu-deepseek-v4.1-flash-peak",
+      "offer": "offer:baidu-deepseek-v4.1-flash",
+      "billing_mode": "peak_offpeak",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 2000000,
+      "output_price_micro": 8000000,
+      "cache_hit_input_micro": 40000,
+      "peak_multiplier_micro": 1000000,
+      "free_quota_desc": "高峰 08:00–22:00；空闲输入单价未核实，不能对所有字段使用统一折扣。空闲输出 4 元、缓存命中输入 0.02 元/百万 tokens。"
+    },
+    {
+      "_key": "rule:baidu-deepseek-v4.1-flash-1017-peak",
+      "offer": "offer:baidu-deepseek-v4.1-flash-1017",
+      "billing_mode": "peak_offpeak",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 2000000,
+      "output_price_micro": 8000000,
+      "cache_hit_input_micro": 40000,
+      "peak_multiplier_micro": 1000000,
+      "free_quota_desc": "高峰 08:00–22:00；空闲输入单价未核实，不能对所有字段使用统一折扣。空闲输出 4 元、缓存命中输入 0.02 元/百万 tokens。"
+    },
+    {
+      "_key": "rule:baidu-deepseek-v4-pro-0813-peak",
+      "offer": "offer:baidu-deepseek-v4-pro-0813",
+      "billing_mode": "peak_offpeak",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 9000000,
+      "output_price_micro": 27000000,
+      "cache_hit_input_micro": null,
+      "peak_multiplier_micro": 1000000,
+      "free_quota_desc": "高峰 08:00–22:00；空闲输入单价未核实，不能对所有字段使用统一折扣。缓存报价标注限时，本次不录。空闲输出 13.5 元/百万 tokens。"
+    },
+    {
+      "_key": "rule:baidu-deepseek-v4-pro-ondemand",
+      "offer": "offer:baidu-deepseek-v4-pro",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 12000000,
+      "output_price_micro": 24000000,
+      "cache_hit_input_micro": 1000000
+    },
+    {
+      "_key": "rule:baidu-glm-5.3-flash-ondemand",
+      "offer": "offer:baidu-glm-5.3-flash",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 800000,
+      "output_price_micro": 2800000,
+      "cache_hit_input_micro": 230000
+    },
+    {
+      "_key": "rule:baidu-glm-5.3-ondemand",
+      "offer": "offer:baidu-glm-5.3",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 8000000,
+      "output_price_micro": 28000000,
+      "cache_hit_input_micro": 2000000
+    },
+    {
+      "_key": "rule:baidu-glm-5.2-ondemand",
+      "offer": "offer:baidu-glm-5.2",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 8000000,
+      "output_price_micro": 28000000,
+      "cache_hit_input_micro": 2000000
+    },
+    {
+      "_key": "rule:baidu-kimi-k2.6-ondemand",
+      "offer": "offer:baidu-kimi-k2.6",
+      "billing_mode": "on_demand",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 6500000,
+      "output_price_micro": 27000000,
+      "cache_hit_input_micro": 1100000,
+      "free_quota_desc": "官方模型列表标注即将下线"
+    },
+    {
+      "_key": "rule:baidu-ernie-5.1-tier-0",
+      "offer": "offer:baidu-ernie-5.1",
+      "billing_mode": "tiered",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 4000000,
+      "output_price_micro": 18000000,
+      "cache_hit_input_micro": null,
+      "tier_min_tokens": 0,
+      "tier_max_tokens": 32000,
+      "free_quota_desc": "官方区间：输入≤32k"
+    },
+    {
+      "_key": "rule:baidu-ernie-5.1-tier-1",
+      "offer": "offer:baidu-ernie-5.1",
+      "billing_mode": "tiered",
+      "currency": "CNY",
+      "fx_rate_micro": 1000000,
+      "source": "src:baidu-model-pricing",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual",
+      "input_price_micro": 6000000,
+      "output_price_micro": 22000000,
+      "cache_hit_input_micro": null,
+      "tier_min_tokens": 32000,
+      "tier_max_tokens": 128000,
+      "free_quota_desc": "官方区间：32k<输入≤128k"
     }
   ],
   "service_attributes": [
@@ -2212,6 +2568,94 @@
       "audit_log": 0,
       "source": "src:token5u-pricing",
       "verified_at": "2026-12-04T09:15:00Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-ernie-5.5-flash-preview",
+      "rate_limit_rpm": 300,
+      "rate_limit_tpm": 3000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-ernie-light-dt-1.0",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 1000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-deepseek-v4.1-flash",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 1000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-deepseek-v4.1-flash-1017",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 1000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-deepseek-v4-pro-0813",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 1000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-deepseek-v4-pro",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 1000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-glm-5.3-flash",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 1000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-glm-5.3",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 1000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-glm-5.2",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 1000000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-kimi-k2.6",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 250000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
+      "verified_by": "manual"
+    },
+    {
+      "offer": "offer:baidu-ernie-5.1",
+      "rate_limit_rpm": 60,
+      "rate_limit_tpm": 150000,
+      "source": "src:baidu-model-catalog",
+      "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     }
   ],
