@@ -561,5 +561,633 @@
     "detected_at": "2026-12-04T18:07:10Z",
     "source": "src:deepseek-pricing",
     "created_at": "2026-12-04T18:07:10Z"
+  },
+  {
+    "offer": "offer:aliyun-qwen35max",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:aliyun-sla",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-qwen35plus",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:aliyun-sla",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-glm54",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-deepseekv4",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-qwen35plus",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "deprecated",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:token5u-deepseekv4flash",
+    "field_changed": "data_retention",
+    "old_value": "未知",
+    "new_value": null,
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:token5u-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-kimik3",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:gongji / model:kimi-k3",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-glm52",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:gongji / model:glm-5.2",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-deepseekv4flash",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:gongji / model:deepseek-v4-flash",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-kimik26",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:gongji / model:kimi-k2.6",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-hy3preview",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:gongji / model:hunyuan-hy3",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-glm53",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:siliconflow / model:glm-5.3",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-deepseekv4pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:siliconflow / model:deepseek-v4-pro",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-deepseekv4flash",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:siliconflow / model:deepseek-v4-flash",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-qwen4max",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:aliyun-bailian / model:qwen4-max",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-qwen37plus",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:aliyun-bailian / model:qwen3.7-plus",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-dsv4pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:aliyun-bailian / model:deepseek-v4-pro",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-kimik31pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:aliyun-bailian / model:kimi-k3.1-pro",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-kimik3",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:gongji-kimik3-ondemand",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-glm52",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:gongji-glm52-ondemand",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-deepseekv4flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:gongji-deepseekv4flash-ondemand",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-kimik26",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:gongji-kimik26-ondemand",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:gongji-hy3preview",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:gongji-hy3preview-ondemand",
+    "source": "src:gongji-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-glm53",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:siliconflow-glm53-ondemand",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-deepseekv4pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:siliconflow-deepseekv4pro-ondemand",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:siliconflow-deepseekv4flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:siliconflow-deepseekv4flash-ondemand",
+    "source": "src:siliconflow-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-qwen4max",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "tiered",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:aliyun-qwen4max-tiered",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-qwen37plus",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "tiered",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:aliyun-qwen37plus-tiered-0-256k",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-qwen37plus",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "tiered",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:aliyun-qwen37plus-tiered-256k-1m",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-dsv4pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:aliyun-dsv4pro-ondemand",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:aliyun-kimik31pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-04T18:47:18Z",
+    "rule": "rule:aliyun-kimik31pro-ondemand",
+    "source": "src:aliyun-pricing",
+    "created_at": "2026-12-04T18:47:18Z"
+  },
+  {
+    "offer": "offer:baidu-ernie50",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "stale",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseekv4",
+    "field_changed": "status",
+    "old_value": "active",
+    "new_value": "stale",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-5.5-flash-preview",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:ernie-5.5-flash-preview",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-light-dt-1.0",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:ernie-light-dt-1.0",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4.1-flash",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:deepseek-v4.1-flash",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4.1-flash-1017",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:deepseek-v4.1-flash-1017",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4-pro-0813",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:deepseek-v4-pro-0813",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4-pro",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:deepseek-v4-pro",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.3-flash",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:glm-5.3-flash",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.3",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:glm-5.3",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.2",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:glm-5.2",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-kimi-k2.6",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:kimi-k2.6",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-5.1",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:baidu-qianfan / model:ernie-5.1",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-5.5-flash-preview",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "peak_offpeak",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-ernie-5.5-flash-preview-peak-offpeak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-light-dt-1.0",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-ernie-light-dt-1.0-ondemand",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4.1-flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "peak_offpeak",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-deepseek-v4.1-flash-peak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4.1-flash-1017",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "peak_offpeak",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-deepseek-v4.1-flash-1017-peak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4-pro-0813",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "peak_offpeak",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-deepseek-v4-pro-0813-peak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4-pro",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-deepseek-v4-pro-ondemand",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.3-flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-glm-5.3-flash-ondemand",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.3",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-glm-5.3-ondemand",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.2",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-glm-5.2-ondemand",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-kimi-k2.6",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-kimi-k2.6-ondemand",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-5.1",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "tiered",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-ernie-5.1-tier-0",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-5.1",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "tiered",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "rule": "rule:baidu-ernie-5.1-tier-1",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-5.5-flash-preview",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-light-dt-1.0",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4.1-flash",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4.1-flash-1017",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4-pro-0813",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-deepseek-v4-pro",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.3-flash",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.3",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-glm-5.2",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-kimi-k2.6",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:baidu-ernie-5.1",
+    "field_changed": "service_attributes_added",
+    "old_value": null,
+    "new_value": "src:baidu-model-catalog",
+    "detected_at": "2026-12-06T15:45:58Z",
+    "source": "src:baidu-model-catalog",
+    "created_at": "2026-12-06T15:45:58Z"
   }
 ]

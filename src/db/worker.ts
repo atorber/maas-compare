@@ -281,7 +281,7 @@ interface ParsedTable {
   hasTh: boolean[];
 }
 /** 把一段 <table> HTML 解析成展开 colspan/rowspan 后的单元格网格。 */
-function buildGrid(tableHtml: string, resetAtFullRow = false): ParsedTable {
+export function buildGrid(tableHtml: string, resetAtFullRow = false): ParsedTable {
   const grid: string[][] = [];
   const hasTh: boolean[] = [];
   /** rowspan 结转：carry[目标行号][列号] = 文本 */

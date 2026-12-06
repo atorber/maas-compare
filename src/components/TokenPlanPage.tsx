@@ -8,6 +8,7 @@ import { useCurrency } from './currency';
 import { cnyToDisplay, convertMicro, currencySymbol } from '@/lib/money';
 import { Card, NullText, OfferLink, OrgTypeTag, ProviderLink, SourceLink } from './ui';
 import { IconInfo } from './icons';
+import qianfan from '../../data/qianfan-token-plans.json';
 
 const DEPLOYMENT_LABEL = { public_api: '公有 API', hybrid: '混合部署', private: '私有化部署' } as const;
 
@@ -29,6 +30,25 @@ export function TokenPlanPage() {
     const shown = cnyToDisplay(v, currency, fx);
     return shown == null ? <NullText /> : <span className="num font-mono tabular-nums font-semibold text-secondary">{sym}{shown.toFixed(2)}</span>;
   };
+  const quantity = (value: number | null) => value == null ? <NullText /> : value.toLocaleString('zh-CN');
+  const qianfanTables = [
+    {
+      title: '个人版', source: qianfan.personal,
+      headers: ['套餐', '月费', '月度 Token', '月度积分'],
+      rows: qianfan.personal.plans.map((plan) => [plan.name, fee(plan.monthly_fee_micro / 1_000_000), quantity(plan.monthly_tokens), quantity(plan.monthly_points)]),
+    },
+    {
+      title: '企业版席位', source: qianfan.enterprise,
+      headers: ['席位', '原价 / 月', '活动价 / 月', '月度积分', '赠送积分'],
+      rows: qianfan.enterprise.seats.map((seat) => [seat.name, fee(seat.monthly_fee_micro / 1_000_000), fee(seat.advertised_promo_monthly_fee_micro == null ? null : seat.advertised_promo_monthly_fee_micro / 1_000_000), quantity(seat.monthly_points), quantity(seat.advertised_bonus_points)]),
+    },
+    {
+      title: '企业版共享积分包', source: qianfan.enterprise,
+      headers: ['规格', '月费', '积分'],
+      rows: qianfan.enterprise.shared_point_packs.map((pack) => [pack.name, fee(pack.monthly_fee_micro / 1_000_000), quantity(pack.points)]),
+    },
+  ];
+  const qianfanCount = qianfanTables.reduce((total, table) => total + table.rows.length, 0);
 
   return (
     <div className="flex flex-col gap-gutter-lg">
@@ -36,7 +56,7 @@ export function TokenPlanPage() {
         <div className="flex flex-col gap-gutter-xs">
           <div className="flex flex-wrap items-center gap-gutter-sm">
             <h1 className="font-headline text-headline-lg text-ink">Token Plan 订阅套餐</h1>
-            <span className="badge badge-neutral">{plans.length} 个套餐</span>
+            <span className="badge badge-neutral">{plans.length + qianfanCount} 个套餐</span>
           </div>
           <p className="text-body-sm text-on-surface-variant">
             汇总各厂商以「订阅 / 套餐」方式售卖的 Token 额度，展示月费、套餐内单价、夜间与包年折扣、超额计费方式。
@@ -45,15 +65,7 @@ export function TokenPlanPage() {
         <Link href="/models/" className="btn btn-secondary">返回模型</Link>
       </header>
 
-      {plans.length === 0 ? (
-        <Card>
-          <div className="flex flex-col items-center gap-gutter-sm py-gutter-xl text-center">
-            <IconInfo className="text-headline-md text-on-surface-variant" />
-            <p className="text-body-sm text-on-surface-variant">当前暂无已核实的订阅 / 套餐类报价。</p>
-            <p className="text-label-md text-on-surface-variant">套餐售价与折扣以各厂商官方定价页为准，本站仅做信息索引。</p>
-          </div>
-        </Card>
-      ) : (
+      {plans.length > 0 && (
         <section className="overflow-hidden rounded border border-line bg-surface-lowest">
           <div className="w-full overflow-x-auto">
             <table className="w-full min-w-[1240px] border-collapse text-left text-body-md">
@@ -139,6 +151,34 @@ export function TokenPlanPage() {
           </div>
         </section>
       )}
+
+      <section className="flex flex-col gap-gutter-md" aria-labelledby="qianfan-token-plan">
+        <h2 id="qianfan-token-plan" className="font-headline text-headline-md text-ink">百度千帆 Token Plan</h2>
+        {qianfanTables.map((table) => (
+          <Card key={table.title}>
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md">
+              <h3 className="font-medium text-ink">{table.title}</h3>
+              <SourceLink url={table.source.source} publisher="百度千帆" verifiedAt={table.source.verified_at} />
+            </div>
+            <p className="px-gutter-md pb-gutter-sm text-body-sm text-on-surface-variant">{table.source.note}</p>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-body-md" aria-label={table.title}>
+                <thead className="border-y border-line bg-surface-low">
+                  <tr>{table.headers.map((label) => <th key={label} scope="col" className={TH}>{label}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {table.rows.map(([name, ...values]) => (
+                    <tr key={String(name)}>
+                      <th scope="row" className={`${TD} text-left font-medium whitespace-nowrap`}>{name}</th>
+                      {values.map((value, column) => <td key={table.headers[column + 1]} className={`${TD} whitespace-nowrap`}>{value}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        ))}
+      </section>
 
       <div className="flex items-start gap-gutter-xs rounded border border-line bg-surface-low p-gutter-md text-body-sm text-on-surface-variant">
         <IconInfo className="mt-0.5 shrink-0" />
