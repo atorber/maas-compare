@@ -7,7 +7,7 @@ import { useCurrency } from './currency';
 import { IconNorthEast } from './icons';
 
 const LINKS = [
-  { href: '/', label: 'Token市场' },
+  { href: '/', label: '词元市场' },
   { href: '/models/', label: '模型' },
   { href: '/model-ranking/', label: '模型排行' },
   { href: '/providers/', label: '供应商' },

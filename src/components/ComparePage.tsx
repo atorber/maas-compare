@@ -254,7 +254,7 @@ export function ComparePage() {
         <section className="flex flex-wrap items-center justify-between gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs">
             <button type="button" onClick={() => setShowDiff(false)} className="inline-flex items-center gap-gutter-xs self-start text-label-md text-primary hover:underline">
-              <IconArrowLeft /> 返回Token市场
+              <IconArrowLeft /> 返回词元市场
             </button>
             <div className="flex items-center gap-gutter-sm">
               <h1 className="font-headline text-headline-lg text-ink">报价差异对比</h1>
@@ -307,7 +307,7 @@ export function ComparePage() {
       {/* 标题与视图切换 */}
       <section className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <h1 className="font-headline text-headline-lg text-ink">Token市场</h1>
+          <h1 className="font-headline text-headline-lg text-ink">词元市场</h1>
           <p className="text-body-sm text-on-surface-variant">
             数据快照 {META.snapshot_date} · {META.counts.organizations} 家供应商 / {MODELS.length} 个模型 / {rows.length} 条报价 · 单位：{currency === 'CNY' ? '元' : '美元'} / 百万 tokens
           </p>
