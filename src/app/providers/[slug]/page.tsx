@@ -11,7 +11,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const p = getProvider(slug);
-  return { title: p ? `${p.org.name} - MaaS 比价` : '供应商 - MaaS 比价' };
+  return { title: p ? `${p.org.name} - 词元社` : '供应商 - 词元社' };
 }
 
 export default async function ProviderSlugPage({ params }: { params: Promise<{ slug: string }> }) {

@@ -5,7 +5,7 @@ import { CurrencyProvider } from '@/components/currency';
 import { META } from '@/lib/data';
 
 export const metadata: Metadata = {
-  title: '国内 MaaS / Token 供应商比价',
+  title: '词元社 · 国内 MaaS / Token 供应商比价',
   description: '只读的国内 MaaS 与模型 API 供应商价格、服务属性对比与变更追踪。非官方，价格以厂商页面为准。',
 };
 

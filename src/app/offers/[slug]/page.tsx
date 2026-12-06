@@ -10,7 +10,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const o = findOffer(slug);
-  return { title: o ? `${o.provider.name} · ${o.model.display_name} · MaaS 比价` : 'MaaS 比价' };
+  return { title: o ? `${o.provider.name} · ${o.model.display_name} · 词元社` : '词元社' };
 }
 
 export default async function OfferPage({ params }: { params: Promise<{ slug: string }> }) {

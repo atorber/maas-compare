@@ -4,7 +4,7 @@ import { MODELS, OFFERS, ORGANIZATIONS, type Offer } from '@/lib/data';
 import { toCnyMicro } from '@/lib/pricing';
 
 export const metadata: Metadata = {
-  title: '模型目录 - MaaS 比价',
+  title: '模型目录 - 词元社',
   description: '按模型浏览国内 MaaS API 报价，查看同一模型的供应商、计费方式和价格来源。',
 };
 

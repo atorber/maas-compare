@@ -35,8 +35,8 @@ export function Nav() {
     <header className="sticky top-0 z-30 border-b border-line bg-surface-lowest">
       <div className="mx-auto grid min-h-16 max-w-[1400px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-gutter-lg px-page-margin py-1 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
           <Link href="/" className="flex items-center gap-gutter-sm whitespace-nowrap">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded bg-primary font-headline text-title-md text-on-primary">M</span>
-            <span className="font-headline text-title-md text-ink">MaaS 比价</span>
+            <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded bg-primary font-headline text-title-md text-on-primary">词</span>
+            <span className="font-headline text-title-md text-ink">词元社</span>
           </Link>
           <nav aria-label="主导航" className="col-span-2 row-start-2 flex min-w-0 items-center gap-gutter-xs overflow-x-auto py-1 whitespace-nowrap lg:col-span-1 lg:row-start-auto">
             {LINKS.map((l) => {

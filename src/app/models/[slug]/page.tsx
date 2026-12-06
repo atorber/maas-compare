@@ -14,7 +14,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const model = MODELS.find((item) => item.canonical_id === slug);
-  return model ? { title: `${model.display_name} 供应商报价 - MaaS 比价` } : {};
+  return model ? { title: `${model.display_name} 供应商报价 - 词元社` } : {};
 }
 
 export default async function ModelPage({ params }: Props) {
