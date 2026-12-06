@@ -325,6 +325,21 @@ tierDb.close();
 for (const f of [tierDbFile, `${tierDbFile}-wal`, `${tierDbFile}-shm`]) if (fs.existsSync(f)) fs.unlinkSync(f);
 console.log('✓ 阶梯规则按 tier_min 分别匹配，不互相覆盖');
 
+const qianfanCfg: WorkerSourceConfig = { ...cfg, adapter: 'qianfan_pricing' };
+const qianfanTable = (id: string, rows: string) => `<h4 id="${id}">按量后付费</h4><table>
+<tr><td>模型名称</td><td>版本名称</td><td>服务内容</td><td>子项</td><td>在线推理</td><td>单位</td></tr>${rows}</table>`;
+const qianfanRows = `<tr><td rowspan="3">Flash</td><td rowspan="3">Flash-1017</td><td rowspan="3">推理服务</td><td>输入（高峰时段：8:00-22:00）</td><td>活动价：0.001 原价：0.002</td><td>元/千tokens</td></tr>
+<tr><td>输出（空闲时段：22:00-次日8:00）</td><td>0.004</td><td>元/千tokens</td></tr>
+<tr><td>ERNIE</td><td>ERNIE-5.1</td><td>推理服务</td><td>输入（32k&lt;输入&lt;=128k）</td><td>0.006</td><td>元/千tokens</td></tr>`;
+const qianfanPage = (rows = qianfanRows) => qianfanTable('按量后付费', qianfanRows) + qianfanTable('按量后付费-1', '') + qianfanTable('按量后付费-2', rows);
+assert.deepEqual(extractFacts(qianfanCfg, qianfanPage()).map((f) => [f.modelText, f.billingMode, f.valueMicro, f.tierMin, f.tierMax]), [
+  ['flash-1017', 'peak_offpeak', 2000000, undefined, undefined],
+  ['ernie-5.1', 'tiered', 6000000, 32000, 128000],
+]);
+assert.throws(() => extractFacts(qianfanCfg, qianfanPage(qianfanRows.replace('原价：0.002', '原价：0.003'))), /同版本报价不一致/);
+assert.throws(() => extractFacts(qianfanCfg, qianfanTable('按量后付费', qianfanRows)), /缺少章节/);
+console.log('✓ 千帆纵向报价：原价、峰谷、阶梯、跨表去重和改版熔断');
+
 db.close();
 for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.unlinkSync(f);
 console.log('\nWorker 测试全部通过');

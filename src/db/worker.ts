@@ -14,7 +14,7 @@ import type { MicroField, WorkerStateEntry } from './seed';
  *   - 新值为 NULL 时写入 NULL（页面显示"未核实"），不沿用旧值。
  */
 
-export type SourceAdapter = 'html_table' | 'markdown_table' | 'json' | 'embedded_json';
+export type SourceAdapter = 'html_table' | 'markdown_table' | 'json' | 'embedded_json' | 'qianfan_pricing';
 export type FactField = MicroField | 'model';
 export type CellKind = 'multiplier' | 'percent';
 
@@ -84,6 +84,8 @@ export interface Fact {
   /** 阶梯下限/上限（token 数，含下限、不含上限）；非阶梯来源为空 */
   tierMin?: number | null;
   tierMax?: number | null;
+  /** 纵向价格表可以在一个来源中同时提供多个计费模式。 */
+  billingMode?: 'on_demand' | 'peak_offpeak' | 'tiered';
   /** 单元格有内容但无法解析为价格（如"价格面议"）：不是"暂不支持"这类明确的空值，视为页面改版信号，整源不写入 */
   unparsed?: boolean;
   /** 原始单元格文本，仅用于错误提示 */
@@ -279,7 +281,7 @@ interface ParsedTable {
   hasTh: boolean[];
 }
 /** 把一段 <table> HTML 解析成展开 colspan/rowspan 后的单元格网格。 */
-function buildGrid(tableHtml: string): ParsedTable {
+function buildGrid(tableHtml: string, resetAtFullRow = false): ParsedTable {
   const grid: string[][] = [];
   const hasTh: boolean[] = [];
   /** rowspan 结转：carry[目标行号][列号] = 文本 */
@@ -288,12 +290,13 @@ function buildGrid(tableHtml: string): ParsedTable {
   let r: RegExpExecArray | null;
   let ri = 0;
   while ((r = rowRe.exec(tableHtml))) {
+    const cells = [...r[1].matchAll(/<t(h|d)\b([^>]*)>([\s\S]*?)<\/t\1>/gi)];
+    // 千帆的部分 rowspan 比实际续行长一行；完整行显式提供所有列，结束旧分组。
+    if (resetAtFullRow && grid.length && cells.length === grid[0].length) carry.length = ri;
     const held = carry[ri] ?? {};
     const row: string[] = [];
     let ci = 0;
-    const cellRe = /<t(h|d)\b([^>]*)>([\s\S]*?)<\/t\1>/gi;
-    let c: RegExpExecArray | null;
-    while ((c = cellRe.exec(r[1]))) {
+    for (const c of cells) {
       while (held[ci] != null) { row[ci] = held[ci]; ci++; }
       const text = stripTags(c[3]);
       // 兼容 \ 转义的属性引号（如 rowspan=\"2\"，阿里云/Next.js 序列化 HTML）
@@ -387,9 +390,61 @@ function parseMarkdownTables(md: string): { section: string; header: string[]; r
   return out;
 }
 
+/** 千帆在线推理刊例价：模型版本按行分组，指标各占一行。 */
+function extractQianfanFacts(text: string): Fact[] {
+  const sections = new Set(['按量后付费', '按量后付费-1', '按量后付费-2']);
+  const facts = new Map<string, Fact>();
+  for (const [, id, body] of text.matchAll(/<h4\b[^>]*\bid="(按量后付费(?:-\d+)?)"[^>]*>[\s\S]*?<\/h4>([\s\S]*?)(?=<h[1-4]\b|$)/gi)) {
+    if (!sections.delete(id)) throw new Error(`千帆报价章节重复或未知：${id}`);
+    const tables = [...body.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
+    if (tables.length !== 1) throw new Error(`千帆报价表结构变更：${id}`);
+    const [header, ...rows] = buildGrid(tables[0][1], true).grid;
+    const required = ['模型名称', '版本名称', '服务内容', '子项', '在线推理', '单位'];
+    if (!header || required.some((name) => header.filter((cell) => cell === name).length !== 1)) throw new Error(`千帆报价表头变更：${id}`);
+    const cols = required.map((name) => header.indexOf(name));
+    for (const row of rows) {
+      if (row.length !== header.length || row.some((cell) => cell == null)) throw new Error(`千帆报价行列数异常：${id}`);
+      const [name, version, service, item, price, unit] = cols.map((i) => row[i]);
+      if (normCell(unit).toLowerCase() !== '元/千tokens' || !service.startsWith('推理服务')) continue;
+      const modelText = version.replace(/（即将下线）$|[）)]$/u, '').trim().toLowerCase();
+      if (!/^[\w.-]+(?: [\w.-]+)?$/.test(modelText)) throw new Error(`千帆模型版本无法识别：${version}`);
+      const label = normCell(item).normalize('NFKC');
+      if (label.includes('空闲时段')) continue;
+      const field = ({ 输入: 'input_price_micro', 输出: 'output_price_micro', 命中缓存: 'cache_hit_input_micro' } as const)[label.split('(')[0] as '输入' | '输出' | '命中缓存'];
+      if (!field) continue;
+      // 生效期仅在人可读备注中给出，不能当永久缓存价。
+      if (field === 'cache_hit_input_micro' && /限时|生效日期/.test(name)) continue;
+      let billingMode: Fact['billingMode'] = 'on_demand';
+      let tierMin: number | undefined;
+      let tierMax: number | undefined;
+      if (label.includes('高峰时段')) {
+        if (!/高峰时段:8:00-22:00\)$/.test(label)) throw new Error(`千帆高峰区间变更：${item}`);
+        billingMode = 'peak_offpeak';
+      } else if (modelText === 'ernie-5.1') {
+        const range = /\((?:(\d+)k<)?输入<=(\d+)k\)$/i.exec(label);
+        if (!range) throw new Error(`千帆阶梯区间无法识别：${item}`);
+        billingMode = 'tiered';
+        tierMin = Number(range[1] ?? 0) * 1000;
+        tierMax = Number(range[2]) * 1000;
+      } else if (label.includes('(') || /输入Token数/i.test(normCell(service))) continue;
+      const raw = normCell(price).normalize('NFKC');
+      const decimal = /^(?:活动价:\d+(?:\.\d+)?原价:)?(\d+(?:\.\d+)?)$/.exec(raw)?.[1];
+      const valueMicro = decimal == null ? null : Math.round(Number(decimal) * 1_000_000_000);
+      if (valueMicro == null || !Number.isSafeInteger(valueMicro)) throw new Error(`千帆在线刊例价无法识别：${version} ${item} ${price}`);
+      const key = JSON.stringify([modelText, field, billingMode, tierMin, tierMax]);
+      const previous = facts.get(key);
+      if (previous && previous.valueMicro !== valueMicro) throw new Error(`千帆同版本报价不一致：${version} ${item}`);
+      facts.set(key, { modelText, field, billingMode, tierMin, tierMax, valueMicro });
+    }
+  }
+  if (sections.size) throw new Error(`千帆报价缺少章节：${[...sections].join('、')}`);
+  return [...facts.values()];
+}
+
 /** 从页面/接口文本中提取事实（不访问数据库）。 */
 export function extractFacts(cfg: WorkerSourceConfig, text: string): Fact[] {
   const facts: Fact[] = [];
+  if (cfg.adapter === 'qianfan_pricing') return extractQianfanFacts(text);
   if (cfg.adapter === 'embedded_json') {
     // Next.js RSC flight：价格嵌在多个 self.__next_f.push([1,"…"]) 字符串里，先拼接并反转义，再按括号匹配取出目标数组
     const re = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g;
@@ -631,9 +686,10 @@ function resolveFacts(db: DB, cfg: WorkerSourceConfig, facts: Fact[]): { resolve
   const org = db.prepare<[string], { id: number }>(`SELECT id FROM organizations WHERE seed_key = ?`).get(cfg.provider_org);
   if (!org) throw new Error(`provider_org ${cfg.provider_org} 不存在`);
   const mode = cfg.billing_mode ?? 'on_demand';
-  const rows = db.prepare<[number], { rule_id: number; offer_id: number; offer_seed_key: string; model_id: string; billing_mode: string; tier_min: number | null }>(
-    `SELECT pr.id AS rule_id, o.id AS offer_id, o.seed_key AS offer_seed_key, o.provider_model_id AS model_id, pr.billing_mode AS billing_mode, pr.tier_min_tokens AS tier_min
+  const rows = db.prepare<[number], { rule_id: number; offer_id: number; offer_seed_key: string; model_id: string; billing_mode: string; tier_min: number | null; tier_max: number | null; source_key: string }>(
+    `SELECT pr.id AS rule_id, o.id AS offer_id, o.seed_key AS offer_seed_key, o.provider_model_id AS model_id, pr.billing_mode AS billing_mode, pr.tier_min_tokens AS tier_min, pr.tier_max_tokens AS tier_max, s.seed_key AS source_key
        FROM offers o JOIN pricing_rules pr ON pr.offer_id = o.id
+       LEFT JOIN source_references s ON s.id = pr.source_id
       WHERE o.provider_org_id = ? AND o.status = 'active'`).all(org.id);
   const byModel = new Map<string, typeof rows>();
   for (const r of rows) {
@@ -645,10 +701,14 @@ function resolveFacts(db: DB, cfg: WorkerSourceConfig, facts: Fact[]): { resolve
   const seen = new Set<string>();
   for (const f of facts) {
     const tMin = f.tierMin ?? null;
-    const key = `${f.modelText}\u0000${f.field}\u0000${tMin ?? ''}`;
+    const key = `${f.modelText}\u0000${f.field}\u0000${f.billingMode ?? ''}\u0000${tMin ?? ''}`;
     if (seen.has(key)) continue;
     const cand = byModel.get(f.modelText.trim().toLowerCase()) ?? [];
-    const row = cand.find((r) => (tMin != null ? r.billing_mode === 'tiered' && r.tier_min === tMin : r.billing_mode === mode));
+    const row = cand.find((r) => {
+      if (cfg.adapter === 'qianfan_pricing' && r.source_key !== cfg.source) return false;
+      if (tMin == null) return r.billing_mode === (f.billingMode ?? mode);
+      return r.billing_mode === 'tiered' && r.tier_min === tMin && (!f.billingMode || r.tier_max === f.tierMax);
+    });
     if (!row) continue;
     seen.add(key);
     resolved.push({ ...f, ruleId: row.rule_id, offerId: row.offer_id, offerSeedKey: row.offer_seed_key });
@@ -685,6 +745,7 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
       throw new Error(`事实数骤降：${facts.length} < ${Math.floor(src.last_fact_count * src.shrink_tolerance)}（上次 ${src.last_fact_count} × ${src.shrink_tolerance}）`);
     }
     const { resolved, unresolved } = resolveFacts(db, cfg, facts);
+    if (cfg.adapter === 'qianfan_pricing' && resolved.length < src.min_facts) throw new Error(`千帆匹配报价数 ${resolved.length} 低于 minFacts ${src.min_facts}，本次不写入`);
     if (unresolved) console.warn(`[${cfg.source}] ${unresolved} 条事实未匹配到 offer`);
 
     const ts = now();

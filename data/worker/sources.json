@@ -187,5 +187,11 @@
         "输出单价"
       ]
     }
+  },
+  {
+    "source": "src:baidu-model-pricing",
+    "provider_org": "org:baidu-qianfan",
+    "adapter": "qianfan_pricing",
+    "enabled": true
   }
 ]

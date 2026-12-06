@@ -180,7 +180,8 @@
       "url": "https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya",
       "publisher": "百度千帆",
       "source_type": "official_pricing",
-      "captured_at": "2026-12-06T15:42:12Z"
+      "captured_at": "2026-12-06T15:42:12Z",
+      "min_facts": 30
     },
     {
       "_key": "src:baidu-model-catalog",
@@ -2384,7 +2385,6 @@
       "verified_by": "manual",
       "input_price_micro": 9000000,
       "output_price_micro": 27000000,
-      "cache_hit_input_micro": null,
       "peak_multiplier_micro": 1000000,
       "free_quota_desc": "高峰 08:00–22:00；空闲输入单价未核实，不能对所有字段使用统一折扣。缓存报价标注限时，本次不录。空闲输出 13.5 元/百万 tokens。"
     },
@@ -2463,11 +2463,10 @@
       "source": "src:baidu-model-pricing",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual",
-      "input_price_micro": 4000000,
-      "output_price_micro": 18000000,
-      "cache_hit_input_micro": null,
       "tier_min_tokens": 0,
       "tier_max_tokens": 32000,
+      "input_price_micro": 4000000,
+      "output_price_micro": 18000000,
       "free_quota_desc": "官方区间：输入≤32k"
     },
     {
@@ -2479,11 +2478,10 @@
       "source": "src:baidu-model-pricing",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual",
-      "input_price_micro": 6000000,
-      "output_price_micro": 22000000,
-      "cache_hit_input_micro": null,
       "tier_min_tokens": 32000,
       "tier_max_tokens": 128000,
+      "input_price_micro": 6000000,
+      "output_price_micro": 22000000,
       "free_quota_desc": "官方区间：32k<输入≤128k"
     }
   ],
@@ -2572,88 +2570,88 @@
     },
     {
       "offer": "offer:baidu-ernie-5.5-flash-preview",
-      "rate_limit_rpm": 300,
       "rate_limit_tpm": 3000000,
+      "rate_limit_rpm": 300,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-ernie-light-dt-1.0",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 1000000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-deepseek-v4.1-flash",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 1000000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-deepseek-v4.1-flash-1017",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 1000000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-deepseek-v4-pro-0813",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 1000000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-deepseek-v4-pro",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 1000000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-glm-5.3-flash",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 1000000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-glm-5.3",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 1000000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-glm-5.2",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 1000000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-kimi-k2.6",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 250000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
     },
     {
       "offer": "offer:baidu-ernie-5.1",
-      "rate_limit_rpm": 60,
       "rate_limit_tpm": 150000,
+      "rate_limit_rpm": 60,
       "source": "src:baidu-model-catalog",
       "verified_at": "2026-12-06T15:42:12Z",
       "verified_by": "manual"
