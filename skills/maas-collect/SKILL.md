@@ -39,7 +39,7 @@ SQLite(构建期)                      ← reset → migrate → import → expo
 | 阿里云百炼 | `org:aliyun-bailian` | `src:aliyun-pricing` | `html_table`（含 `tier_column`） / 已启用 | 模型价格（Worker 配置已核验） | [providers/aliyun-bailian.md](providers/aliyun-bailian.md) |
 | DeepSeek | `org:deepseek` | `src:deepseek-pricing` | `html_table`（转置表） / 已启用 | 模型价格（Worker 配置已核验） | [providers/deepseek.md](providers/deepseek.md) |
 | 火山方舟 | `org:volcengine-ark` | `src:volcengine-pricing` | `markdown_table` / 已启用 | 模型价格（Worker 配置已核验） | [providers/volcengine-ark.md](providers/volcengine-ark.md) |
-| 智谱 BigModel | `org:zhipu` | `src:zhipu-pricing` | `html_table` / 已启用 | 模型价格（Worker 配置已核验） | [providers/zhipu.md](providers/zhipu.md) |
+| 智谱 BigModel | `org:zhipu` | `src:zhipu-pricing` | `html_table` / 已启用 | 模型价格（按 Token 计价表、阶梯行取最低档）、Batch 口径（人工维护）；定价页无 Token Plan | [providers/zhipu.md](providers/zhipu.md) |
 | MiniMax | `org:minimax` | `src:minimax-pricing` | `html_table` / 已启用 | 模型价格（Worker 配置已核验） | [providers/minimax.md](providers/minimax.md) |
 | 硅基流动 SiliconFlow | `org:siliconflow` | `src:siliconflow-pricing` | `embedded_json` / 已启用 | 模型价格（Worker 配置已核验） | [providers/siliconflow.md](providers/siliconflow.md) |
 | 共绩算力 | `org:gongji` | `src:gongji-pricing` | `html_table` / 已启用 | 模型价格（Worker 配置已核验） | [providers/gongji.md](providers/gongji.md) |
