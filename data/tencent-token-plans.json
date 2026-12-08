@@ -3,7 +3,7 @@
   "currency": "CNY",
   "personal": {
     "source": "https://cloud.tencent.com/document/product/1823/130060",
-    "verified_at": "2026-12-08T09:26:34.783Z",
+    "verified_at": "2026-12-08T23:55:32.038Z",
     "note": "通用与 Hy 为两个独立系列，月度额度以积分计，不可与按量 Token 单价混算；每个主账号最多同时持有 2 个套餐（每系列 1 档）。",
     "general_plans": [
       {
@@ -53,7 +53,7 @@
   "enterprise": {
     "pro": {
       "source": "https://cloud.tencent.com/document/product/1823/130659",
-      "verified_at": "2026-12-08T09:26:34.783Z",
+      "verified_at": "2026-12-08T23:55:32.038Z",
       "note": "按月自定义购买积分池，单次最低 5 万积分，月度未使用积分月底作废。",
       "plans": [
         {
@@ -65,7 +65,7 @@
     },
     "lite": {
       "source": "https://cloud.tencent.com/document/product/1823/131173",
-      "verified_at": "2026-12-08T09:26:34.783Z",
+      "verified_at": "2026-12-08T23:55:32.038Z",
       "note": "按月自定义购买 Token 池，单次最低 5,000 万 tokens，仅支持 Auto 智能路由模型（auto）；广州与新加坡分地域定价。",
       "plans": [
         {
