@@ -1189,5 +1189,262 @@
     "detected_at": "2026-12-06T15:45:58Z",
     "source": "src:baidu-model-catalog",
     "created_at": "2026-12-06T15:45:58Z"
+  },
+  {
+    "offer": "offer:tencent-hy4",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:hunyuan-hy4",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-hy4-flash",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:hunyuan-hy4-flash",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-hy3",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:hunyuan-hy3",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-deepseek-v4.1-flash-1017",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:deepseek-v4.1-flash-1017",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-deepseek-v4.1-flash",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:deepseek-v4.1-flash",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-glm-5.3",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:glm-5.3",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-glm-5.3-flash",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:glm-5.3-flash",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-glm-5.2",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:glm-5.2",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-kimi-k3",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:kimi-k3",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-kimi-k2.6",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:kimi-k2.6",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-minimax-m4",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:minimax-m4",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-minimax-m3",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:minimax-m3",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-step-5",
+    "field_changed": "offer_added",
+    "old_value": null,
+    "new_value": "org:tencent / model:step-5",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-hy4",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-hy4-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-hy4-flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-hy4-flash-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-hy3",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-hy3-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-deepseek-v4.1-flash-1017",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "peak_offpeak",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-deepseek-v4.1-flash-1017-peak-offpeak",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-deepseek-v4.1-flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "peak_offpeak",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-deepseek-v4.1-flash-peak-offpeak",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-glm-5.3",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-glm-5.3-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-glm-5.3-flash",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-glm-5.3-flash-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-glm-5.2",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-glm-5.2-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-kimi-k3",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-kimi-k3-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-kimi-k2.6",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-kimi-k2.6-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-minimax-m4",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-minimax-m4-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-minimax-m3",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "tiered",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-minimax-m3-tier-0-512k",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-minimax-m3",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "tiered",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-minimax-m3-tier-512k-plus",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
+  },
+  {
+    "offer": "offer:tencent-step-5",
+    "field_changed": "pricing_rule_added",
+    "old_value": null,
+    "new_value": "on_demand",
+    "detected_at": "2026-12-06T16:34:02Z",
+    "rule": "rule:tencent-step-5-ondemand",
+    "source": "src:tencent-pricing",
+    "created_at": "2026-12-06T16:34:02Z"
   }
 ]
