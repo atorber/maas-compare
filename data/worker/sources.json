@@ -97,27 +97,6 @@
     "enabled": true
   },
   {
-    "source": "src:gongji-pricing",
-    "provider_org": "org:gongji",
-    "adapter": "html_table",
-    "url": "https://www.gongjiyun.com/price",
-    "enabled": true,
-    "columns": {
-      "model": [
-        "模型名称"
-      ],
-      "input_price_micro": [
-        "输入"
-      ],
-      "output_price_micro": [
-        "输出"
-      ],
-      "cache_hit_input_micro": [
-        "输入缓存"
-      ]
-    }
-  },
-  {
     "source": "src:siliconflow-pricing",
     "provider_org": "org:siliconflow",
     "adapter": "embedded_json",

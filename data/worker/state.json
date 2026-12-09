@@ -105,13 +105,6 @@
     "last_fetched_at": null
   },
   {
-    "source": "src:gongji-pricing",
-    "last_fact_count": 21,
-    "fetch_status": "ok",
-    "last_error": null,
-    "last_fetched_at": "2026-12-08T23:55:28Z"
-  },
-  {
     "source": "src:mobile-pricing",
     "last_fact_count": null,
     "fetch_status": "never",
@@ -119,21 +112,7 @@
     "last_fetched_at": null
   },
   {
-    "source": "src:unicom-pricing",
-    "last_fact_count": null,
-    "fetch_status": "never",
-    "last_error": null,
-    "last_fetched_at": null
-  },
-  {
     "source": "src:telecom-pricing",
-    "last_fact_count": null,
-    "fetch_status": "never",
-    "last_error": null,
-    "last_fetched_at": null
-  },
-  {
-    "source": "src:spark-pricing",
     "last_fact_count": null,
     "fetch_status": "never",
     "last_error": null,

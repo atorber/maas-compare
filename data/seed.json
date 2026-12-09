@@ -122,14 +122,6 @@
       "min_facts": 4
     },
     {
-      "_key": "src:gongji-pricing",
-      "url": "https://www.gongjiyun.com/price",
-      "publisher": "共绩算力",
-      "source_type": "official_pricing",
-      "captured_at": "2026-12-03T08:00:00Z",
-      "min_facts": 3
-    },
-    {
       "_key": "src:mobile-pricing",
       "url": "https://ecloud.10086.cn/home/pricing",
       "publisher": "移动云",
@@ -138,25 +130,9 @@
       "min_facts": 3
     },
     {
-      "_key": "src:unicom-pricing",
-      "url": "https://www.unicom.com/product/yuanjing",
-      "publisher": "联通元景",
-      "source_type": "official_pricing",
-      "captured_at": "2026-12-03T08:00:00Z",
-      "min_facts": 3
-    },
-    {
       "_key": "src:telecom-pricing",
       "url": "https://www.ctyun.cn/products/mas",
       "publisher": "天翼云",
-      "source_type": "official_pricing",
-      "captured_at": "2026-12-03T08:00:00Z",
-      "min_facts": 3
-    },
-    {
-      "_key": "src:spark-pricing",
-      "url": "https://xinghuo.xfyun.cn/sparkapi",
-      "publisher": "讯飞星火",
       "source_type": "official_pricing",
       "captured_at": "2026-12-03T08:00:00Z",
       "min_facts": 3
@@ -267,12 +243,6 @@
       "official_site": "https://www.stepfun.com"
     },
     {
-      "_key": "org:spark",
-      "name": "讯飞星火",
-      "type": "vertical",
-      "official_site": "https://xinghuo.xfyun.cn"
-    },
-    {
       "_key": "org:siliconflow",
       "name": "硅基流动 SiliconFlow",
       "type": "aggregator",
@@ -287,25 +257,11 @@
       "notes": "聚合多家模型 API，提供 Token Plan 订阅套餐"
     },
     {
-      "_key": "org:gongji",
-      "name": "共绩算力",
-      "type": "aggregator",
-      "official_site": "https://www.gongjiyun.com",
-      "notes": "聚合多家开源模型 API"
-    },
-    {
       "_key": "org:china-mobile",
       "name": "移动云",
       "type": "telecom",
       "official_site": "https://ecloud.10086.cn",
       "notes": "运营商云，支持政企专线接入"
-    },
-    {
-      "_key": "org:china-unicom",
-      "name": "联通元景",
-      "type": "telecom",
-      "official_site": "https://www.unicom.com",
-      "notes": "运营商 MaaS 平台"
     },
     {
       "_key": "org:china-telecom",
@@ -502,20 +458,6 @@
       ],
       "aliases": [
         "step-3.5"
-      ]
-    },
-    {
-      "_key": "model:spark-5",
-      "canonical_id": "spark-5",
-      "display_name": "讯飞星火 5",
-      "owner_org": "org:spark",
-      "context_window": 128000,
-      "modalities": [
-        "text"
-      ],
-      "aliases": [
-        "spark-5",
-        "星火 5"
       ]
     },
     {
@@ -885,16 +827,6 @@
       "status": "active"
     },
     {
-      "_key": "offer:spark-spark5",
-      "provider_org": "org:spark",
-      "model": "model:spark-5",
-      "provider_model_id": "spark-5",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
       "_key": "offer:aliyun-qwen35max",
       "provider_org": "org:aliyun-bailian",
       "model": "model:qwen3.5-max",
@@ -1098,26 +1030,6 @@
       "status": "active"
     },
     {
-      "_key": "offer:gongji-deepseekv4",
-      "provider_org": "org:gongji",
-      "model": "model:deepseek-v4",
-      "provider_model_id": "deepseek-v4",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "deprecated"
-    },
-    {
-      "_key": "offer:gongji-qwen35plus",
-      "provider_org": "org:gongji",
-      "model": "model:qwen3.5-plus",
-      "provider_model_id": "qwen3.5-plus",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "deprecated"
-    },
-    {
       "_key": "offer:mobile-deepseekv4",
       "provider_org": "org:china-mobile",
       "model": "model:deepseek-v4",
@@ -1137,26 +1049,6 @@
       "direct_connect_cn": 1,
       "invoice_support": 1,
       "data_retention": "政企客户可签署数据不落地协议",
-      "status": "active"
-    },
-    {
-      "_key": "offer:unicom-deepseekv4",
-      "provider_org": "org:china-unicom",
-      "model": "model:deepseek-v4",
-      "provider_model_id": "DeepSeek-V4",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:unicom-qwen35plus",
-      "provider_org": "org:china-unicom",
-      "model": "model:qwen3.5-plus",
-      "provider_model_id": "Qwen3.5-Plus",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
       "status": "active"
     },
     {
@@ -1274,76 +1166,6 @@
       "provider_org": "org:volcengine-ark",
       "model": "model:glm-5.4",
       "provider_model_id": "glm-5.4",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:gongji-deepseekv4pro",
-      "provider_org": "org:gongji",
-      "model": "model:deepseek-v4-pro",
-      "provider_model_id": "DeepSeek V4 Pro",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:gongji-qwen37max",
-      "provider_org": "org:gongji",
-      "model": "model:qwen3.7-max",
-      "provider_model_id": "Qwen 3.7 Max",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:gongji-kimik3",
-      "provider_org": "org:gongji",
-      "model": "model:kimi-k3",
-      "provider_model_id": "Kimi K3",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:gongji-glm52",
-      "provider_org": "org:gongji",
-      "model": "model:glm-5.2",
-      "provider_model_id": "GLM 5.2",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:gongji-deepseekv4flash",
-      "provider_org": "org:gongji",
-      "model": "model:deepseek-v4-flash",
-      "provider_model_id": "DeepSeek V4 Flash",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:gongji-kimik26",
-      "provider_org": "org:gongji",
-      "model": "model:kimi-k2.6",
-      "provider_model_id": "Kimi K2.6",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:gongji-hy3preview",
-      "provider_org": "org:gongji",
-      "model": "model:hunyuan-hy3",
-      "provider_model_id": "Tencent/hy3-preview",
       "deployment": "public_api",
       "direct_connect_cn": 1,
       "invoice_support": 1,
@@ -1802,19 +1624,6 @@
       "cache_hit_input_micro": 1000000
     },
     {
-      "_key": "rule:spark-spark5-ondemand",
-      "offer": "offer:spark-spark5",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:spark-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 2000000,
-      "output_price_micro": 8000000,
-      "cache_hit_input_micro": 400000
-    },
-    {
       "_key": "rule:volc-doubao20pro-ondemand",
       "offer": "offer:volc-doubao20pro",
       "billing_mode": "on_demand",
@@ -2084,32 +1893,6 @@
       "cache_hit_input_micro": 1000000
     },
     {
-      "_key": "rule:gongji-deepseekv4-ondemand",
-      "offer": "offer:gongji-deepseekv4",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 3500000,
-      "output_price_micro": 14000000,
-      "cache_hit_input_micro": 900000
-    },
-    {
-      "_key": "rule:gongji-qwen35plus-ondemand",
-      "offer": "offer:gongji-qwen35plus",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 1000000,
-      "output_price_micro": 3000000,
-      "cache_hit_input_micro": 250000
-    },
-    {
       "_key": "rule:mobile-deepseekv4-ondemand",
       "offer": "offer:mobile-deepseekv4",
       "billing_mode": "on_demand",
@@ -2129,32 +1912,6 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:mobile-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 1200000,
-      "output_price_micro": 3600000,
-      "cache_hit_input_micro": 300000
-    },
-    {
-      "_key": "rule:unicom-deepseekv4-ondemand",
-      "offer": "offer:unicom-deepseekv4",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:unicom-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 4000000,
-      "output_price_micro": 16000000,
-      "cache_hit_input_micro": 1000000
-    },
-    {
-      "_key": "rule:unicom-qwen35plus-ondemand",
-      "offer": "offer:unicom-qwen35plus",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:unicom-pricing",
       "verified_at": "2026-12-03T08:00:00Z",
       "verified_by": "manual",
       "input_price_micro": 1200000,
@@ -2320,96 +2077,6 @@
       "input_price_micro": 8000000,
       "output_price_micro": 28000000,
       "cache_hit_input_micro": 2000000
-    },
-    {
-      "_key": "rule:gongji-deepseekv4pro-ondemand",
-      "offer": "offer:gongji-deepseekv4pro",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-04T18:10:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 3000000,
-      "output_price_micro": 6000000,
-      "cache_hit_input_micro": 20000
-    },
-    {
-      "_key": "rule:gongji-qwen37max-ondemand",
-      "offer": "offer:gongji-qwen37max",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-04T18:10:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 12000000,
-      "output_price_micro": 36000000
-    },
-    {
-      "_key": "rule:gongji-kimik3-ondemand",
-      "offer": "offer:gongji-kimik3",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-04T18:20:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 20000000,
-      "output_price_micro": 100000000,
-      "cache_hit_input_micro": 2000000
-    },
-    {
-      "_key": "rule:gongji-glm52-ondemand",
-      "offer": "offer:gongji-glm52",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-04T18:20:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 8000000,
-      "output_price_micro": 28000000,
-      "cache_hit_input_micro": 2000000
-    },
-    {
-      "_key": "rule:gongji-deepseekv4flash-ondemand",
-      "offer": "offer:gongji-deepseekv4flash",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-04T18:20:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 1000000,
-      "output_price_micro": 2000000,
-      "cache_hit_input_micro": 20000
-    },
-    {
-      "_key": "rule:gongji-kimik26-ondemand",
-      "offer": "offer:gongji-kimik26",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-04T18:20:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 6500000,
-      "output_price_micro": 27000000,
-      "cache_hit_input_micro": 1100000
-    },
-    {
-      "_key": "rule:gongji-hy3preview-ondemand",
-      "offer": "offer:gongji-hy3preview",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:gongji-pricing",
-      "verified_at": "2026-12-04T18:20:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 1200000,
-      "output_price_micro": 4000000,
-      "cache_hit_input_micro": 400000
     },
     {
       "_key": "rule:siliconflow-glm53-ondemand",
