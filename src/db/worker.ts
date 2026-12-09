@@ -402,8 +402,14 @@ function extractQianfanFacts(text: string): Fact[] {
     const required = ['模型名称', '版本名称', '服务内容', '子项', '在线推理', '单位'];
     if (!header || required.some((name) => header.filter((cell) => cell === name).length !== 1)) throw new Error(`千帆报价表头变更：${id}`);
     const cols = required.map((name) => header.indexOf(name));
+    // 页面偶有残缺行（单元格数量与表头不一致，或含空单元格）。这类行拿不到完整报价，
+    // 只记录并跳过；若因此导致事实数骤降，仍由 min_facts / shrink_tolerance 熔断兜底。
+    let skippedRows = 0;
     for (const row of rows) {
-      if (row.length !== header.length || row.some((cell) => cell == null)) throw new Error(`千帆报价行列数异常：${id}`);
+      if (row.length !== header.length || row.some((cell) => cell == null)) {
+        skippedRows++;
+        continue;
+      }
       const [name, version, service, item, price, unit] = cols.map((i) => row[i]);
       if (normCell(unit).toLowerCase() !== '元/千tokens' || !service.startsWith('推理服务')) continue;
       const modelText = version.replace(/（即将下线）$|[）)]$/u, '').trim().toLowerCase();
@@ -436,6 +442,7 @@ function extractQianfanFacts(text: string): Fact[] {
       if (previous && previous.valueMicro !== valueMicro) throw new Error(`千帆同版本报价不一致：${version} ${item}`);
       facts.set(key, { modelText, field, billingMode, tierMin, tierMax, valueMicro });
     }
+    if (skippedRows) console.warn(`千帆报价章节 ${id}：跳过 ${skippedRows} 行残缺数据`);
   }
   if (sections.size) throw new Error(`千帆报价缺少章节：${[...sections].join('、')}`);
   return [...facts.values()];

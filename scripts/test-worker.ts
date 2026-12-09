@@ -340,7 +340,13 @@ assert.deepEqual(extractFacts(qianfanCfg, qianfanPage()).map((f) => [f.modelText
 ]);
 assert.throws(() => extractFacts(qianfanCfg, qianfanPage(qianfanRows.replace('原价：0.002', '原价：0.003'))), /同版本报价不一致/);
 assert.throws(() => extractFacts(qianfanCfg, qianfanTable('按量后付费', qianfanRows)), /缺少章节/);
-console.log('✓ 千帆纵向报价：原价、峰谷、阶梯、跨表去重和改版熔断');
+// 残缺行（单元格少于表头、含空单元格）应被跳过，完整行照常采集，不再整源熔断
+const qianfanWithBroken = `<tr><td>残缺</td><td>broken-1</td><td>推理服务</td><td>输入</td></tr>` + qianfanRows;
+assert.deepEqual(extractFacts(qianfanCfg, qianfanPage(qianfanWithBroken)).map((f) => [f.modelText, f.billingMode, f.valueMicro, f.tierMin, f.tierMax]), [
+  ['flash-1017', 'peak_offpeak', 2000000, undefined, undefined],
+  ['ernie-5.1', 'tiered', 6000000, 32000, 128000],
+]);
+console.log('✓ 千帆纵向报价：原价、峰谷、阶梯、跨表去重、残缺行跳过和改版熔断');
 
 const tencentCfg: WorkerSourceConfig = { ...cfg, adapter: 'tencent_pricing' };
 const tencentHeader = `<tr><td>模型名称</td><td>model（调用参数）</td><td>条件 （token）</td><td>峰谷计费</td><td>推理输入 （元/百万 tokens）</td><td>推理输出 （元/百万 tokens）</td><td>缓存命中 （元/百万 tokens）</td><td>缓存写入-5min（元/百万 tokens）</td><td>缓存写入-1h（元/百万 tokens）</td></tr>`;
