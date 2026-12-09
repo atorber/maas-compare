@@ -1,5 +1,5 @@
 {
-  "snapshot_date": "2026-12-08",
+  "snapshot_date": "2026-12-09",
   "data_notice": "种子数据：除七牛云/腾讯云 GLM-5.4 与词元无忧价格外，其余数值为搭建期依据公开定价页整理的初始快照，上线前请按各条目来源链接逐条复核；未核实的字段为 null（页面显示“未核实”），不以 0 或默认值填充。预留吞吐（TPM 预留）套餐依据各厂商公开文档整理计费规则与公开起步档位，需控制台或商务询价的规格与月费均记为 null。",
   "fx_rates": {
     "USD": 7.1,
@@ -2249,10 +2249,11 @@
       "currency": "CNY",
       "fx_rate_micro": 1000000,
       "source": "src:baidu-model-pricing",
-      "verified_at": "2026-12-06T15:42:12Z",
-      "verified_by": "manual",
+      "verified_at": "2026-12-09T12:22:37Z",
+      "verified_by": "auto",
       "input_price_micro": 9000000,
       "output_price_micro": 27000000,
+      "cache_hit_input_micro": 300000,
       "peak_multiplier_micro": 1000000,
       "free_quota_desc": "高峰 08:00–22:00；空闲输入单价未核实，不能对所有字段使用统一折扣。缓存报价标注限时，本次不录。空闲输出 13.5 元/百万 tokens。"
     },

@@ -498,62 +498,6 @@
     "created_at": "2026-12-04T18:07:10Z"
   },
   {
-    "offer": "offer:gongji-deepseekv4",
-    "field_changed": "status",
-    "old_value": "active",
-    "new_value": "deprecated",
-    "detected_at": "2026-12-04T18:12:03Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:12:03Z"
-  },
-  {
-    "offer": "offer:gongji-qwen35plus",
-    "field_changed": "status",
-    "old_value": "active",
-    "new_value": "deprecated",
-    "detected_at": "2026-12-04T18:12:03Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:12:03Z"
-  },
-  {
-    "offer": "offer:gongji-deepseekv4pro",
-    "field_changed": "offer_added",
-    "old_value": null,
-    "new_value": "org:gongji / model:deepseek-v4-pro",
-    "detected_at": "2026-12-04T18:12:03Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:12:03Z"
-  },
-  {
-    "offer": "offer:gongji-qwen37max",
-    "field_changed": "offer_added",
-    "old_value": null,
-    "new_value": "org:gongji / model:qwen3.7-max",
-    "detected_at": "2026-12-04T18:12:03Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:12:03Z"
-  },
-  {
-    "offer": "offer:gongji-deepseekv4pro",
-    "field_changed": "pricing_rule_added",
-    "old_value": null,
-    "new_value": "on_demand",
-    "detected_at": "2026-12-04T18:12:03Z",
-    "rule": "rule:gongji-deepseekv4pro-ondemand",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:12:03Z"
-  },
-  {
-    "offer": "offer:gongji-qwen37max",
-    "field_changed": "pricing_rule_added",
-    "old_value": null,
-    "new_value": "on_demand",
-    "detected_at": "2026-12-04T18:12:03Z",
-    "rule": "rule:gongji-qwen37max-ondemand",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:12:03Z"
-  },
-  {
     "offer": "offer:deepseek-v4",
     "field_changed": "provider_model_id",
     "old_value": "deepseek-chat",
@@ -617,51 +561,6 @@
     "created_at": "2026-12-04T18:47:18Z"
   },
   {
-    "offer": "offer:gongji-kimik3",
-    "field_changed": "offer_added",
-    "old_value": null,
-    "new_value": "org:gongji / model:kimi-k3",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-glm52",
-    "field_changed": "offer_added",
-    "old_value": null,
-    "new_value": "org:gongji / model:glm-5.2",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-deepseekv4flash",
-    "field_changed": "offer_added",
-    "old_value": null,
-    "new_value": "org:gongji / model:deepseek-v4-flash",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-kimik26",
-    "field_changed": "offer_added",
-    "old_value": null,
-    "new_value": "org:gongji / model:kimi-k2.6",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-hy3preview",
-    "field_changed": "offer_added",
-    "old_value": null,
-    "new_value": "org:gongji / model:hunyuan-hy3",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
     "offer": "offer:siliconflow-glm53",
     "field_changed": "offer_added",
     "old_value": null,
@@ -722,56 +621,6 @@
     "new_value": "org:aliyun-bailian / model:kimi-k3.1-pro",
     "detected_at": "2026-12-04T18:47:18Z",
     "source": "src:aliyun-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-kimik3",
-    "field_changed": "pricing_rule_added",
-    "old_value": null,
-    "new_value": "on_demand",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "rule": "rule:gongji-kimik3-ondemand",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-glm52",
-    "field_changed": "pricing_rule_added",
-    "old_value": null,
-    "new_value": "on_demand",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "rule": "rule:gongji-glm52-ondemand",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-deepseekv4flash",
-    "field_changed": "pricing_rule_added",
-    "old_value": null,
-    "new_value": "on_demand",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "rule": "rule:gongji-deepseekv4flash-ondemand",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-kimik26",
-    "field_changed": "pricing_rule_added",
-    "old_value": null,
-    "new_value": "on_demand",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "rule": "rule:gongji-kimik26-ondemand",
-    "source": "src:gongji-pricing",
-    "created_at": "2026-12-04T18:47:18Z"
-  },
-  {
-    "offer": "offer:gongji-hy3preview",
-    "field_changed": "pricing_rule_added",
-    "old_value": null,
-    "new_value": "on_demand",
-    "detected_at": "2026-12-04T18:47:18Z",
-    "rule": "rule:gongji-hy3preview-ondemand",
-    "source": "src:gongji-pricing",
     "created_at": "2026-12-04T18:47:18Z"
   },
   {

@@ -4,14 +4,14 @@
     "last_fact_count": 135,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-08T23:55:24Z"
+    "last_fetched_at": "2026-12-09T12:22:27Z"
   },
   {
     "source": "src:deepseek-pricing",
     "last_fact_count": 6,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-08T23:55:25Z"
+    "last_fetched_at": "2026-12-09T12:22:31Z"
   },
   {
     "source": "src:moonshot-pricing",
@@ -25,7 +25,7 @@
     "last_fact_count": 22,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-08T23:55:29Z"
+    "last_fetched_at": "2026-12-09T12:22:38Z"
   },
   {
     "source": "src:stepfun-pricing",
@@ -39,7 +39,7 @@
     "last_fact_count": 98,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-08T23:55:27Z"
+    "last_fetched_at": "2026-12-09T12:22:32Z"
   },
   {
     "source": "src:aliyun-sla",
@@ -53,14 +53,14 @@
     "last_fact_count": 51,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-08T23:55:25Z"
+    "last_fetched_at": "2026-12-09T12:22:32Z"
   },
   {
     "source": "src:tencent-pricing",
     "last_fact_count": 135,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-08T23:55:27Z"
+    "last_fetched_at": "2026-12-09T12:22:31Z"
   },
   {
     "source": "src:tencent-sla",
@@ -92,10 +92,10 @@
   },
   {
     "source": "src:siliconflow-pricing",
-    "last_fact_count": 110,
+    "last_fact_count": 108,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-08T23:55:27Z"
+    "last_fetched_at": "2026-12-09T12:22:31Z"
   },
   {
     "source": "src:qiniu-pricing",
@@ -134,10 +134,10 @@
   },
   {
     "source": "src:baidu-model-pricing",
-    "last_fact_count": 41,
-    "fetch_status": "stale",
-    "last_error": "千帆报价行列数异常：按量后付费",
-    "last_fetched_at": "2026-12-06T21:05:48Z"
+    "last_fact_count": 45,
+    "fetch_status": "ok",
+    "last_error": null,
+    "last_fetched_at": "2026-12-09T12:22:37Z"
   },
   {
     "source": "src:baidu-model-catalog",
