@@ -36,7 +36,7 @@ SQLite(构建期)                      ← reset → migrate → import → expo
 | --- | --- | --- | --- | --- | --- |
 | 百度千帆 | `org:baidu-qianfan` | `src:baidu-model-pricing` | `qianfan_pricing` / 已启用 | 模型价格、模型列表、Token Plan（个人/企业） | [providers/baidu-qianfan.md](providers/baidu-qianfan.md) |
 | 腾讯 TokenHub | `org:tencent` | `src:tencent-pricing` | `tencent_pricing` / 已启用 | 模型价格（广州按量含峰谷/阶梯/多 ID）、模型列表、Token Plan（个人/企业） | [providers/tencent-tokenhub.md](providers/tencent-tokenhub.md) |
-| 阿里云百炼 | `org:aliyun-bailian` | `src:aliyun-pricing` | `html_table`（含 `tier_column`） / 已启用 | 模型价格（Worker 配置已核验）、模型列表（`.md` 版 `<Card>` 人工核验，非价格源） | [providers/aliyun-bailian.md](providers/aliyun-bailian.md) |
+| 阿里云百炼 | `org:aliyun-bailian` | `src:aliyun-pricing` | `html_table`（含 `tier_column`） / 已启用 | 模型价格（Worker 配置已核验）、模型列表（`.md` 版 `<Card>` 人工核验）、Token Plan 个人版/团队版（`.md` 版内联 `<table>`，均人工核验、非价格源） | [providers/aliyun-bailian.md](providers/aliyun-bailian.md) |
 | DeepSeek | `org:deepseek` | `src:deepseek-pricing` | `html_table`（转置表） / 已启用 | 模型价格（Worker 配置已核验） | [providers/deepseek.md](providers/deepseek.md) |
 | 火山方舟 | `org:volcengine-ark` | `src:volcengine-pricing` | `markdown_table` / 已启用 | 模型价格（Worker 配置已核验） | [providers/volcengine-ark.md](providers/volcengine-ark.md) |
 | 智谱 BigModel | `org:zhipu` | `src:zhipu-pricing` | `html_table` / 已启用 | 模型价格（按 Token 计价表、阶梯行取最低档）、Batch 口径（人工维护）；定价页无 Token Plan | [providers/zhipu.md](providers/zhipu.md) |
