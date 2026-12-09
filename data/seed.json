@@ -1,6 +1,6 @@
 {
   "snapshot_date": "2026-12-09",
-  "data_notice": "种子数据：除腾讯云 GLM-5.4 与词元无忧价格外，其余数值为搭建期依据公开定价页整理的初始快照，上线前请按各条目来源链接逐条复核；未核实的字段为 null（页面显示“未核实”），不以 0 或默认值填充。预留吞吐（TPM 预留）套餐依据各厂商公开文档整理计费规则与公开起步档位，需控制台或商务询价的规格与月费均记为 null。",
+  "data_notice": "种子数据：除腾讯云 GLM-5.4 与词元所价格外，其余数值为搭建期依据公开定价页整理的初始快照，上线前请按各条目来源链接逐条复核；未核实的字段为 null（页面显示“未核实”），不以 0 或默认值填充。预留吞吐（TPM 预留）套餐依据各厂商公开文档整理计费规则与公开起步档位，需控制台或商务询价的规格与月费均记为 null。",
   "fx_rates": {
     "USD": 7.1,
     "as_of": "2026-12-03",
@@ -117,7 +117,7 @@
     {
       "_key": "src:token5u-pricing",
       "url": "https://token5u.cn/api/pricing",
-      "publisher": "词元无忧 API（Token5U）",
+      "publisher": "词元所 API（Token5U）",
       "source_type": "official_pricing",
       "captured_at": "2026-12-04T09:15:00Z",
       "min_facts": 3
@@ -235,7 +235,7 @@
     },
     {
       "_key": "org:token5u",
-      "name": "词元无忧 API",
+      "name": "词元所 API",
       "type": "third_party_relay",
       "official_site": "https://token5u.cn",
       "notes": "第三方 API 中转站，非模型厂商官方渠道；公开价格取自站点 /api/pricing 接口，按分组倍率折算。资质、SLA、发票、数据留存均需自行核实"
