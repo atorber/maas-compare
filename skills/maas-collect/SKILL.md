@@ -28,7 +28,7 @@ SQLite(构建期)                      ← reset → migrate → import → expo
    - **单供应商核验 / 定向更新**：定位到目标供应商子文档，严格按该子文档的页面校验、表头映射与口径边界实测取数；涉及人工改写 `data/seed.json` 时同步更新 `verified_at` 为当前 UTC 时间。
    - **全量定时 / 批量采集**：按 `data/worker/sources.json` 中 `enabled: true` 的来源运行采集；若某来源失败或变更，再按对应子文档排查。
 2. **先读子文档再取数**：执行任何厂商抓取或核验前，**必须先读取下表对应的 `providers/<slug>.md`**。涉及多家供应商时按子文档逐家独立处理，互不混用口径（如地域、峰谷、按千/按百万 tokens、订阅积分池）。
-3. **未建档供应商处理**：若目标供应商不在下表（如 `org:moonshot`、`org:stepfun`、`org:huaweicloud`、`org:qiniu`、`org:china-mobile`、`org:china-telecom`、`org:token5u` 等），先复制 [providers/_template.md](providers/_template.md) 实测核验并新建 `providers/<slug>.md`，再补充到下方路由表。
+3. **未建档供应商处理**：若目标供应商不在下表（如 `org:moonshot`、`org:stepfun`、`org:china-mobile`、`org:china-telecom`、`org:token5u` 等），先复制 [providers/_template.md](providers/_template.md) 实测核验并新建 `providers/<slug>.md`，再补充到下方路由表。
 
 ### 供应商路由表
 

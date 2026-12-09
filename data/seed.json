@@ -1,6 +1,6 @@
 {
   "snapshot_date": "2026-12-09",
-  "data_notice": "种子数据：除七牛云/腾讯云 GLM-5.4 与词元无忧价格外，其余数值为搭建期依据公开定价页整理的初始快照，上线前请按各条目来源链接逐条复核；未核实的字段为 null（页面显示“未核实”），不以 0 或默认值填充。预留吞吐（TPM 预留）套餐依据各厂商公开文档整理计费规则与公开起步档位，需控制台或商务询价的规格与月费均记为 null。",
+  "data_notice": "种子数据：除腾讯云 GLM-5.4 与词元无忧价格外，其余数值为搭建期依据公开定价页整理的初始快照，上线前请按各条目来源链接逐条复核；未核实的字段为 null（页面显示“未核实”），不以 0 或默认值填充。预留吞吐（TPM 预留）套餐依据各厂商公开文档整理计费规则与公开起步档位，需控制台或商务询价的规格与月费均记为 null。",
   "fx_rates": {
     "USD": 7.1,
     "as_of": "2026-12-03",
@@ -92,34 +92,11 @@
       "min_facts": 4
     },
     {
-      "_key": "src:huaweicloud-pricing",
-      "url": "https://www.huaweicloud.com/pricing/calculator.html#/maas",
-      "publisher": "华为云",
-      "source_type": "official_pricing",
-      "captured_at": "2026-12-03T08:00:00Z",
-      "min_facts": 4
-    },
-    {
-      "_key": "src:huaweicloud-sla",
-      "url": "https://www.huaweicloud.com/declaration/sla.html",
-      "publisher": "华为云",
-      "source_type": "official_docs",
-      "captured_at": "2026-12-03T08:00:00Z"
-    },
-    {
       "_key": "src:siliconflow-pricing",
       "url": "https://cloud.siliconflow.cn/pricing",
       "publisher": "硅基流动",
       "source_type": "official_pricing",
       "captured_at": "2026-12-03T08:00:00Z"
-    },
-    {
-      "_key": "src:qiniu-pricing",
-      "url": "https://www.qiniu.com/prices",
-      "publisher": "七牛云",
-      "source_type": "official_pricing",
-      "captured_at": "2026-12-03T08:00:00Z",
-      "min_facts": 4
     },
     {
       "_key": "src:mobile-pricing",
@@ -205,13 +182,6 @@
       "notes": "文心系列官方平台，同时托管第三方模型"
     },
     {
-      "_key": "org:huaweicloud",
-      "name": "华为云 ModelArts",
-      "type": "cloud",
-      "official_site": "https://www.huaweicloud.com/product/modelarts.html",
-      "notes": "盘古系列官方平台，支持私有化部署"
-    },
-    {
       "_key": "org:deepseek",
       "name": "DeepSeek",
       "type": "model_vendor",
@@ -248,13 +218,6 @@
       "type": "aggregator",
       "official_site": "https://siliconflow.cn",
       "notes": "聚合多家开源/闭源模型 API"
-    },
-    {
-      "_key": "org:qiniu",
-      "name": "七牛云",
-      "type": "aggregator",
-      "official_site": "https://www.qiniu.com",
-      "notes": "聚合多家模型 API，提供 Token Plan 订阅套餐"
     },
     {
       "_key": "org:china-mobile",
@@ -960,26 +923,6 @@
       "status": "stale"
     },
     {
-      "_key": "offer:huawei-deepseekv4",
-      "provider_org": "org:huaweicloud",
-      "model": "model:deepseek-v4",
-      "provider_model_id": "DeepSeek-V4",
-      "deployment": "hybrid",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:huawei-qwen35plus",
-      "provider_org": "org:huaweicloud",
-      "model": "model:qwen3.5-plus",
-      "provider_model_id": "Qwen3.5-Plus",
-      "deployment": "hybrid",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
       "_key": "offer:siliconflow-glm54",
       "provider_org": "org:siliconflow",
       "model": "model:glm-5.4",
@@ -1008,26 +951,6 @@
       "direct_connect_cn": 1,
       "invoice_support": 1,
       "status": "deprecated"
-    },
-    {
-      "_key": "offer:qiniu-glm54",
-      "provider_org": "org:qiniu",
-      "model": "model:glm-5.4",
-      "provider_model_id": "glm-5.4",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
-    },
-    {
-      "_key": "offer:qiniu-deepseekv4",
-      "provider_org": "org:qiniu",
-      "model": "model:deepseek-v4",
-      "provider_model_id": "deepseek-v4",
-      "deployment": "public_api",
-      "direct_connect_cn": 1,
-      "invoice_support": 1,
-      "status": "active"
     },
     {
       "_key": "offer:mobile-deepseekv4",
@@ -1779,32 +1702,6 @@
       "cache_hit_input_micro": 1000000
     },
     {
-      "_key": "rule:huawei-deepseekv4-ondemand",
-      "offer": "offer:huawei-deepseekv4",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:huaweicloud-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 4000000,
-      "output_price_micro": 16000000,
-      "cache_hit_input_micro": 1000000
-    },
-    {
-      "_key": "rule:huawei-qwen35plus-ondemand",
-      "offer": "offer:huawei-qwen35plus",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:huaweicloud-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 1200000,
-      "output_price_micro": 3600000,
-      "cache_hit_input_micro": 300000
-    },
-    {
       "_key": "rule:siliconflow-glm54-ondemand",
       "offer": "offer:siliconflow-glm54",
       "billing_mode": "on_demand",
@@ -1842,55 +1739,6 @@
       "input_price_micro": 1200000,
       "output_price_micro": 3600000,
       "cache_hit_input_micro": 300000
-    },
-    {
-      "_key": "rule:qiniu-glm54-ondemand",
-      "offer": "offer:qiniu-glm54",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:qiniu-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 8000000,
-      "output_price_micro": 28000000,
-      "cache_hit_input_micro": 2000000
-    },
-    {
-      "_key": "rule:qiniu-glm54-subscription",
-      "offer": "offer:qiniu-glm54",
-      "billing_mode": "subscription",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:qiniu-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 8000000,
-      "output_price_micro": 28000000,
-      "cache_hit_input_micro": 2000000,
-      "peak_multiplier_micro": 1000000,
-      "offpeak_multiplier_micro": 300000,
-      "free_quota_desc": "Token Plan Enterprise S：月费 2999 元，夜间（00:00–08:00）按 0.3 倍计费，包年最低 4 折，与夜间折扣叠加后最低 1.2 折；超出套餐部分按量计费",
-      "plan_monthly_fee_micro": 2999000000,
-      "plan_offpeak_multiplier_micro": 300000,
-      "plan_annual_discount_micro": 4000000,
-      "plan_stacked_discount_micro": 1200000,
-      "plan_name": "Token Plan Enterprise S",
-      "plan_offpeak_window": "00:00–08:00",
-      "plan_overage_on_demand": 1
-    },
-    {
-      "_key": "rule:qiniu-deepseekv4-ondemand",
-      "offer": "offer:qiniu-deepseekv4",
-      "billing_mode": "on_demand",
-      "currency": "CNY",
-      "fx_rate_micro": 1000000,
-      "source": "src:qiniu-pricing",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual",
-      "input_price_micro": 4000000,
-      "output_price_micro": 16000000,
-      "cache_hit_input_micro": 1000000
     },
     {
       "_key": "rule:mobile-deepseekv4-ondemand",
@@ -2575,27 +2423,6 @@
       "private_deployment": 0,
       "audit_log": 0,
       "source": "src:tencent-sla",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual"
-    },
-    {
-      "offer": "offer:huawei-deepseekv4",
-      "sla_percent_micro": 99500000,
-      "sla_scope_note": "华为云 ModelArts 公共资源池可用性；专属资源池另议",
-      "compliance_notes": "支持专属资源池与私有化部署",
-      "private_deployment": 1,
-      "audit_log": 1,
-      "source": "src:huaweicloud-sla",
-      "verified_at": "2026-12-03T08:00:00Z",
-      "verified_by": "manual"
-    },
-    {
-      "offer": "offer:huawei-qwen35plus",
-      "sla_percent_micro": 99500000,
-      "sla_scope_note": "华为云 ModelArts 公共资源池可用性；专属资源池另议",
-      "private_deployment": 1,
-      "audit_log": 1,
-      "source": "src:huaweicloud-sla",
       "verified_at": "2026-12-03T08:00:00Z",
       "verified_by": "manual"
     },

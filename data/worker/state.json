@@ -77,32 +77,11 @@
     "last_fetched_at": null
   },
   {
-    "source": "src:huaweicloud-pricing",
-    "last_fact_count": null,
-    "fetch_status": "never",
-    "last_error": null,
-    "last_fetched_at": null
-  },
-  {
-    "source": "src:huaweicloud-sla",
-    "last_fact_count": null,
-    "fetch_status": "never",
-    "last_error": null,
-    "last_fetched_at": null
-  },
-  {
     "source": "src:siliconflow-pricing",
     "last_fact_count": 108,
     "fetch_status": "ok",
     "last_error": null,
     "last_fetched_at": "2026-12-09T12:22:31Z"
-  },
-  {
-    "source": "src:qiniu-pricing",
-    "last_fact_count": null,
-    "fetch_status": "never",
-    "last_error": null,
-    "last_fetched_at": null
   },
   {
     "source": "src:mobile-pricing",
