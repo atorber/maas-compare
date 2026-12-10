@@ -63,11 +63,14 @@
   "name": "某某云",
   "type": "cloud",
   "official_site": "https://www.xxx.com",
-  "notes": "可选备注"
+  "notes": "可选备注",
+  "parent_group": "所属集团，可选，如 阿里巴巴"
 }
 ```
 
-`type` 取值：`cloud` 云厂商 / `model_vendor` 模型原厂 / `aggregator` 聚合平台 / `telecom` 运营商 / `vertical` 垂直厂商 / `third_party_relay` 第三方中转。
+`type` 取值：`cloud` 云厂商 / `model_vendor` 模型厂商 / `aggregator` 聚合平台 / `telecom` 运营商 / `vertical` 垂直厂商 / `third_party_relay` 第三方中转。
+
+模型只登记在模型厂商（`model_vendor`）名下，云厂商只通过 `offers` 售卖模型。云厂商和它的模型厂商通常是同一集团下的两个主体（阿里云百炼 / 通义千问、火山方舟 / 字节跳动豆包、腾讯云 / 腾讯混元、百度千帆 / 百度文心），用 `parent_group` 表示这种归属，仅用于展示。
 
 ### 3. 模型 `models`（如果该模型还没有收录）
 
@@ -83,6 +86,8 @@
 ```
 
 `canonical_id` 全局唯一；`aliases` 用于搜索匹配。
+
+`owner_org` 必填，且必须指向 `type` 为 `model_vendor` 的供应商（模型研发方）；指向云厂商或其他类型的供应商时，`npm run db:import` 会报错并拒绝导入。
 
 ### 4. 报价 `offers`（一家厂商 × 一个模型 = 一条报价）
 

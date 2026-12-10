@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="border-t border-line bg-surface-lowest">
             <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-gutter-md px-page-margin py-gutter-md text-body-sm text-on-surface-variant">
               <span>
-                数据快照 {META.snapshot_date} · {META.counts.organizations} 家供应商 / {META.counts.models} 个模型 / {META.counts.offers} 条报价
+                数据快照 {META.snapshot_date} · {META.counts.selling_organizations} 家供应商 / {META.counts.models} 个模型 / {META.counts.offers} 条报价
                 {META.fx_rates?.USD ? ` · 汇率 1 USD = ${META.fx_rates.USD} CNY` : ''}
               </span>
               <span>非官方信息聚合，所有价格以厂商官方页面为准</span>

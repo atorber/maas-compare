@@ -89,10 +89,11 @@ export function buildSeedFromDb(
       return out;
     });
 
-  const organizations = db.prepare<[], Json>(`SELECT seed_key, name, type, official_site, notes FROM organizations ORDER BY id`).all().map((r) => {
-    const out: Json = { _key: r.seed_key, name: r.name, type: r.type };
-    if (r.official_site) out.official_site = r.official_site;
-    if (r.notes) out.notes = r.notes;
+  const organizations = db.prepare<[], Json>(`SELECT seed_key, name, type, official_site, notes, parent_group FROM organizations ORDER BY id`).all().map((r) => {
+   const out: Json = { _key: r.seed_key, name: r.name, type: r.type };
+   if (r.official_site) out.official_site = r.official_site;
+   if (r.notes) out.notes = r.notes;
+    if (r.parent_group) out.parent_group = r.parent_group;
     return out;
   });
 
@@ -265,7 +266,7 @@ export interface StaticExport {
 
 export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
   const now = nowUtc();
-  const orgById = new Map(db.prepare<[], Json>(`SELECT id, seed_key, name, type, official_site, notes FROM organizations`).all().map((r) => [Number(r.id), r]));
+  const orgById = new Map(db.prepare<[], Json>(`SELECT id, seed_key, name, type, official_site, notes, parent_group FROM organizations`).all().map((r) => [Number(r.id), r]));
   const sourceById = new Map(db.prepare<[], Json>(`SELECT id, seed_key, url, publisher, source_type, captured_at, fetch_status FROM source_references`).all().map((r) => [Number(r.id), r]));
   const modelById = new Map(
     db.prepare<[], Json>(`SELECT id, seed_key, canonical_id, display_name, owner_org_id, context_window, modalities, aliases FROM models`).all().map((r) => [Number(r.id), r]),
@@ -312,7 +313,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
       data_retention: o.data_retention ?? null,
       status: o.status,
       provider: org
-        ? { id: Number(org.id), seed_key: org.seed_key, name: org.name, type: org.type, official_site: org.official_site ?? null, notes: org.notes ?? null }
+        ? { id: Number(org.id), seed_key: org.seed_key, name: org.name, type: org.type, official_site: org.official_site ?? null, notes: org.notes ?? null, parent_group: org.parent_group ?? null }
         : null,
       model: modelRef(o.model_id),
       pricing_rules: ruleStmt
@@ -416,7 +417,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
 
   const organizations = [...orgById.values()]
     .sort((a, b) => Number(a.id) - Number(b.id))
-    .map((r) => ({ id: Number(r.id), seed_key: r.seed_key, name: r.name, type: r.type, official_site: r.official_site ?? null, notes: r.notes ?? null }));
+    .map((r) => ({ id: Number(r.id), seed_key: r.seed_key, name: r.name, type: r.type, official_site: r.official_site ?? null, notes: r.notes ?? null, parent_group: r.parent_group ?? null }));
 
   const activeOffers = new Map<number, number>();
   for (const o of offers) if (o.model && o.status === 'active') activeOffers.set(o.model.id, (activeOffers.get(o.model.id) ?? 0) + 1);
@@ -440,8 +441,10 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
       active_offers: activeOffers.get(Number(m.id)) ?? 0,
     }));
 
-  const counts = {
-    organizations: organizations.length,
+ const counts = {
+   organizations: organizations.length,
+    /** 有报价的供应商数：不含只做模型研发、本站未收录其报价的模型厂商 */
+    selling_organizations: new Set(offerRows.map((o) => Number(o.provider_org_id))).size,
     models: models.length,
     offers: offers.length,
     pricing_rules: offers.reduce((n, o) => n + o.pricing_rules.length, 0),

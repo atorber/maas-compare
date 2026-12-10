@@ -158,28 +158,56 @@
       "name": "阿里云百炼",
       "type": "cloud",
       "official_site": "https://www.aliyun.com/product/bailian",
-      "notes": "通义系列模型官方平台，同时托管第三方模型"
+      "notes": "通义系列模型官方平台，同时托管第三方模型",
+      "parent_group": "阿里巴巴"
+    },
+    {
+      "_key": "org:tongyi-qianwen",
+      "name": "通义千问",
+      "type": "model_vendor",
+      "notes": "模型研发方，与阿里云百炼同属阿里巴巴集团；模型经该平台等渠道售卖，本站未收录其自营报价。"
     },
     {
       "_key": "org:volcengine-ark",
       "name": "火山方舟",
       "type": "cloud",
       "official_site": "https://www.volcengine.com/product/ark",
-      "notes": "字节跳动豆包系列官方平台，同时托管第三方模型"
+      "notes": "字节跳动豆包系列官方平台，同时托管第三方模型",
+      "parent_group": "字节跳动"
+    },
+    {
+      "_key": "org:doubao",
+      "name": "字节跳动豆包",
+      "type": "model_vendor",
+      "notes": "模型研发方，与火山方舟同属字节跳动集团；模型经该平台等渠道售卖，本站未收录其自营报价。"
     },
     {
       "_key": "org:tencent",
       "name": "腾讯云 TokenHub",
       "type": "cloud",
       "official_site": "https://cloud.tencent.com/product/tokenhub",
-      "notes": "混元系列官方平台，同时托管第三方模型"
+      "notes": "混元系列官方平台，同时托管第三方模型",
+      "parent_group": "腾讯"
+    },
+    {
+      "_key": "org:hunyuan",
+      "name": "腾讯混元",
+      "type": "model_vendor",
+      "notes": "模型研发方，与腾讯云 TokenHub同属腾讯集团；模型经该平台等渠道售卖，本站未收录其自营报价。"
     },
     {
       "_key": "org:baidu-qianfan",
       "name": "百度千帆",
       "type": "cloud",
       "official_site": "https://cloud.baidu.com/product/wenxinworkshop",
-      "notes": "文心系列官方平台，同时托管第三方模型"
+      "notes": "文心系列官方平台，同时托管第三方模型",
+      "parent_group": "百度"
+    },
+    {
+      "_key": "org:ernie",
+      "name": "百度文心",
+      "type": "model_vendor",
+      "notes": "模型研发方，与百度千帆同属百度集团；模型经该平台等渠道售卖，本站未收录其自营报价。"
     },
     {
       "_key": "org:deepseek",
@@ -315,7 +343,7 @@
       "_key": "model:qwen3.5-max",
       "canonical_id": "qwen3.5-max",
       "display_name": "Qwen3.5-Max",
-      "owner_org": "org:aliyun-bailian",
+      "owner_org": "org:tongyi-qianwen",
       "context_window": 256000,
       "modalities": [
         "text"
@@ -329,7 +357,7 @@
       "_key": "model:qwen3.5-plus",
       "canonical_id": "qwen3.5-plus",
       "display_name": "Qwen3.5-Plus",
-      "owner_org": "org:aliyun-bailian",
+      "owner_org": "org:tongyi-qianwen",
       "context_window": 1000000,
       "modalities": [
         "text"
@@ -343,7 +371,7 @@
       "_key": "model:doubao-seed-2.0-pro",
       "canonical_id": "doubao-seed-2.0-pro",
       "display_name": "豆包 Seed 2.0 Pro",
-      "owner_org": "org:volcengine-ark",
+      "owner_org": "org:doubao",
       "context_window": 256000,
       "modalities": [
         "text",
@@ -358,7 +386,7 @@
       "_key": "model:doubao-seed-2.0-lite",
       "canonical_id": "doubao-seed-2.0-lite",
       "display_name": "豆包 Seed 2.0 Lite",
-      "owner_org": "org:volcengine-ark",
+      "owner_org": "org:doubao",
       "context_window": 256000,
       "modalities": [
         "text"
@@ -386,7 +414,7 @@
       "_key": "model:ernie-5.0",
       "canonical_id": "ernie-5.0",
       "display_name": "文心 5.0",
-      "owner_org": "org:baidu-qianfan",
+      "owner_org": "org:ernie",
       "context_window": 128000,
       "modalities": [
         "text"
@@ -400,7 +428,7 @@
       "_key": "model:hunyuan-t1",
       "canonical_id": "hunyuan-t1",
       "display_name": "混元 T1",
-      "owner_org": "org:tencent",
+      "owner_org": "org:hunyuan",
       "context_window": 128000,
       "modalities": [
         "text"
@@ -484,7 +512,7 @@
       "_key": "model:qwen3.7-max",
       "canonical_id": "qwen3.7-max",
       "display_name": "Qwen3.7-Max",
-      "owner_org": "org:aliyun-bailian",
+      "owner_org": "org:tongyi-qianwen",
       "context_window": 256000,
       "modalities": [
         "text"
@@ -541,7 +569,7 @@
       "_key": "model:hunyuan-hy3",
       "canonical_id": "hunyuan-hy3",
       "display_name": "混元 Hy3",
-      "owner_org": "org:tencent",
+      "owner_org": "org:hunyuan",
       "context_window": 128000,
       "modalities": [
         "text"
@@ -571,7 +599,7 @@
       "_key": "model:qwen4-max",
       "canonical_id": "qwen4-max",
       "display_name": "Qwen4-Max",
-      "owner_org": "org:aliyun-bailian",
+      "owner_org": "org:tongyi-qianwen",
       "context_window": 1000000,
       "modalities": [
         "text"
@@ -584,7 +612,7 @@
       "_key": "model:qwen3.7-plus",
       "canonical_id": "qwen3.7-plus",
       "display_name": "Qwen3.7-Plus",
-      "owner_org": "org:aliyun-bailian",
+      "owner_org": "org:tongyi-qianwen",
       "context_window": 1000000,
       "modalities": [
         "text"
@@ -597,7 +625,7 @@
       "_key": "model:ernie-5.5-flash-preview",
       "canonical_id": "ernie-5.5-flash-preview",
       "display_name": "ERNIE-5.5-Flash-Preview",
-      "owner_org": "org:baidu-qianfan",
+      "owner_org": "org:ernie",
       "context_window": 1000000,
       "modalities": [
         "text"
@@ -607,7 +635,7 @@
       "_key": "model:ernie-light-dt-1.0",
       "canonical_id": "ernie-light-dt-1.0",
       "display_name": "ERNIE-Light-DT-1.0",
-      "owner_org": "org:baidu-qianfan",
+      "owner_org": "org:ernie",
       "context_window": 1000000,
       "modalities": [
         "text"
@@ -647,7 +675,7 @@
       "_key": "model:ernie-5.1",
       "canonical_id": "ernie-5.1",
       "display_name": "ERNIE 5.1",
-      "owner_org": "org:baidu-qianfan",
+      "owner_org": "org:ernie",
       "context_window": 128000,
       "modalities": [
         "text"
@@ -657,7 +685,7 @@
       "_key": "model:hunyuan-hy4",
       "canonical_id": "hy4",
       "display_name": "混元 Hy4",
-      "owner_org": "org:tencent",
+      "owner_org": "org:hunyuan",
       "context_window": 1000000,
       "modalities": [
         "text",
@@ -673,7 +701,7 @@
       "_key": "model:hunyuan-hy4-flash",
       "canonical_id": "hy4-flash",
       "display_name": "混元 Hy4 Flash",
-      "owner_org": "org:tencent",
+      "owner_org": "org:hunyuan",
       "context_window": 1000000,
       "modalities": [
         "text",

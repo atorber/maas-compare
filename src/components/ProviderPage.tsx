@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { listProviders, modePrice } from '@/lib/providers';
-import { META } from '@/lib/data';
+import { META, MODELS } from '@/lib/data';
 import { FIELD_LABELS, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER, fmtDate, fmtDateTime, fmtFieldValue, fmtInt, fmtPercent, fmtPrice } from '@/lib/format';
 import type { BillingMode, ChangeEvent, MicroField, Offer, OrgType } from '@/lib/data';
 import { NullText, OfferLink, RelayWarning, SourceLink } from './ui';
@@ -78,7 +78,10 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
   const allInvoice = offers.length > 0 && offers.every((o) => o.invoice_support === 1);
   const anyInvoice = offers.some((o) => o.invoice_support === 1);
   // minInputMicro 是人民币微单位；人民币→美元展示用全局汇率，线性换算后仍是微单位
-  const minInput = cnyToDisplay(current.minInputMicro, currency, fx);
+ const minInput = cnyToDisplay(current.minInputMicro, currency, fx);
+  // 模型只登记在模型厂商名下：这里列出该供应商研发的模型，以及同集团的其他供应商（云厂商 ↔ 模型厂商）
+  const ownedModels = MODELS.filter((m) => m.owner_org_id === org.id);
+  const siblings = org.parent_group ? providers.filter((p) => p.org.seed_key !== org.seed_key && p.org.parent_group === org.parent_group) : [];
 
   return (
     <div className="grid grid-cols-12 items-start gap-gutter-lg">
@@ -150,11 +153,48 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
               {current.latestVerifiedAt && (
                 <>
                   {' '}
-                  · 报价最后核实于 <span className="num">{fmtDate(current.latestVerifiedAt)}</span>
-                </>
-              )}
-            </p>
-          </div>
+                 · 报价最后核实于 <span className="num">{fmtDate(current.latestVerifiedAt)}</span>
+               </>
+             )}
+           </p>
+            {(org.parent_group || ownedModels.length > 0) && (
+              <p className="text-body-sm text-on-surface-variant">
+                {org.parent_group && (
+                  <>
+                    所属集团：{org.parent_group}
+                    {siblings.length > 0 && (
+                      <>
+                        {' '}
+                        · 同集团：
+                        {siblings.map((p, i) => (
+                          <span key={p.slug}>
+                            {i > 0 && '、'}
+                            <button type="button" onClick={() => select(p.slug)} className="underline underline-offset-2 hover:text-ink">
+                              {p.org.name}
+                            </button>
+                          </span>
+                        ))}
+                      </>
+                    )}
+                  </>
+                )}
+                {ownedModels.length > 0 && (
+                  <>
+                    {org.parent_group && ' · '}
+                    研发模型 {ownedModels.length} 个：
+                    {ownedModels.map((m, i) => (
+                      <span key={m.id}>
+                        {i > 0 && '、'}
+                        <Link href={`/models/${encodeURIComponent(m.canonical_id)}/`} className="underline underline-offset-2 hover:text-ink">
+                          {m.display_name}
+                        </Link>
+                      </span>
+                    ))}
+                  </>
+                )}
+              </p>
+            )}
+         </div>
           {org.official_site && (
             <a href={org.official_site} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-primary">
               前往官方：{org.name} <IconNorthEast className="text-body-sm" />

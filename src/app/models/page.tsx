@@ -39,7 +39,7 @@ export default function ModelsPage() {
 }
 
 const FAMILY_NAMES: Record<string, string> = {
-  'org:deepseek': 'DeepSeek', 'org:zhipu': 'GLM', 'org:aliyun-bailian': 'Qwen',
-  'org:moonshot': 'Kimi', 'org:volcengine-ark': '豆包 Seed', 'org:minimax': 'MiniMax',
-  'org:baidu-qianfan': 'ERNIE', 'org:tencent': '混元', 'org:stepfun': 'Step',
+  'org:deepseek': 'DeepSeek', 'org:zhipu': 'GLM', 'org:tongyi-qianwen': 'Qwen',
+  'org:moonshot': 'Kimi', 'org:doubao': '豆包 Seed', 'org:minimax': 'MiniMax',
+  'org:ernie': 'ERNIE', 'org:hunyuan': '混元', 'org:stepfun': 'Step',
 };

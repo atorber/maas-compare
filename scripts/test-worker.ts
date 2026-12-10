@@ -21,8 +21,11 @@ runMigrations(db, { backupDir: path.join(path.dirname(file), 'backups') });
 const seed: SeedFile = {
   snapshot_date: '2026-12-04',
   sources: [{ _key: 'src:test', url: 'https://example.test/pricing', publisher: 'Test', source_type: 'official_pricing', min_facts: 1, shrink_tolerance: 0.7 }],
-  organizations: [{ _key: 'org:test', name: '测试云', type: 'cloud', official_site: 'https://example.test' }],
-  models: [{ _key: 'model:glm-5.4', canonical_id: 'glm-5.4', display_name: 'GLM-5.4', owner_org: 'org:test', aliases: ['GLM 5.4'] }],
+  organizations: [
+    { _key: 'org:test', name: '测试云', type: 'cloud', official_site: 'https://example.test' },
+    { _key: 'org:test-maker', name: '测试模型厂', type: 'model_vendor' },
+  ],
+  models: [{ _key: 'model:glm-5.4', canonical_id: 'glm-5.4', display_name: 'GLM-5.4', owner_org: 'org:test-maker', aliases: ['GLM 5.4'] }],
   offers: [
     { _key: 'offer:test-glm54', provider_org: 'org:test', model: 'model:glm-5.4', provider_model_id: 'glm-5.4', deployment: 'public_api', direct_connect_cn: 1, invoice_support: 1, status: 'active' },
   ],
@@ -308,7 +311,7 @@ const tierDb: DB = openDb(tierDbFile);
 runMigrations(tierDb, { backupDir: path.join(path.dirname(tierDbFile), 'backups') });
 importSeed(tierDb, {
   ...seed,
-  models: [...seed.models, { _key: 'model:glm-tiered', canonical_id: 'glm-tiered', display_name: 'GLM Tiered', owner_org: 'org:test', aliases: [] }],
+  models: [...seed.models, { _key: 'model:glm-tiered', canonical_id: 'glm-tiered', display_name: 'GLM Tiered', owner_org: 'org:test-maker', aliases: [] }],
   offers: [...seed.offers, { _key: 'offer:test-tiered', provider_org: 'org:test', model: 'model:glm-tiered', provider_model_id: 'glm-tiered', deployment: 'public_api', direct_connect_cn: 1, invoice_support: 1, status: 'active' }],
   pricing_rules: [
     ...seed.pricing_rules,

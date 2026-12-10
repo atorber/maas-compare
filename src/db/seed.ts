@@ -34,14 +34,17 @@ export interface SeedOrg {
   _key: string;
   name: string;
   type: 'cloud' | 'model_vendor' | 'aggregator' | 'telecom' | 'vertical' | 'third_party_relay';
-  official_site?: string | null;
-  notes?: string | null;
+ official_site?: string | null;
+ notes?: string | null;
+  /** 所属集团：云厂商与其模型厂商同属一家母公司时填写（如 阿里云百炼 / 通义千问 → 阿里巴巴），仅用于展示 */
+  parent_group?: string | null;
 }
 export interface SeedModel {
-  _key: string;
-  canonical_id: string;
-  display_name: string;
-  owner_org?: string | null;
+ _key: string;
+ canonical_id: string;
+ display_name: string;
+  /** 模型研发方：必须是 type=model_vendor 的供应商（导入时校验），必填 */
+ owner_org?: string | null;
   context_window?: number | null;
   modalities?: string[];
   aliases?: string[];
@@ -280,14 +283,15 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     const ctx = `organizations[${i}]`;
     c.key(o?._key, ctx, '_key');
     if (typeof o?.name !== 'string' || !o.name.trim()) c.fail(ctx, 'name 必填');
-    c.enum(o?.type, ctx, 'type', ORG_TYPES);
-  });
+   c.enum(o?.type, ctx, 'type', ORG_TYPES);
+    if (o?.parent_group != null && (typeof o.parent_group !== 'string' || !o.parent_group.trim())) c.fail(ctx, 'parent_group 必须是非空字符串或 null');
+ });
   seed.models.forEach((m, i) => {
     const ctx = `models[${i}]`;
     c.key(m?._key, ctx, '_key');
     if (typeof m?.canonical_id !== 'string' || !m.canonical_id.trim()) c.fail(ctx, 'canonical_id 必填');
     if (typeof m?.display_name !== 'string' || !m.display_name.trim()) c.fail(ctx, 'display_name 必填');
-    if (m?.owner_org != null) c.key(m.owner_org, ctx, 'owner_org');
+    c.key(m?.owner_org, ctx, 'owner_org');
     if (m?.context_window != null && (!c.isInt(m.context_window) || m.context_window <= 0)) c.fail(ctx, 'context_window 必须是正整数');
     for (const f of ['modalities', 'aliases'] as const) {
       const v = m?.[f];
@@ -403,7 +407,14 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
   const ref = (v: string | null | undefined, set: Set<string>, ctx: string, field: string) => {
     if (v != null && !set.has(v)) c.fail(ctx, `${field} 引用了不存在的 _key：${v}`);
   };
-  seed.models.forEach((m, i) => ref(m.owner_org, orgKeys, `models[${i}]`, 'owner_org'));
+ seed.models.forEach((m, i) => ref(m.owner_org, orgKeys, `models[${i}]`, 'owner_org'));
+  // 模型研发方必须是「模型厂商」类型的供应商：云厂商（阿里云百炼等）只售卖模型，不拥有模型
+  const orgTypeByKey = new Map(seed.organizations.map((o) => [o._key, o.type]));
+  seed.models.forEach((m, i) => {
+    if (m.owner_org == null) return;
+    const t = orgTypeByKey.get(m.owner_org);
+    if (t != null && t !== 'model_vendor') c.fail(`models[${i}]`, `owner_org 必须指向模型厂商（type=model_vendor）的供应商，但 ${m.owner_org} 的类型是 ${t}`);
+  });
   seed.offers.forEach((o, i) => {
     ref(o.provider_org, orgKeys, `offers[${i}]`, 'provider_org');
     ref(o.model, modelKeys, `offers[${i}]`, 'model');
@@ -448,9 +459,9 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
 
   // ---------- 写入（单事务） ----------
   const tx = db.transaction(() => {
-    const insOrg = db.prepare(`INSERT INTO organizations (seed_key, name, type, official_site, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)`);
-    for (const o of seed.organizations) {
-      const info = insOrg.run(o._key, o.name.trim(), o.type, o.official_site ?? null, o.notes ?? null, now);
+    const insOrg = db.prepare(`INSERT INTO organizations (seed_key, name, type, official_site, notes, parent_group, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+   for (const o of seed.organizations) {
+      const info = insOrg.run(o._key, o.name.trim(), o.type, o.official_site ?? null, o.notes ?? null, o.parent_group ?? null, now);
       orgIds.set(o._key, Number(info.lastInsertRowid));
     }
     const insModel = db.prepare(`INSERT INTO models (seed_key, canonical_id, display_name, owner_org_id, context_window, modalities, aliases, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);

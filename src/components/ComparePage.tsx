@@ -309,7 +309,7 @@ export function ComparePage() {
         <div className="flex flex-col gap-gutter-xs">
           <h1 className="font-headline text-headline-lg text-ink">词元市场</h1>
           <p className="text-body-sm text-on-surface-variant">
-            数据快照 {META.snapshot_date} · {META.counts.organizations} 家供应商 / {MODELS.length} 个模型 / {rows.length} 条报价 · 单位：{currency === 'CNY' ? '元' : '美元'} / 百万 tokens
+            数据快照 {META.snapshot_date} · {META.counts.selling_organizations} 家供应商 / {MODELS.length} 个模型 / {rows.length} 条报价 · 单位：{currency === 'CNY' ? '元' : '美元'} / 百万 tokens
           </p>
         </div>
         <div className="inline-flex items-center rounded border border-line bg-surface-container p-gutter-xs" role="tablist" aria-label="视图切换">

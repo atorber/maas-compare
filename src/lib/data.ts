@@ -100,12 +100,14 @@ export interface ServiceAttrs {
 }
 
 export interface Provider {
-  id: number;
-  seed_key: string;
-  name: string;
-  type: OrgType;
-  official_site: string | null;
-  notes: string | null;
+ id: number;
+ seed_key: string;
+ name: string;
+ type: OrgType;
+ official_site: string | null;
+ notes: string | null;
+  /** 所属集团（如 阿里巴巴）：云厂商与其模型厂商同属一家母公司时有值 */
+  parent_group: string | null;
 }
 
 export interface ModelRef {
@@ -170,12 +172,13 @@ export interface SourceStatus {
 }
 
 export interface Organization {
-  id: number;
-  seed_key: string;
-  name: string;
-  type: OrgType;
-  official_site: string | null;
-  notes: string | null;
+ id: number;
+ seed_key: string;
+ name: string;
+ type: OrgType;
+ official_site: string | null;
+ notes: string | null;
+  parent_group: string | null;
 }
 
 export interface ModelIndexItem {
@@ -196,7 +199,8 @@ export interface Meta {
   generated_at: string;
   data_notice: string | null;
   fx_rates: { USD?: number; as_of?: string; source?: string } | null;
-  counts: { organizations: number; models: number; offers: number; pricing_rules: number; reserved_plans: number; change_events: number };
+  /** selling_organizations = 有报价的供应商数（不含只做研发、未收录报价的模型厂商） */
+  counts: { organizations: number; selling_organizations: number; models: number; offers: number; pricing_rules: number; reserved_plans: number; change_events: number };
 }
 
 /** 预留吞吐（TPM 预留）套餐：预留 TPM 配额 + 月费，区别于按量/订阅的每百万 token 单价 */
