@@ -38,7 +38,13 @@ export function ChangesPage() {
 
   const list = useMemo(() => {
     return [...CHANGES]
-      .filter((c) => (!providerId || OFFERS.find((o) => o.id === c.offer_id)?.provider.id === providerId) && (!modelId || OFFERS.find((o) => o.id === c.offer_id)?.model.id === modelId) && (!status || c.review_status === status))
+      .filter((c) => {
+        // 供应商筛选：报价级事件按报价的供应商匹配；供应商级套餐事件按事件自带的供应商名匹配
+        const org = c.offer_id != null ? OFFERS.find((o) => o.id === c.offer_id)?.provider : ORGANIZATIONS.find((o) => o.name === c.provider_name);
+        const providerOk = !providerId || org?.id === providerId;
+        const modelOk = !modelId || (c.offer_id != null && OFFERS.find((o) => o.id === c.offer_id)?.model.id === modelId);
+        return providerOk && modelOk && (!status || c.review_status === status);
+      })
       .sort((a, b) => b.detected_at.localeCompare(a.detected_at));
   }, [providerId, modelId, status]);
 
@@ -145,16 +151,22 @@ export function ChangesPage() {
             </thead>
             <tbody className="divide-y divide-line">
               {list.map((c) => {
-                const o = OFFERS.find((x) => x.id === c.offer_id);
+                const o = c.offer_id != null ? OFFERS.find((x) => x.id === c.offer_id) : undefined;
+                // 供应商级套餐事件（Token Plan / TPM 预留）没有报价，用供应商名 + 套餐名展示
+                const planLabel = c.token_plan_name ?? c.reserved_plan_name;
                 return (
                   <tr key={c.id} className="align-top">
                     <td className="num px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">{fmtDateTime(c.detected_at)}</td>
                     <td className="px-gutter-md py-gutter-sm">
                       <div className="flex items-center gap-gutter-xs">
-                        {o ? <OfferLink slug={o.slug} className="font-medium text-ink hover:text-primary">{c.provider_name}</OfferLink> : c.provider_name}
-                        {o && <OrgTypeTag type={o.provider.type} />}
+                        {o ? (
+                          <OfferLink slug={o.slug} className="font-medium text-ink hover:text-primary">{c.provider_name}</OfferLink>
+                        ) : (
+                          <span className="font-medium text-ink">{c.provider_name ?? NA}</span>
+                        )}
+                        {c.provider_type && <OrgTypeTag type={c.provider_type} />}
                       </div>
-                      <span className="block text-label-md text-on-surface-variant">{c.model_name}</span>
+                      <span className="block text-label-md text-on-surface-variant">{c.model_name ?? planLabel ?? '供应商级套餐'}</span>
                     </td>
                     <td className="px-gutter-md py-gutter-sm">{c.billing_mode ? MODE_LABELS[c.billing_mode] : '—'}</td>
                     <td className="px-gutter-md py-gutter-sm">{fieldLabel(c.field_changed)}</td>

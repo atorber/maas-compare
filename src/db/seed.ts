@@ -189,8 +189,14 @@ export const TOKEN_PLAN_MICRO_FIELDS = [
 ] as const;
 
 export interface SeedChangeEvent {
-  offer: string;
+  /** 报价级事件必填；供应商级套餐事件（Token Plan / TPM 预留）可省略，改填 provider_org */
+  offer?: string | null;
+  /** 供应商级事件归属的供应商（报价级事件可省略，导入时从报价推出） */
+  provider_org?: string | null;
   rule?: string | null;
+  /** 供应商级套餐事件关联的套餐 _key（可选，用于在变更日志里定位具体档位） */
+  token_plan?: string | null;
+  reserved_plan?: string | null;
   field_changed: string;
   old_value: string | null;
   new_value: string | null;
@@ -291,6 +297,10 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
   const offerIds = new Map<string, number>();
   const ruleIds = new Map<string, number>();
   const sourceIds = new Map<string, number>();
+  const tokenPlanIds = new Map<string, number>();
+  const reservedPlanIds = new Map<string, number>();
+  /** offer_id → provider_org_id：报价级变更事件导入时用它反推归属供应商 */
+  const offerOrgId = new Map<number, number>();
 
   // ---------- 纯校验（不触碰数据库） ----------
   if (!seed || typeof seed !== 'object') throw new SeedValidationError(['seed 必须是对象']);
@@ -437,8 +447,13 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
   const changes = extra.changes ?? [];
   changes.forEach((e, i) => {
     const ctx = `change_events[${i}]`;
-    c.key(e?.offer, ctx, 'offer');
+    // 报价级事件必须有 offer；供应商级套餐事件必须有 provider_org；两者都没有的事件归属不明
+    if (e?.offer != null) c.key(e.offer, ctx, 'offer');
+    if (e?.provider_org != null) c.key(e.provider_org, ctx, 'provider_org');
+    if (e?.offer == null && e?.provider_org == null) c.fail(ctx, 'offer 与 provider_org 至少填一个');
     if (e?.rule != null) c.key(e.rule, ctx, 'rule');
+    if (e?.token_plan != null) c.key(e.token_plan, ctx, 'token_plan');
+    if (e?.reserved_plan != null) c.key(e.reserved_plan, ctx, 'reserved_plan');
     if (typeof e?.field_changed !== 'string' || !e.field_changed) c.fail(ctx, 'field_changed 必填');
     c.iso(e?.detected_at, ctx, 'detected_at', true);
     c.iso(e?.effective_at, ctx, 'effective_at');
@@ -463,6 +478,8 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
   const offerKeys = new Set(seed.offers.map((o) => o._key));
   const ruleKeys = new Set(seed.pricing_rules.map((r) => r._key));
   const sourceKeys = new Set(seed.sources.map((s) => s._key));
+  const tokenPlanKeys = new Set((seed.token_plans ?? []).map((p) => p._key));
+  const reservedPlanKeys = new Set((seed.reserved_tpm_plans ?? []).map((p) => p._key));
   const ref = (v: string | null | undefined, set: Set<string>, ctx: string, field: string) => {
     if (v != null && !set.has(v)) c.fail(ctx, `${field} 引用了不存在的 _key：${v}`);
   };
@@ -510,7 +527,13 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
   };
   const keptChanges = changes.filter((e, i) => {
     const ctx = `change_events[${i}]`;
-    const ok = refOrDrop(e.offer, offerKeys, ctx, 'offer') && refOrDrop(e.rule, ruleKeys, ctx, 'rule') && refOrDrop(e.source, sourceKeys, ctx, 'source');
+    const ok =
+      refOrDrop(e.offer, offerKeys, ctx, 'offer') &&
+      refOrDrop(e.provider_org, orgKeys, ctx, 'provider_org') &&
+      refOrDrop(e.rule, ruleKeys, ctx, 'rule') &&
+      refOrDrop(e.token_plan, tokenPlanKeys, ctx, 'token_plan') &&
+      refOrDrop(e.reserved_plan, reservedPlanKeys, ctx, 'reserved_plan') &&
+      refOrDrop(e.source, sourceKeys, ctx, 'source');
     return ok;
   });
   const keptCorrections = corrections.filter((u, i) => refOrDrop(u.offer, offerKeys, `corrections[${i}]`, 'offer'));
@@ -551,6 +574,7 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
       const info = insOffer.run(o._key, orgIds.get(o.provider_org)!, modelIds.get(o.model)!, o.provider_model_id.trim(), o.deployment, o.direct_connect_cn ?? null, o.invoice_support ?? null, o.data_retention ?? null, o.status, now);
       const id = Number(info.lastInsertRowid);
       offerIds.set(o._key, id);
+      offerOrgId.set(id, orgIds.get(o.provider_org)!);
       // 供应商侧模型名即该供应商下的别名，进入倒排表
       insAlias.run(modelIds.get(o.model)!, orgIds.get(o.provider_org)!, o.provider_model_id.trim());
     }
@@ -571,15 +595,28 @@ export function importSeed(db: DB, seed: SeedFile, extra: { changes?: SeedChange
     }
     const insReserved = db.prepare(`INSERT INTO reserved_tpm_plans (seed_key, provider_org_id, offer_id, plan_name, reserved_tpm, monthly_fee_micro, currency, fx_rate_micro, billing_cycle, commitment_note, notes, source_id, verified_at, verified_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const p of reservedPlans) {
-      insReserved.run(p._key, orgIds.get(p.provider_org)!, p.offer ? (offerIds.get(p.offer) ?? null) : null, p.plan_name.trim(), p.reserved_tpm ?? null, p.monthly_fee_micro ?? null, p.currency, p.fx_rate_micro, p.billing_cycle ?? null, p.commitment_note ?? null, p.notes ?? null, sourceIds.get(p.source)!, p.verified_at, p.verified_by, now);
+      const info = insReserved.run(p._key, orgIds.get(p.provider_org)!, p.offer ? (offerIds.get(p.offer) ?? null) : null, p.plan_name.trim(), p.reserved_tpm ?? null, p.monthly_fee_micro ?? null, p.currency, p.fx_rate_micro, p.billing_cycle ?? null, p.commitment_note ?? null, p.notes ?? null, sourceIds.get(p.source)!, p.verified_at, p.verified_by, now);
+      reservedPlanIds.set(p._key, Number(info.lastInsertRowid));
     }
     const insTokenPlan = db.prepare(`INSERT INTO token_plans (seed_key, provider_org_id, offer_id, audience, series, series_note, name, region, monthly_fee_micro, promo_monthly_fee_micro, currency, fx_rate_micro, monthly_tokens, monthly_points, bonus_points, input_price_micro, output_price_micro, cache_hit_input_micro, offpeak_multiplier_micro, offpeak_window, annual_discount_micro, stacked_discount_micro, overage_on_demand, notes, source_id, verified_at, verified_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const p of tokenPlans) {
-      insTokenPlan.run(p._key, orgIds.get(p.provider_org)!, p.offer ? (offerIds.get(p.offer) ?? null) : null, p.audience, p.series.trim(), p.series_note ?? null, p.name.trim(), p.region ?? null, p.monthly_fee_micro ?? null, p.promo_monthly_fee_micro ?? null, p.currency, p.fx_rate_micro, p.monthly_tokens ?? null, p.monthly_points ?? null, p.bonus_points ?? null, p.input_price_micro ?? null, p.output_price_micro ?? null, p.cache_hit_input_micro ?? null, p.offpeak_multiplier_micro ?? null, p.offpeak_window ?? null, p.annual_discount_micro ?? null, p.stacked_discount_micro ?? null, p.overage_on_demand ?? null, p.notes ?? null, sourceIds.get(p.source)!, p.verified_at, p.verified_by, now);
+      const info = insTokenPlan.run(p._key, orgIds.get(p.provider_org)!, p.offer ? (offerIds.get(p.offer) ?? null) : null, p.audience, p.series.trim(), p.series_note ?? null, p.name.trim(), p.region ?? null, p.monthly_fee_micro ?? null, p.promo_monthly_fee_micro ?? null, p.currency, p.fx_rate_micro, p.monthly_tokens ?? null, p.monthly_points ?? null, p.bonus_points ?? null, p.input_price_micro ?? null, p.output_price_micro ?? null, p.cache_hit_input_micro ?? null, p.offpeak_multiplier_micro ?? null, p.offpeak_window ?? null, p.annual_discount_micro ?? null, p.stacked_discount_micro ?? null, p.overage_on_demand ?? null, p.notes ?? null, sourceIds.get(p.source)!, p.verified_at, p.verified_by, now);
+      tokenPlanIds.set(p._key, Number(info.lastInsertRowid));
     }
-   const insEvent = db.prepare(`INSERT INTO price_change_events (offer_id, pricing_rule_id, field_changed, old_value, new_value, effective_at, detected_at, source_id, review_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    const insEvent = db.prepare(`INSERT INTO price_change_events (offer_id, provider_org_id, pricing_rule_id, token_plan_id, reserved_plan_id, field_changed, old_value, new_value, effective_at, detected_at, source_id, review_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const e of keptChanges) {
-      insEvent.run(offerIds.get(e.offer)!, e.rule ? (ruleIds.get(e.rule) ?? null) : null, e.field_changed, e.old_value ?? null, e.new_value ?? null, e.effective_at ?? null, e.detected_at, e.source ? (sourceIds.get(e.source) ?? null) : null, e.review_status ?? 'auto_detected', e.created_at ?? e.detected_at);
+      // 报价级事件从报价反推供应商；供应商级事件直接用自带的 provider_org
+      const offerId = e.offer ? (offerIds.get(e.offer) ?? null) : null;
+      const providerId = e.provider_org ? (orgIds.get(e.provider_org) ?? null) : offerId != null ? (offerOrgId.get(offerId) ?? null) : null;
+      insEvent.run(
+        offerId,
+        providerId,
+        e.rule ? (ruleIds.get(e.rule) ?? null) : null,
+        e.token_plan ? (tokenPlanIds.get(e.token_plan) ?? null) : null,
+        e.reserved_plan ? (reservedPlanIds.get(e.reserved_plan) ?? null) : null,
+        e.field_changed, e.old_value ?? null, e.new_value ?? null, e.effective_at ?? null, e.detected_at,
+        e.source ? (sourceIds.get(e.source) ?? null) : null, e.review_status ?? 'auto_detected', e.created_at ?? e.detected_at,
+      );
     }
     const insCorr = db.prepare(`INSERT INTO user_corrections (offer_id, field_name, suggested_value, source_url, note, contact_email, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
     for (const u of keptCorrections) {

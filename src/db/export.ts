@@ -231,16 +231,19 @@ const num = (v: unknown): number | null => (v == null || v === '' ? null : Numbe
 
 export function buildChangeEventsFromDb(db: DB): SeedChangeEvent[] {
   const rows = db
-    .prepare<[], Json>(`SELECT e.offer_id, e.pricing_rule_id, e.field_changed, e.old_value, e.new_value, e.effective_at, e.detected_at, e.source_id, e.review_status, e.created_at, o.seed_key AS offer_key, r.seed_key AS rule_key, s.seed_key AS source_key FROM price_change_events e JOIN offers o ON o.id = e.offer_id LEFT JOIN pricing_rules r ON r.id = e.pricing_rule_id LEFT JOIN source_references s ON s.id = e.source_id ORDER BY e.id`)
+    .prepare<[], Json>(`SELECT e.offer_id, e.provider_org_id, e.token_plan_id, e.reserved_plan_id, e.pricing_rule_id, e.field_changed, e.old_value, e.new_value, e.effective_at, e.detected_at, e.source_id, e.review_status, e.created_at, o.seed_key AS offer_key, org.seed_key AS provider_org_key, t.seed_key AS token_plan_key, p.seed_key AS reserved_plan_key, r.seed_key AS rule_key, s.seed_key AS source_key FROM price_change_events e LEFT JOIN offers o ON o.id = e.offer_id LEFT JOIN organizations org ON org.id = e.provider_org_id LEFT JOIN token_plans t ON t.id = e.token_plan_id LEFT JOIN reserved_tpm_plans p ON p.id = e.reserved_plan_id LEFT JOIN pricing_rules r ON r.id = e.pricing_rule_id LEFT JOIN source_references s ON s.id = e.source_id ORDER BY e.id`)
     .all();
   return rows.map((r) => {
     const out: SeedChangeEvent = {
-      offer: String(r.offer_key),
       field_changed: String(r.field_changed),
       old_value: r.old_value == null ? null : String(r.old_value),
       new_value: r.new_value == null ? null : String(r.new_value),
       detected_at: String(r.detected_at),
     };
+    if (r.offer_key) out.offer = String(r.offer_key);
+    if (r.provider_org_key) out.provider_org = String(r.provider_org_key);
+    if (r.token_plan_key) out.token_plan = String(r.token_plan_key);
+    if (r.reserved_plan_key) out.reserved_plan = String(r.reserved_plan_key);
     if (r.rule_key) out.rule = String(r.rule_key);
     if (r.effective_at) out.effective_at = String(r.effective_at);
     if (r.source_key) out.source = String(r.source_key);
@@ -452,15 +455,18 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
     });
 
   const changes = db
-    .prepare<[], Json>(`SELECT e.id, e.offer_id, e.pricing_rule_id, e.field_changed, e.old_value, e.new_value, e.effective_at, e.detected_at, e.review_status, o.seed_key AS offer_key, o.provider_model_id, r.billing_mode, r.seed_key AS rule_key, s.url AS source_url, s.publisher AS source_publisher, org.name AS provider_name, m.display_name AS model_name FROM price_change_events e JOIN offers o ON o.id = e.offer_id JOIN organizations org ON org.id = o.provider_org_id JOIN models m ON m.id = o.model_id LEFT JOIN pricing_rules r ON r.id = e.pricing_rule_id LEFT JOIN source_references s ON s.id = e.source_id ORDER BY e.detected_at DESC, e.id DESC`)
+    .prepare<[], Json>(`SELECT e.id, e.offer_id, e.provider_org_id, e.token_plan_id, e.reserved_plan_id, e.pricing_rule_id, e.field_changed, e.old_value, e.new_value, e.effective_at, e.detected_at, e.review_status, o.seed_key AS offer_key, o.provider_model_id, r.billing_mode, r.seed_key AS rule_key, s.url AS source_url, s.publisher AS source_publisher, org.name AS provider_name, org.type AS provider_type, m.display_name AS model_name, t.name AS token_plan_name, p.plan_name AS reserved_plan_name FROM price_change_events e LEFT JOIN offers o ON o.id = e.offer_id LEFT JOIN organizations org ON org.id = COALESCE(e.provider_org_id, o.provider_org_id) LEFT JOIN models m ON m.id = o.model_id LEFT JOIN token_plans t ON t.id = e.token_plan_id LEFT JOIN reserved_tpm_plans p ON p.id = e.reserved_plan_id LEFT JOIN pricing_rules r ON r.id = e.pricing_rule_id LEFT JOIN source_references s ON s.id = e.source_id ORDER BY e.detected_at DESC, e.id DESC`)
     .all()
     .map((r) => ({
       id: Number(r.id),
-      offer_id: Number(r.offer_id),
-      offer_slug: slugify(String(r.offer_key)),
+      offer_id: r.offer_id == null ? null : Number(r.offer_id),
+      offer_slug: r.offer_key ? slugify(String(r.offer_key)) : null,
       provider_name: r.provider_name,
-      model_name: r.model_name,
-      provider_model_id: r.provider_model_id,
+      provider_type: r.provider_type ?? null,
+      model_name: r.model_name ?? null,
+      provider_model_id: r.provider_model_id ?? null,
+      token_plan_name: r.token_plan_name ?? null,
+      reserved_plan_name: r.reserved_plan_name ?? null,
       rule_seed_key: r.rule_key ?? null,
       billing_mode: r.billing_mode ?? null,
       field_changed: r.field_changed,

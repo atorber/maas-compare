@@ -160,47 +160,48 @@ export function diffSeeds(oldSeed: SeedFile, newSeed: SeedFile, detectedAt: stri
   // 能生成事件；供应商级套餐（offer 为空）不入变更日志。
   const oldReserved = new Map((oldSeed.reserved_tpm_plans ?? []).map((p) => [p._key, p]));
   for (const p of newSeed.reserved_tpm_plans ?? []) {
-    if (!p.offer) continue;
     const prev = oldReserved.get(p._key);
+    // 归属：绑定了报价就是报价级事件，否则是供应商级事件（迁移 008 起允许）
+    const scope = p.offer ? { offer: p.offer } : { provider_org: p.provider_org };
     if (!prev) {
-      push({ offer: p.offer, rule: null, field_changed: 'reserved_plan_added', old_value: null, new_value: p.plan_name, source: p.source });
+      push({ ...scope, reserved_plan: p._key, rule: null, field_changed: 'reserved_plan_added', old_value: null, new_value: p.plan_name, source: p.source });
       continue;
     }
     for (const f of RESERVED_FIELDS) {
       const a = str(prev[f]);
       const b = str(p[f]);
-      if (a !== b) push({ offer: p.offer, rule: null, field_changed: f, old_value: a, new_value: b, source: p.source });
+      if (a !== b) push({ ...scope, reserved_plan: p._key, rule: null, field_changed: f, old_value: a, new_value: b, source: p.source });
     }
   }
 
   for (const p of oldSeed.reserved_tpm_plans ?? []) {
-    if (!p.offer) continue;
     if ((newSeed.reserved_tpm_plans ?? []).some((x) => x._key === p._key)) continue;
-    if (p.source) push({ offer: p.offer, rule: null, field_changed: 'reserved_plan_removed', old_value: p.plan_name, new_value: null, source: p.source });
+    const scope = p.offer ? { offer: p.offer } : { provider_org: p.provider_org };
+    if (p.source) push({ ...scope, reserved_plan: p._key, rule: null, field_changed: 'reserved_plan_removed', old_value: p.plan_name, new_value: null, source: p.source });
   }
 
   // token_plans：新增 / 字段变化 / 移除。
-  // 事件表 price_change_events.offer_id 是 NOT NULL 外键：只有绑定了报价（offer）的套餐能生成事件；
-  // 供应商级套餐（offer 为空）不入变更日志，其核实时间在 Token Plan 页面随来源展示。
-  const oldTokenPlans = new Map((oldSeed.token_plans ?? []).filter((p) => p.offer).map((p) => [p._key, p]));
+  // 绑定了报价的套餐记成报价级事件；供应商级套餐（offer 为空）记成供应商级事件
+  // （迁移 008 起 price_change_events 允许 offer_id 为空、改用 provider_org_id 归属）。
+  const oldTokenPlans = new Map((oldSeed.token_plans ?? []).map((p) => [p._key, p]));
   for (const p of newSeed.token_plans ?? []) {
-    if (!p.offer) continue;
+    const scope = p.offer ? { offer: p.offer } : { provider_org: p.provider_org };
     const prev = oldTokenPlans.get(p._key);
     if (!prev) {
-      push({ offer: p.offer, rule: null, field_changed: 'token_plan_added', old_value: null, new_value: p.name, source: p.source });
+      push({ ...scope, token_plan: p._key, rule: null, field_changed: 'token_plan_added', old_value: null, new_value: p.name, source: p.source });
       continue;
     }
     for (const f of TOKEN_PLAN_FIELDS) {
       const a = str(prev[f]);
       const b = str(p[f]);
-      if (a !== b) push({ offer: p.offer, rule: null, field_changed: f, old_value: a, new_value: b, source: p.source });
+      if (a !== b) push({ ...scope, token_plan: p._key, rule: null, field_changed: f, old_value: a, new_value: b, source: p.source });
     }
   }
 
   for (const p of oldSeed.token_plans ?? []) {
-    if (!p.offer) continue;
     if ((newSeed.token_plans ?? []).some((x) => x._key === p._key)) continue;
-    push({ offer: p.offer, rule: null, field_changed: 'token_plan_removed', old_value: p.name, new_value: null, source: p.source });
+    const scope = p.offer ? { offer: p.offer } : { provider_org: p.provider_org };
+    push({ ...scope, token_plan: p._key, rule: null, field_changed: 'token_plan_removed', old_value: p.name, new_value: null, source: p.source });
   }
 
   return events;
@@ -213,7 +214,16 @@ export function historyFromGit(currentSeed: SeedFile): SeedChangeEvent[] {
   const sourceKeys = new Set(currentSeed.sources.map((s) => s._key));
   // 移除类事件引用的键必然已不存在，不能按「键必须存在」过滤（REVIEW 4.6）
   const isRemoval = (e: SeedChangeEvent) => e.field_changed.endsWith('_removed');
-  const valid = (e: SeedChangeEvent) => (isRemoval(e) || offerKeys.has(e.offer)) && (isRemoval(e) || !e.rule || ruleKeys.has(e.rule)) && (!e.source || sourceKeys.has(e.source));
+  const orgKeys = new Set(currentSeed.organizations.map((o) => o._key));
+  const tokenPlanKeys = new Set((currentSeed.token_plans ?? []).map((p) => p._key));
+  const reservedPlanKeys = new Set((currentSeed.reserved_tpm_plans ?? []).map((p) => p._key));
+  const valid = (e: SeedChangeEvent) =>
+    (isRemoval(e) || e.offer == null || offerKeys.has(e.offer)) &&
+    (isRemoval(e) || e.provider_org == null || orgKeys.has(e.provider_org)) &&
+    (isRemoval(e) || e.token_plan == null || tokenPlanKeys.has(e.token_plan)) &&
+    (isRemoval(e) || e.reserved_plan == null || reservedPlanKeys.has(e.reserved_plan)) &&
+    (isRemoval(e) || !e.rule || ruleKeys.has(e.rule)) &&
+    (!e.source || sourceKeys.has(e.source));
 
   let log = '';
   try {

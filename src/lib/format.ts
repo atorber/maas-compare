@@ -37,6 +37,8 @@ export const FIELD_LABELS: Record<string, string> = {
   reserved_plan_added: '新增 TPM 预留套餐',
   token_plan_added: '新增 Token Plan 套餐',
   token_plan_removed: '移除 Token Plan 套餐',
+  token_plan_changed: 'Token Plan 套餐变更',
+  reserved_plan_changed: 'TPM 预留套餐变更',
   series: '套餐系列',
   region: '地域',
   promo_monthly_fee_micro: '活动价月费',

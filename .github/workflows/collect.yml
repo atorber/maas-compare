@@ -36,15 +36,29 @@ jobs:
         # 前面的安装/建库步骤失败时本步骤会被跳过（collect 未运行，data/ 不会有变化）。
         if: always() && steps.collect.conclusion != 'skipped'
         run: |
-          if git diff --quiet -- data/; then
-            echo "No data changes"; exit 0;
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/seed.json data/history/change_events.json data/worker/state.json
+
+          BRANCH="${GITHUB_REF_NAME}"
+
+          # 先看远端有没有新提交。有的话，本次采集结果是基于旧 seed.json 算出来的，
+          # 直接 rebase 会冲突、强行覆盖又会丢掉别人在此期间的人工改动。
+          # 正确做法是回到最新远端，重新 import + collect，让采集结果基于最新数据。
+          git fetch origin
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
+            echo "远端有新提交（$(git rev-parse --short HEAD) → $(git rev-parse --short "origin/$BRANCH")），基于最新数据重新采集"
+            git reset --hard "origin/$BRANCH"
+            npm run db:reset && npm run db:migrate && npm run db:import
+            npm run collect
+          fi
+
+          if git diff --quiet -- data/seed.json data/history/change_events.json data/worker/state.json data/worker/sources.json; then
+            echo "No data changes"; exit 0;
+          fi
+
+          git add data/seed.json data/history/change_events.json data/worker/state.json data/worker/sources.json
           git commit -m "chore(data): 价格采集更新 $(date -u +%Y-%m-%dT%H:%MZ)"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push
+          git push "origin" "HEAD:$BRANCH"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
       - name: Trigger deploy
         if: steps.commit.outputs.pushed == 'true'

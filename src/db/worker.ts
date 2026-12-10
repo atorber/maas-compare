@@ -853,7 +853,8 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
     const ts = now();
     // 按字段缓存 prepared 语句（字段名来自 MICRO_FIELDS 白名单，已由 resolveFacts 过滤）
     const ruleStmts = new Map<MicroField, Statement<[number], RuleValueRow>>();
-    const updateStmts = new Map<MicroField, Statement<[number | null, string, number, number], void>>();
+    // 第 3 个参数是新值，只用于判断「值是否真的变了」以决定要不要把 verified_by 置为 auto
+    const updateStmts = new Map<MicroField, Statement<[number | null, string, number | null, number, number], void>>();
     const getRule = (f: MicroField): ((id: number) => RuleValueRow | undefined) => {
       let s = ruleStmts.get(f);
       if (!s) {
@@ -862,10 +863,12 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
       }
       return s.get.bind(s);
     };
-    const getUpdate = (f: MicroField): ((...p: [number | null, string, number, number]) => void) => {
+    const getUpdate = (f: MicroField): ((...p: [number | null, string, number | null, number, number]) => void) => {
       let s = updateStmts.get(f);
       if (!s) {
-        s = db.prepare<[number | null, string, number, number], void>(`UPDATE pricing_rules SET ${f} = ?, verified_at = ?, verified_by = 'auto', source_id = ? WHERE id = ?`);
+        // 值确实变更时才把 verified_by 改成 auto；值未变（只刷新 verified_at）时保留原核实方式，
+        // 避免人工核实过的价格被一次「无变化的抓取」静默降级成自动核实。
+        s = db.prepare<[number | null, string, number | null, number, number], void>(`UPDATE pricing_rules SET ${f} = ?, verified_at = ?, verified_by = CASE WHEN ${f} IS ? THEN verified_by ELSE 'auto' END, source_id = ? WHERE id = ?`);
         updateStmts.set(f, s);
       }
       return s.run.bind(s);
@@ -892,7 +895,7 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
             insertEvent.run(f.offerId, f.ruleId, f.field, String(old), f.valueMicro == null ? null : String(f.valueMicro), ts, src.id, ts);
             result.changes.push({ offer_seed_key: f.offerSeedKey, field: f.field, old, new: f.valueMicro });
           }
-          getUpdate(f.field)(f.valueMicro, ts, src.id, f.ruleId);
+          getUpdate(f.field)(f.valueMicro, ts, f.valueMicro, src.id, f.ruleId);
         }
         upsertSnapshot.run(f.ruleId, f.field, f.valueMicro == null ? null : String(f.valueMicro), ts, src.id);
       }

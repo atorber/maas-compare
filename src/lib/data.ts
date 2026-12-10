@@ -126,10 +126,15 @@ export interface Offer {
 
 export interface ChangeEvent {
   id: number;
-  offer_id: number;
-  offer_slug: string;
-  provider_name: string;
-  model_name: string;
+  /** 报价级事件才有；供应商级套餐事件（Token Plan / TPM 预留）为 null */
+  offer_id: number | null;
+  offer_slug: string | null;
+  provider_name: string | null;
+  provider_type: OrgType | null;
+  model_name: string | null;
+  /** 供应商级套餐名称（Token Plan / TPM 预留），仅在对应事件上有值 */
+  token_plan_name: string | null;
+  reserved_plan_name: string | null;
   provider_model_id: string | null;
   rule_seed_key: string | null;
   billing_mode: BillingMode | null;
