@@ -19,6 +19,7 @@
     "db:check": "tsx scripts/check-query-plan.ts",
     "pipeline": "npm run db:reset && npm run db:migrate && npm run db:import && npm run db:export && npm run db:check",
     "collect": "tsx scripts/collect.ts",
+    "retire": "tsx scripts/retire-provider.ts",
     "test:worker": "tsx scripts/test-worker.ts",
     "dev": "npm run pipeline && next dev",
     "build": "npm run pipeline && next build",

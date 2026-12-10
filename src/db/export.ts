@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DB } from './index';
 import { nowUtc } from './index';
-import { MICRO_FIELDS, type SeedChangeEvent, type SeedCorrection, type SeedFile, type SeedRule, type WorkerStateEntry } from './seed';
+import { MICRO_FIELDS, TOKEN_PLAN_MICRO_FIELDS, type SeedChangeEvent, type SeedCorrection, type SeedFile, type SeedRule, type WorkerStateEntry } from './seed';
 import { BILLING_MODE_ORDER } from '../lib/billing';
 
 /**
@@ -11,14 +11,6 @@ import { BILLING_MODE_ORDER } from '../lib/billing';
  *   data/worker/{sources,state}.json → importSeed → SQLite → buildStaticExport → data/export/*.json（gitignored）。
  * 所有写文件都走 writeJsonStable：内容相同不写，避免仓库出现无意义 diff。
  */
-
-/** 订阅 / 套餐的结构化价格字段（REVIEW 4.7），与 pricing_rules.plan_* 列一一对应 */
-export const PLAN_MICRO_FIELDS = [
-  'plan_monthly_fee_micro',
-  'plan_offpeak_multiplier_micro',
-  'plan_annual_discount_micro',
-  'plan_stacked_discount_micro',
-] as const;
 
 export const PROJECT_ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const DATA_DIR = path.join(PROJECT_ROOT, 'data');
@@ -125,7 +117,7 @@ export function buildSeedFromDb(
   });
 
   const cols = MICRO_FIELDS.join(', ');
-  const rules = db.prepare<[], Json>(`SELECT id, seed_key, offer_id, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, locked, plan_name, plan_monthly_fee_micro, plan_offpeak_multiplier_micro, plan_offpeak_window, plan_annual_discount_micro, plan_stacked_discount_micro, plan_overage_on_demand FROM pricing_rules ORDER BY id`).all().map((r) => {
+  const rules = db.prepare<[], Json>(`SELECT id, seed_key, offer_id, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, source_id, verified_at, verified_by, valid_from, valid_to, locked FROM pricing_rules ORDER BY id`).all().map((r) => {
     const out: Json = {
       _key: r.seed_key,
       offer: offerKey2.get(Number(r.offer_id))?.seed_key ?? '',
@@ -142,10 +134,6 @@ export function buildSeedFromDb(
     if (r.tier_max_tokens != null) out.tier_max_tokens = r.tier_max_tokens;
     for (const f of MICRO_FIELDS) if (r[f] != null) out[f] = r[f];
     if (r.free_quota_desc != null) out.free_quota_desc = r.free_quota_desc;
-    for (const f of PLAN_MICRO_FIELDS) if (r[f] != null) out[f] = r[f];
-    if (r.plan_name != null) out.plan_name = r.plan_name;
-    if (r.plan_offpeak_window != null) out.plan_offpeak_window = r.plan_offpeak_window;
-    if (r.plan_overage_on_demand != null) out.plan_overage_on_demand = r.plan_overage_on_demand;
     if (r.valid_from != null) out.valid_from = r.valid_from;
     if (r.valid_to != null) out.valid_to = r.valid_to;
     return out;
@@ -163,12 +151,14 @@ export function buildSeedFromDb(
   });
 
   const reservedTpmPlans = db
-    .prepare<[], Json>(`SELECT seed_key, offer_id, plan_name, reserved_tpm, monthly_fee_micro, currency, fx_rate_micro, billing_cycle, commitment_note, notes, source_id, verified_at, verified_by FROM reserved_tpm_plans ORDER BY id`)
+    .prepare<[], Json>(`SELECT seed_key, provider_org_id, offer_id, plan_name, reserved_tpm, monthly_fee_micro, currency, fx_rate_micro, billing_cycle, commitment_note, notes, source_id, verified_at, verified_by FROM reserved_tpm_plans ORDER BY id`)
     .all()
     .map((r) => {
+      const offer = r.offer_id == null ? null : (offerKey2.get(Number(r.offer_id))?.seed_key ?? null);
       const out: Json = {
         _key: r.seed_key,
-        offer: offerKey2.get(Number(r.offer_id))?.seed_key ?? '',
+        provider_org: orgKey(Number(r.provider_org_id)),
+        ...(offer != null ? { offer } : {}),
         plan_name: r.plan_name,
         currency: r.currency,
         fx_rate_micro: r.fx_rate_micro,
@@ -186,6 +176,41 @@ export function buildSeedFromDb(
       return out;
     });
 
+  const tokenPlans = db
+    .prepare<[], Json>(`SELECT seed_key, provider_org_id, offer_id, audience, series, series_note, name, region, monthly_fee_micro, promo_monthly_fee_micro, currency, fx_rate_micro, monthly_tokens, monthly_points, bonus_points, input_price_micro, output_price_micro, cache_hit_input_micro, offpeak_multiplier_micro, offpeak_window, annual_discount_micro, stacked_discount_micro, overage_on_demand, notes, source_id, verified_at, verified_by FROM token_plans ORDER BY id`)
+    .all()
+    .map((r) => {
+      const out: Json = {
+        _key: r.seed_key,
+        provider_org: orgKey(Number(r.provider_org_id)),
+        audience: r.audience,
+        series: r.series,
+        name: r.name,
+        currency: r.currency,
+        fx_rate_micro: r.fx_rate_micro,
+      };
+      if (r.offer_id != null) {
+        const offer = offerKey2.get(Number(r.offer_id))?.seed_key;
+        if (offer) out.offer = offer;
+      }
+      // 字段顺序与 data/seed.json 的写法保持一致，便于人工对照
+      if (r.series_note != null) out.series_note = r.series_note;
+      if (r.region != null) out.region = r.region;
+      for (const k of ['monthly_fee_micro', 'promo_monthly_fee_micro'] as const) if (r[k] != null) out[k] = r[k];
+      for (const k of ['monthly_tokens', 'monthly_points', 'bonus_points'] as const) if (r[k] != null) out[k] = r[k];
+      for (const k of ['input_price_micro', 'output_price_micro', 'cache_hit_input_micro', 'offpeak_multiplier_micro'] as const) if (r[k] != null) out[k] = r[k];
+      if (r.offpeak_window != null) out.offpeak_window = r.offpeak_window;
+      for (const k of ['annual_discount_micro', 'stacked_discount_micro'] as const) if (r[k] != null) out[k] = r[k];
+      if (r.overage_on_demand != null) out.overage_on_demand = r.overage_on_demand;
+      if (r.notes != null) out.notes = r.notes;
+      // source 未知时省略字段而不是写空串（空串会让下次导入的 KEY_RE 校验直接失败）
+      const planSource = r.source_id == null ? null : sourceKey(Number(r.source_id));
+      if (planSource) out.source = planSource;
+      out.verified_at = r.verified_at;
+      out.verified_by = r.verified_by;
+      return out;
+    });
+
   const seed: Json = { snapshot_date: snapshotDate };
   if (opts.data_notice) seed.data_notice = opts.data_notice;
   if (opts.fx_rates) seed.fx_rates = opts.fx_rates;
@@ -196,6 +221,7 @@ export function buildSeedFromDb(
   seed.pricing_rules = rules;
   seed.service_attributes = serviceAttributes;
   seed.reserved_tpm_plans = reservedTpmPlans;
+  seed.token_plans = tokenPlans;
   return seed as unknown as SeedFile;
 }
 
@@ -262,6 +288,7 @@ export interface StaticExport {
   organizations: Json[];
   models: Json[];
   reserved_plans: Json[];
+  token_plans: Json[];
 }
 
 export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
@@ -292,7 +319,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
   };
 
   const cols = MICRO_FIELDS.join(', ');
-  const ruleStmt = db.prepare<[number], Json>(`SELECT id, seed_key, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, verified_at, verified_by, valid_from, valid_to, locked, plan_name, plan_monthly_fee_micro, plan_offpeak_multiplier_micro, plan_offpeak_window, plan_annual_discount_micro, plan_stacked_discount_micro, plan_overage_on_demand, source_id FROM pricing_rules WHERE offer_id = ?`);
+  const ruleStmt = db.prepare<[number], Json>(`SELECT id, seed_key, billing_mode, unit, tier_min_tokens, tier_max_tokens, ${cols}, free_quota_desc, currency, fx_rate_micro, verified_at, verified_by, valid_from, valid_to, locked, source_id FROM pricing_rules WHERE offer_id = ?`);
   const attrStmt = db.prepare<[number], Json>(`SELECT sla_percent_micro, sla_scope_note, rate_limit_tpm, rate_limit_rpm, p95_latency_ms, private_deployment, audit_log, compliance_notes, verified_at, verified_by, source_id FROM service_attributes WHERE offer_id = ?`);
   const offerRows = db
     .prepare<[], Json>(`SELECT o.id, o.seed_key, o.provider_model_id, o.deployment, o.direct_connect_cn, o.invoice_support, o.data_retention, o.status, o.provider_org_id, o.model_id FROM offers o ORDER BY o.id`)
@@ -336,10 +363,6 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
           valid_from: r.valid_from ?? null,
           valid_to: r.valid_to ?? null,
           locked: Number(r.locked) === 1,
-          plan_name: r.plan_name ?? null,
-          ...Object.fromEntries(PLAN_MICRO_FIELDS.map((f) => [f, r[f] == null ? null : Number(r[f])])),
-          plan_offpeak_window: r.plan_offpeak_window ?? null,
-          plan_overage_on_demand: r.plan_overage_on_demand == null ? null : Number(r.plan_overage_on_demand),
           source: sourceRef(r.source_id),
         })),
       service_attributes: attrs
@@ -361,19 +384,20 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
   });
 
   const reservedPlans = db
-    .prepare<[], Json>(`SELECT p.id, p.seed_key, p.offer_id, p.plan_name, p.reserved_tpm, p.monthly_fee_micro, p.currency, p.fx_rate_micro, p.billing_cycle, p.commitment_note, p.notes, p.verified_at, p.verified_by, p.source_id, o.seed_key AS offer_key, o.provider_org_id, o.model_id, org.seed_key AS provider_seed_key, org.name AS provider_name, org.type AS provider_type, m.display_name AS model_name FROM reserved_tpm_plans p JOIN offers o ON o.id = p.offer_id JOIN organizations org ON org.id = o.provider_org_id JOIN models m ON m.id = o.model_id ORDER BY p.id`)
+    .prepare<[], Json>(`SELECT p.id, p.seed_key, p.provider_org_id, p.offer_id, p.plan_name, p.reserved_tpm, p.monthly_fee_micro, p.currency, p.fx_rate_micro, p.billing_cycle, p.commitment_note, p.notes, p.verified_at, p.verified_by, p.source_id, org.seed_key AS provider_seed_key, org.name AS provider_name, org.type AS provider_type, o.seed_key AS offer_key, m.display_name AS model_name FROM reserved_tpm_plans p JOIN organizations org ON org.id = p.provider_org_id LEFT JOIN offers o ON o.id = p.offer_id LEFT JOIN models m ON m.id = o.model_id ORDER BY p.id`)
     .all()
     .map((r) => {
       const s = sourceRef(r.source_id);
       return {
         id: Number(r.id),
         seed_key: r.seed_key,
-        offer_id: Number(r.offer_id),
-        offer_slug: slugify(String(r.offer_key)),
+        provider_org_id: Number(r.provider_org_id),
+        offer_id: r.offer_id == null ? null : Number(r.offer_id),
+        offer_slug: r.offer_key ? slugify(String(r.offer_key)) : null,
         provider_seed_key: r.provider_seed_key,
         provider_name: r.provider_name,
         provider_type: r.provider_type,
-        model_name: r.model_name,
+        model_name: r.model_name ?? null,
         plan_name: r.plan_name,
         reserved_tpm: r.reserved_tpm == null ? null : Number(r.reserved_tpm),
         monthly_fee_micro: r.monthly_fee_micro == null ? null : Number(r.monthly_fee_micro),
@@ -385,6 +409,45 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
         verified_at: r.verified_at,
         verified_by: r.verified_by,
         source: s ? { url: s.url, publisher: s.publisher, source_type: s.source_type } : null,
+      };
+    });
+
+  const tokenPlans = db
+    .prepare<[], Json>(`SELECT t.id, t.seed_key, t.offer_id, t.audience, t.series, t.series_note, t.name, t.region, t.monthly_fee_micro, t.promo_monthly_fee_micro, t.currency, t.fx_rate_micro, t.monthly_tokens, t.monthly_points, t.bonus_points, t.input_price_micro, t.output_price_micro, t.cache_hit_input_micro, t.offpeak_multiplier_micro, t.offpeak_window, t.annual_discount_micro, t.stacked_discount_micro, t.overage_on_demand, t.notes, t.source_id, t.verified_at, t.verified_by, t.provider_org_id, org.seed_key AS provider_seed_key, org.name AS provider_name, org.type AS provider_type, org.official_site AS provider_official_site, org.notes AS provider_notes, org.parent_group AS provider_parent_group, o.seed_key AS offer_key, o.provider_model_id AS offer_provider_model_id, o.model_id AS offer_model_id FROM token_plans t JOIN organizations org ON org.id = t.provider_org_id LEFT JOIN offers o ON o.id = t.offer_id ORDER BY t.id`)
+    .all()
+    .map((r) => {
+      const s = sourceRef(r.source_id);
+      const micro = (v: unknown) => (v == null ? null : Number(v));
+      return {
+        id: Number(r.id),
+        seed_key: r.seed_key,
+        provider: { id: Number(r.provider_org_id), seed_key: r.provider_seed_key, name: r.provider_name, type: r.provider_type, official_site: r.provider_official_site ?? null, notes: r.provider_notes ?? null, parent_group: r.provider_parent_group ?? null },
+        offer_id: r.offer_id == null ? null : Number(r.offer_id),
+        offer: r.offer_key ? { id: Number(r.offer_id), slug: slugify(String(r.offer_key)), provider_model_id: r.offer_provider_model_id, model: modelRef(r.offer_model_id) } : null,
+        audience: r.audience,
+        series: r.series,
+        series_note: r.series_note ?? null,
+        name: r.name,
+        region: r.region ?? null,
+        monthly_fee_micro: micro(r.monthly_fee_micro),
+        promo_monthly_fee_micro: micro(r.promo_monthly_fee_micro),
+        currency: r.currency,
+        fx_rate_micro: Number(r.fx_rate_micro),
+        monthly_tokens: micro(r.monthly_tokens),
+        monthly_points: micro(r.monthly_points),
+        bonus_points: micro(r.bonus_points),
+        input_price_micro: micro(r.input_price_micro),
+        output_price_micro: micro(r.output_price_micro),
+        cache_hit_input_micro: micro(r.cache_hit_input_micro),
+        offpeak_multiplier_micro: micro(r.offpeak_multiplier_micro),
+        offpeak_window: r.offpeak_window ?? null,
+        annual_discount_micro: micro(r.annual_discount_micro),
+        stacked_discount_micro: micro(r.stacked_discount_micro),
+        overage_on_demand: micro(r.overage_on_demand),
+        notes: r.notes ?? null,
+        verified_at: r.verified_at,
+        verified_by: r.verified_by,
+        source: s,
       };
     });
 
@@ -449,6 +512,7 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
     offers: offers.length,
     pricing_rules: offers.reduce((n, o) => n + o.pricing_rules.length, 0),
     reserved_plans: reservedPlans.length,
+    token_plans: tokenPlans.length,
     change_events: changes.length,
   };
   const meta = {
@@ -458,5 +522,5 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
     fx_rates: seed.fx_rates ?? null,
     counts,
   };
-  return { meta, offers, changes, sources, organizations, models, reserved_plans: reservedPlans };
+  return { meta, offers, changes, sources, organizations, models, reserved_plans: reservedPlans, token_plans: tokenPlans };
 }

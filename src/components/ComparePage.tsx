@@ -3,7 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { BillingMode, MicroField, Offer, OrgType, PricingRule } from '@/lib/data';
-import { LISTED_MODELS, META, MODELS, OFFERS, usdToCny } from '@/lib/data';
+import { LISTED_MODELS, META, MODELS, OFFERS, TOKEN_PLANS, usdToCny } from '@/lib/data';
 import { fmtDate, fmtInt, fmtMult, fmtPrice, MICRO, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER } from '@/lib/format';
 import { convertMicro as convertMoneyMicro, fmtYuan, currencySymbol } from '@/lib/money';
 import { DEFAULT_SCENARIO, scoreOffers } from '@/lib/pricing';
@@ -20,7 +20,7 @@ interface Row {
   batch: PricingRule | null;
 }
 
-const ALL_MODES: BillingMode[] = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache', 'subscription'];
+const ALL_MODES: BillingMode[] = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache'];
 const MAX_PICK = 4;
 
 /** 差异对比页的月度成本预设 */
@@ -525,8 +525,8 @@ export function ComparePage() {
                   const checked = selected.has(offer.id);
                   const peak = offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak');
                   const cacheRule = base?.cache_hit_input_micro != null ? base : offer.pricing_rules.find((r) => r.billing_mode === 'cache');
-                  const sub = offer.pricing_rules.find((r) => r.billing_mode === 'subscription');
-                  const quota = base?.free_quota_desc ?? sub?.free_quota_desc ?? null;
+                  const offerPlans = TOKEN_PLANS.filter((p) => p.offer_id === offer.id);
+                  const quota = base?.free_quota_desc ?? (offerPlans.length ? `Token Plan：${offerPlans.map((p) => p.name).join('、')}` : null);
                   const inputMicro = conv(base, 'input_price_micro');
                   const isLowest = inputMicro != null && minInputByModel.get(offer.model.id) === inputMicro;
                   const special = peak
@@ -700,7 +700,7 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
   const batch = offer.pricing_rules.find((r) => r.billing_mode === 'batch') ?? null;
   const peak = offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak') ?? null;
   const cache = base?.cache_hit_input_micro != null ? base : offer.pricing_rules.find((r) => r.billing_mode === 'cache') ?? null;
-  const sub = offer.pricing_rules.find((r) => r.billing_mode === 'subscription') ?? null;
+  const offerPlans = TOKEN_PLANS.filter((p) => p.offer_id === offer.id);
   const sa = offer.service_attributes;
   const row = (k: string, v: React.ReactNode) => (
     <div key={k} className="flex items-center justify-between gap-gutter-md py-gutter-sm">
@@ -741,7 +741,7 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
           <dl className="divide-y divide-line border-y border-line">
             {row('Batch 批处理', batch ? `${money(conv(batch, 'batch_input_micro'))} / ${money(conv(batch, 'batch_output_micro'))}` : <NullText>未提供</NullText>)}
             {row('峰谷 / 闲时优惠', peak ? `峰 ${fmtMult(peak.peak_multiplier_micro)} · 谷 ${fmtMult(peak.offpeak_multiplier_micro)}` : <NullText>无</NullText>)}
-            {row('免费额度 / 备注', base?.free_quota_desc ?? sub?.free_quota_desc ?? <NullText>—</NullText>)}
+            {row('免费额度 / 备注', base?.free_quota_desc ?? (offerPlans.length ? `Token Plan：${offerPlans.map((p) => p.name).join('、')}` : <NullText>—</NullText>))}
             {row('SLA 保障', sa?.sla_percent_micro == null ? <NullText>未核实</NullText> : <span className="font-mono text-mono-sm">{(sa.sla_percent_micro / MICRO).toFixed(2)}%</span>)}
             {row('限流 TPM / RPM', sa?.rate_limit_tpm == null && sa?.rate_limit_rpm == null ? <NullText>未核实</NullText> : `${sa?.rate_limit_tpm ? fmtInt(sa.rate_limit_tpm) : NA} / ${sa?.rate_limit_rpm ? fmtInt(sa.rate_limit_rpm) : NA}`)}
             {row('上下文窗口', offer.model.context_window ? fmtInt(offer.model.context_window) : <NullText />)}
@@ -813,11 +813,15 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
     { label: '输出单价', best: 'min', cells: offers.map((o) => price(onDemand(o), 'output_price_micro')) },
     { label: '缓存命中单价', best: 'min', cells: offers.map((o) => price(onDemand(o)?.cache_hit_input_micro != null ? onDemand(o) : rule(o, 'cache'), 'cache_hit_input_micro')) },
   ];
+  const planText = (o: Offer) => {
+    const plans = TOKEN_PLANS.filter((p) => p.offer_id === o.id);
+    return plans.length ? `Token Plan：${plans.map((p) => p.name).join('、')}` : '—';
+  };
   const advanced: R[] = [
     { label: '峰谷 / 闲时折扣', cells: offers.map((o) => { const p = rule(o, 'peak_offpeak'); return { v: p ? `峰 ${fmtMult(p.peak_multiplier_micro)} · 谷 ${fmtMult(p.offpeak_multiplier_micro)}` : '· 无分时折扣' }; }) },
     { label: 'Batch 批处理', cells: offers.map((o) => { const b = rule(o, 'batch'); return { v: b ? `${money(conv(b, 'batch_input_micro'))} / ${money(conv(b, 'batch_output_micro'))}` : '· 未提供' }; }) },
-    { label: '免费额度 / 套餐说明', cells: offers.map((o) => ({ v: onDemand(o)?.free_quota_desc ?? rule(o, 'subscription')?.free_quota_desc ?? '—' })) },
-    ...(['tiered', 'cache', 'subscription'] as BillingMode[]).flatMap((m) =>
+    { label: '免费额度 / 套餐说明', cells: offers.map((o) => ({ v: onDemand(o)?.free_quota_desc ?? planText(o) })) },
+    ...(['tiered', 'cache'] as BillingMode[]).flatMap((m) =>
       offers.some((o) => rule(o, m))
         ? [{ label: `${MODE_LABELS[m]} · 输入 / 输出`, cells: offers.map((o) => { const r = rule(o, m); return { v: r ? `${money(conv(r, 'input_price_micro'))} / ${money(conv(r, 'output_price_micro'))}` : '· 未提供' }; }) }]
         : [],

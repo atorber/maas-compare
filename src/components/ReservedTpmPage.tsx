@@ -81,7 +81,7 @@ export function ReservedTpmPage() {
                           <div className="flex flex-wrap items-center gap-gutter-xs">
                             <span className="font-medium text-ink">{plan.plan_name}</span>
                             {plan.offerActive === false && <span className="badge badge-warning">已下架</span>}
-                            {plan.offerActive === null && <span className="badge badge-neutral">报价记录未找到</span>}
+                          {plan.offerActive === null && <span className="badge badge-neutral">未绑定报价</span>}
                           </div>
                           {plan.notes && (
                             <span className="line-clamp-2 max-w-[320px] text-label-md text-on-surface-variant" title={plan.notes}>
@@ -103,9 +103,13 @@ export function ReservedTpmPage() {
                       </td>
                       <td className={TD}>
                         <div className="flex flex-col gap-gutter-xs">
-                          <OfferLink slug={plan.offer_slug} className="font-medium">
-                            {plan.model_name}
-                          </OfferLink>
+                          {plan.offer_slug ? (
+                            <OfferLink slug={plan.offer_slug} className="font-medium">
+                              {plan.model_name}
+                            </OfferLink>
+                          ) : (
+                            <NullText>未绑定报价</NullText>
+                          )}
                           {plan.offer?.provider_model_id && <span className="font-mono text-mono-sm text-on-surface-variant">{plan.offer.provider_model_id}</span>}
                         </div>
                       </td>

@@ -8,7 +8,7 @@ import { MICRO } from './money';
  */
 export interface ReservedPlanRow extends ReservedPlan {
   offer: Offer | null;
-  /** 该 offer 是否仍在售（active）；报价记录不存在时为 null（未知），不再默认当作在售（REVIEW 4.7） */
+  /** 该 offer 是否仍在售（active）；未绑定报价（供应商级套餐）或报价记录不存在时为 null，不默认当作在售（REVIEW 4.7） */
   offerActive: boolean | null;
   /** 统一折算为 CNY 微单位后的月费 */
   monthlyFeeCnyMicro: number | null;
@@ -50,7 +50,7 @@ export function costPerMillionMicro(feeCnyMicro: number | null, reservedTpm: num
 export function listReservedPlans(): ReservedPlanRow[] {
   const offerById = new Map(OFFERS.map((o) => [o.id, o]));
   return RESERVED_PLANS.map((p) => {
-    const offer = offerById.get(p.offer_id) ?? null;
+    const offer = p.offer_id == null ? null : (offerById.get(p.offer_id) ?? null);
     const onDemand = offer?.pricing_rules.find((r) => r.billing_mode === 'on_demand');
     const monthlyFeeCnyMicro = planToCny(p.monthly_fee_micro, p);
     return {

@@ -2,7 +2,7 @@
 
 - **provider_org**: `org:tencent`
 - **source**: `src:tencent-pricing`（模型价格，已启用 `tencent_pricing`）
-- **自动采集状态**: 已启用 `src:tencent-pricing`（采集广州地域语言模型按量主表，含峰谷/阶梯/多调用 ID）及 Token Plan 自动快照刷新（`scripts/tencent-token-plans.ts` → `data/tencent-token-plans.json`）；模型列表仅作元数据核对，不接入 `collect`
+- **自动采集状态**: 已启用 `src:tencent-pricing`（采集广州地域语言模型按量主表，含峰谷/阶梯/多调用 ID）及 Token Plan 自动刷新（`scripts/tencent-token-plans.ts` → upsert `data/seed.json` 的 `token_plans`）；模型列表仅作元数据核对，不接入 `collect`
 - **最近核验日期**: `2026-12-07`
 
 ## 数据源总览
@@ -11,7 +11,7 @@
 | --- | --- | --- | --- | --- |
 | 模型价格 | https://cloud.tencent.com/document/product/1823/130055 | HTTP GET（`tencent_pricing`） | 是（`src:tencent-pricing`） | 仅取广州地域 `按 Token 计费（后付费）` 首张表；无 `<th>` |
 | 模型列表 | https://cloud.tencent.com/document/product/1823/130051 | HTTP GET（HTML 表） | 否（不可作价格源） | 7 张表，核对 `model（调用参数）` 与规格 |
-| Token Plan 个人版 | https://cloud.tencent.com/document/product/1823/130060 | HTTP GET（HTML 表） | 是（`scripts/tencent-token-plans.ts`） | 通用 / Hy 双系列各 4 档，写入 `data/tencent-token-plans.json` |
+| Token Plan 个人版 | https://cloud.tencent.com/document/product/1823/130060 | HTTP GET（HTML 表） | 是（`scripts/tencent-token-plans.ts`） | 通用 / Hy 双系列各 4 档，upsert `data/seed.json` 的 `token_plans` |
 | Token Plan 企业版概述 | https://cloud.tencent.com/document/product/1823/131172 | HTTP GET（入口页） | 否 | 不含价格，须跟踪下方两篇子文档 |
 | Token Plan 企业版专业套餐 | https://cloud.tencent.com/document/product/1823/130659 | HTTP GET（HTML 表） | 是（`scripts/tencent-token-plans.ts`） | 月度积分池，最低 5 万积分 / 500 元/月 |
 | Token Plan 企业版轻享套餐 | https://cloud.tencent.com/document/product/1823/131173 | HTTP GET（HTML 表） | 是（`scripts/tencent-token-plans.ts`） | 月度 Token 池（仅 `auto`），分地域定价 |
@@ -27,7 +27,7 @@
 2. **企业版（`131172` → `130659` / `131173`）**：`131172`（`<h1>Token Plan 企业版概述</h1>`）仅含产品优势与两类产品对比，**不含价格**，必须跟进其链接的两篇子文档取数：
    - [企业版专业套餐](https://cloud.tencent.com/document/product/1823/130659)（`<h1>Token Plan 企业版专业套餐</h1>`）：在 `H2: 套餐详情` → `H3: 套餐规格与定价`（表头：`层级`、`说明`）取起步规格与刊例价——按月自定义购买积分池，单次最低 `5 万积分`，刊例价 `500 元/月`。同页 `可用模型` 与 `积分抵扣价` 均含 `广州` / `新加坡` 双地域 Tab 表（积分抵扣价为两行表头，含 `rowspan="2"` 与 `<td rowspan="0" colspan="0">` 占位，且 DeepSeek 分 `空闲时段` / `高峰时段`），国内口径仅取广州表；下方 `H2: 限时优惠活动` 表的优惠抵扣价不能覆盖常规抵扣价。
    - [企业版轻享套餐](https://cloud.tencent.com/document/product/1823/131173)（`<h1>Token Plan 企业版轻享套餐</h1>`）：在 `H2: 套餐详情`（表头：`配置项`、`说明`）取起步规格与刊例价——按月自定义购买 Token 池，单次最低 `5,000 万 tokens`，仅支持 `Auto 智能路由模型`（`auto`）；`刊例价` 单元格内按地域分行给出 **广州 `100 元/月`**、**新加坡 `130 元/月`**，须拆分地域，不得混用。
-3. **口径与入库边界**：固定订阅月费属于订阅口径，金额以十进制乘 `1,000,000` 转整数微单位，积分与 Token 池保持各自原始单位，**不能写入模型的 `input_price_micro` 等按量单价**；个人版与企业版积分抵扣规则不同，也不能将积分折算为统一 Token 单价。上述页面由 `scripts/tencent-token-plans.ts` 独立采集并写入 `data/tencent-token-plans.json`（供 `/tokenplan/` 展示），**不能启用为 Worker 按量价格源**。
+3. **口径与入库边界**：固定订阅月费属于订阅口径，金额以十进制乘 `1,000,000` 转整数微单位，积分与 Token 池保持各自原始单位，**不能写入模型的 `input_price_micro` 等按量单价**；个人版与企业版积分抵扣规则不同，也不能将积分折算为统一 Token 单价。上述页面由 `scripts/tencent-token-plans.ts` 独立采集并 upsert 进 `data/seed.json` 的 `token_plans`（供 `/tokenplan/` 展示），**不能启用为 Worker 按量价格源**。
 
 ## 模型列表（模型元数据，不含价格）
 
@@ -61,4 +61,4 @@
 
 - 腾讯云文档全页表格均无 `<th>`，按量主表通过 `tencent_pricing` 按章节定位提取广州首张表。
 - 地域 Tab 在 HTML 中并列输出两张表，国内口径固定只取广州（首张表）。
-- 5min / 1h 双 TTL 缓存写入价与非按量表不纳入 `pricing_rules` 按量采集；Token Plan 个人版与企业版通过 `scripts/tencent-token-plans.ts` 独立刷新快照。
+- 5min / 1h 双 TTL 缓存写入价与非按量表不纳入 `pricing_rules` 按量采集；Token Plan 个人版与企业版通过 `scripts/tencent-token-plans.ts` 独立刷新 `data/seed.json` 的 `token_plans`。

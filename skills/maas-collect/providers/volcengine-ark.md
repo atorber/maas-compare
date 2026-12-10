@@ -69,7 +69,7 @@
 
 ### 建档与熔断约束
 
-- 这两页是**订阅套餐（AFP 积分制）**，不是按 Token 计价的单价表；入库用 `billing_mode: subscription`，月费与 AFP 额度写入 `free_quota_desc` 文本（pricing_rules 表没有月费专用列），不要把 AFP 额度当作 `_micro` 价格字段，也不要用 0 或猜测值填充。
+- 这两页是**订阅套餐（AFP 积分制）**，不是按 Token 计价的单价表；入库写入 `data/seed.json` 的 `token_plans`（`_key` 用 `plan:` 前缀，关联 `provider_org` 与可选 `offer`，月费 `monthly_fee_micro`、额度 `monthly_points` / `monthly_tokens`；`billing_mode: subscription` 已废弃），不要把 AFP 额度当作 `_micro` 价格字段，也不要用 0 或猜测值填充。
 - 只做人工核验、不启用为 Worker 价格源（`src:volcengine-agent-plan-personal` / `src:volcengine-agent-plan-enterprise` 保持 `enabled: false` 或不建配置）。每条报价带 `source` + `verified_at` + `verified_by: manual`。
 - 个人版按账号、企业版按席位，两者是不同的 offer，不要合并比较；限时折扣、即将下线模型、额度规则都带时效性，以页面最新内容为准；若表格列错位、档位缺失、价格骤变，先人工核对再更新。
 

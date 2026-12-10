@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import type { SeedChangeEvent, SeedFile, SeedOffer, SeedReservedPlan, SeedRule, SeedServiceAttrs } from '../src/db/seed';
+import type { SeedChangeEvent, SeedFile, SeedOffer, SeedReservedPlan, SeedRule, SeedServiceAttrs, SeedTokenPlan } from '../src/db/seed';
 
 /**
  * 从 git 历史推导 data/seed.json 的每一次修改，生成变更事件。
@@ -32,6 +32,28 @@ const ATTR_FIELDS: (keyof SeedServiceAttrs)[] = [
 // provider_model_id 反映厂商侧模型标识，改动即「改名」，必须出现在变更日志里（REVIEW 4.6）
 const OFFER_FIELDS: (keyof SeedOffer)[] = ['status', 'deployment', 'direct_connect_cn', 'invoice_support', 'data_retention', 'provider_model_id'];
 const RESERVED_FIELDS: (keyof SeedReservedPlan)[] = ['plan_name', 'reserved_tpm', 'monthly_fee_micro', 'billing_cycle', 'commitment_note'];
+const TOKEN_PLAN_FIELDS: (keyof SeedTokenPlan)[] = [
+  'name',
+  'audience',
+  'series',
+  'series_note',
+  'offer',
+  'region',
+  'monthly_fee_micro',
+  'promo_monthly_fee_micro',
+  'monthly_tokens',
+  'monthly_points',
+  'bonus_points',
+  'input_price_micro',
+  'output_price_micro',
+  'cache_hit_input_micro',
+  'offpeak_multiplier_micro',
+  'offpeak_window',
+  'annual_discount_micro',
+  'stacked_discount_micro',
+  'overage_on_demand',
+  'notes',
+];
 
 function git(args: string[]): string {
   return execFileSync('git', args, { cwd: path.resolve(ROOT, '..'), encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
@@ -51,7 +73,9 @@ function offerSource(seed: SeedFile, offerKey: string): string | null {
   const attrs = seed.service_attributes.find((s) => s.offer === offerKey);
   if (attrs?.source) return attrs.source;
   const reserved = (seed.reserved_tpm_plans ?? []).find((p) => p.offer === offerKey);
-  return reserved?.source ?? null;
+  if (reserved) return reserved.source;
+  const tokenPlan = (seed.token_plans ?? []).find((p) => p.offer === offerKey);
+  return tokenPlan?.source ?? null;
 }
 
 /** 把旧文件与新文件之间可展示的变化转成变更事件 */
@@ -131,9 +155,12 @@ export function diffSeeds(oldSeed: SeedFile, newSeed: SeedFile, detectedAt: stri
     if (src) push({ offer: s.offer, rule: null, field_changed: 'service_attributes_removed', old_value: src, new_value: null, source: src });
   }
 
-  // reserved_tpm_plans：新增 / 字段变化
+  // reserved_tpm_plans：新增 / 字段变化 / 移除。
+  // 事件表 price_change_events.offer_id 是 NOT NULL 外键：只有绑定了报价（offer）的预留套餐
+  // 能生成事件；供应商级套餐（offer 为空）不入变更日志。
   const oldReserved = new Map((oldSeed.reserved_tpm_plans ?? []).map((p) => [p._key, p]));
   for (const p of newSeed.reserved_tpm_plans ?? []) {
+    if (!p.offer) continue;
     const prev = oldReserved.get(p._key);
     if (!prev) {
       push({ offer: p.offer, rule: null, field_changed: 'reserved_plan_added', old_value: null, new_value: p.plan_name, source: p.source });
@@ -147,8 +174,33 @@ export function diffSeeds(oldSeed: SeedFile, newSeed: SeedFile, detectedAt: stri
   }
 
   for (const p of oldSeed.reserved_tpm_plans ?? []) {
+    if (!p.offer) continue;
     if ((newSeed.reserved_tpm_plans ?? []).some((x) => x._key === p._key)) continue;
     if (p.source) push({ offer: p.offer, rule: null, field_changed: 'reserved_plan_removed', old_value: p.plan_name, new_value: null, source: p.source });
+  }
+
+  // token_plans：新增 / 字段变化 / 移除。
+  // 事件表 price_change_events.offer_id 是 NOT NULL 外键：只有绑定了报价（offer）的套餐能生成事件；
+  // 供应商级套餐（offer 为空）不入变更日志，其核实时间在 Token Plan 页面随来源展示。
+  const oldTokenPlans = new Map((oldSeed.token_plans ?? []).filter((p) => p.offer).map((p) => [p._key, p]));
+  for (const p of newSeed.token_plans ?? []) {
+    if (!p.offer) continue;
+    const prev = oldTokenPlans.get(p._key);
+    if (!prev) {
+      push({ offer: p.offer, rule: null, field_changed: 'token_plan_added', old_value: null, new_value: p.name, source: p.source });
+      continue;
+    }
+    for (const f of TOKEN_PLAN_FIELDS) {
+      const a = str(prev[f]);
+      const b = str(p[f]);
+      if (a !== b) push({ offer: p.offer, rule: null, field_changed: f, old_value: a, new_value: b, source: p.source });
+    }
+  }
+
+  for (const p of oldSeed.token_plans ?? []) {
+    if (!p.offer) continue;
+    if ((newSeed.token_plans ?? []).some((x) => x._key === p._key)) continue;
+    push({ offer: p.offer, rule: null, field_changed: 'token_plan_removed', old_value: p.name, new_value: null, source: p.source });
   }
 
   return events;

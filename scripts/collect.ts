@@ -50,14 +50,14 @@ db.close();
 
 const qianfanPlanOk = enabled.some((config) => config.source === 'src:baidu-model-pricing')
   ? await collectQianfanTokenPlans().catch((error: unknown) => {
-      console.warn('千帆 Token Plan 快照采集失败', error);
+      console.warn('千帆 Token Plan 采集失败', error);
       return false;
     })
   : false;
 
 const tencentPlanOk = enabled.some((config) => config.source === 'src:tencent-pricing')
   ? await collectTencentTokenPlans().catch((error: unknown) => {
-      console.warn('腾讯 Token Plan 快照采集失败', error);
+      console.warn('腾讯 Token Plan 采集失败', error);
       return false;
     })
   : false;

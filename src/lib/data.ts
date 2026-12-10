@@ -7,11 +7,12 @@ import sourcesJson from '../../data/export/sources.json';
 import organizationsJson from '../../data/export/organizations.json';
 import modelsJson from '../../data/export/models.json';
 import reservedPlansJson from '../../data/export/reserved_plans.json';
+import tokenPlansJson from '../../data/export/token_plans.json';
 
 // 枚举只在 src/lib/billing.ts 定义一次，这里统一转出，供页面按 '@/lib/data' 引入（保持既有 import 路径）
-export type { BillingMode, Currency, Deployment, OrgType, ReviewStatus, SourceType } from './billing';
-export { BILLING_MODES, CURRENCIES, DEPLOYMENTS, ORG_TYPES, REVIEW_STATUSES, SOURCE_TYPES, isBillingMode, isCurrency, isOrgType } from './billing';
-import type { BillingMode, Currency, Deployment, OrgType } from './billing';
+export type { BillingMode, Currency, Deployment, OrgType, PlanAudience, ReviewStatus, SourceType } from './billing';
+export { BILLING_MODES, CURRENCIES, DEPLOYMENTS, ORG_TYPES, PLAN_AUDIENCES, PLAN_AUDIENCE_LABELS, REVIEW_STATUSES, SOURCE_TYPES, isBillingMode, isCurrency, isOrgType } from './billing';
+import type { BillingMode, Currency, Deployment, OrgType, PlanAudience } from './billing';
 
 export type MicroField =
   | 'input_price_micro'
@@ -68,20 +69,6 @@ export interface PricingRule {
   valid_to: string | null;
   /** 人工锁定：自动采集不会覆盖这条价格 */
   locked: boolean;
-  /**
-   * 订阅 / 套餐的结构化字段（REVIEW 4.7）。以前这些信息只存在于 free_quota_desc 的自由文本里，
-   * 靠正则反解，措辞一变就静默变成「未核实」。现在优先读结构化字段，文本只作原文展示。
-   */
-  plan_name: string | null;
-  plan_monthly_fee_micro: number | null;
-  plan_offpeak_multiplier_micro: number | null;
-  plan_offpeak_window: string | null;
-  /** 包年折扣（折 × 1e6，例如「4 折」= 4_000_000） */
-  plan_annual_discount_micro: number | null;
-  /** 叠加后最低折扣（折 × 1e6，例如「1.2 折」= 1_200_000） */
-  plan_stacked_discount_micro: number | null;
-  /** 超出套餐部分是否按量计费 */
-  plan_overage_on_demand: 0 | 1 | null;
   source: SourceRef;
 }
 
@@ -200,19 +187,20 @@ export interface Meta {
   data_notice: string | null;
   fx_rates: { USD?: number; as_of?: string; source?: string } | null;
   /** selling_organizations = 有报价的供应商数（不含只做研发、未收录报价的模型厂商） */
-  counts: { organizations: number; selling_organizations: number; models: number; offers: number; pricing_rules: number; reserved_plans: number; change_events: number };
+  counts: { organizations: number; selling_organizations: number; models: number; offers: number; pricing_rules: number; reserved_plans: number; token_plans: number; change_events: number };
 }
 
 /** 预留吞吐（TPM 预留）套餐：预留 TPM 配额 + 月费，区别于按量/订阅的每百万 token 单价 */
 export interface ReservedPlan {
   id: number;
   seed_key: string;
-  offer_id: number;
-  offer_slug: string;
+  provider_org_id: number;
+  offer_id: number | null;
+  offer_slug: string | null;
   provider_seed_key: string;
   provider_name: string;
   provider_type: OrgType;
-  model_name: string;
+  model_name: string | null;
   plan_name: string;
   reserved_tpm: number | null;
   monthly_fee_micro: number | null;
@@ -224,6 +212,51 @@ export interface ReservedPlan {
   verified_at: string;
   verified_by: 'auto' | 'manual';
   source: { url: string; publisher: string | null; source_type: string } | null;
+}
+
+/** Token Plan（订阅 / 套餐）的一个档位：供应商按月售卖的 Token / 积分额度，可选绑定某个厂商模型（offer） */
+export interface TokenPlan {
+  id: number;
+  seed_key: string;
+  provider: Provider;
+  offer_id: number | null;
+  offer: { id: number; slug: string; provider_model_id: string; model: ModelRef } | null;
+  audience: PlanAudience;
+  /** 系列名：同一供应商下同一系列的档位在页面里展示为一张表 */
+  series: string;
+  /** 系列的口径说明（计费规则、限制） */
+  series_note: string | null;
+  name: string;
+  region: string | null;
+  /** 月费（原价） */
+  monthly_fee_micro: number | null;
+  /** 活动价 */
+  promo_monthly_fee_micro: number | null;
+  currency: Currency;
+  fx_rate_micro: number;
+  /** 套餐内每月的 Token 额度 */
+  monthly_tokens: number | null;
+  /** 套餐内每月的积分额度 */
+  monthly_points: number | null;
+  /** 活动赠送的积分（不包含在 monthly_points 里） */
+  bonus_points: number | null;
+  /** 套餐内按量单价（每百万 token），只有绑定了 offer 的套餐有值 */
+  input_price_micro: number | null;
+  output_price_micro: number | null;
+  cache_hit_input_micro: number | null;
+  /** 夜间 / 闲时倍率（倍率 × 1e6，0.3 倍 = 300_000） */
+  offpeak_multiplier_micro: number | null;
+  offpeak_window: string | null;
+  /** 包年折扣（折 × 1e6，例如「4 折」= 4_000_000） */
+  annual_discount_micro: number | null;
+  /** 叠加后最低折扣（折 × 1e6，例如「1.2 折」= 1_200_000） */
+  stacked_discount_micro: number | null;
+  /** 超出套餐部分是否按量计费 */
+  overage_on_demand: 0 | 1 | null;
+  notes: string | null;
+  verified_at: string;
+  verified_by: 'auto' | 'manual';
+  source: SourceRef;
 }
 
 /**
@@ -264,6 +297,7 @@ export const SOURCES = expectArray<SourceStatus>('sources', sourcesJson, ['id', 
 export const ORGANIZATIONS = expectArray<Organization>('organizations', organizationsJson, ['id', 'seed_key', 'name', 'type']);
 export const MODELS = expectArray<ModelIndexItem>('models', modelsJson, ['id', 'seed_key', 'canonical_id', 'display_name']);
 export const RESERVED_PLANS = expectArray<ReservedPlan>('reserved_plans', reservedPlansJson, ['id', 'seed_key', 'offer_id', 'plan_name', 'verified_at']);
+export const TOKEN_PLANS = expectArray<TokenPlan>('token_plans', tokenPlansJson, ['id', 'seed_key', 'provider', 'audience', 'series', 'name', 'source', 'verified_at']);
 
 /**
  * 有报价的模型：模型目录、词元市场的模型选择和各处「N 个模型」默认只统计这些。

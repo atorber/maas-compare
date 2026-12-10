@@ -1,8 +1,12 @@
+import { readJson, writeJsonStable, SEED_PATH } from '../src/db/export';
+import type { SeedFile } from '../src/db/seed';
 import { defaultFetcher, isAllowedByRobots, buildGrid, stripTags } from '../src/db/worker';
-import { readJson, writeJsonStable } from '../src/db/export';
-import type snapshot from '../data/tencent-token-plans.json';
+import { upsertTokenPlanSeries, type UpsertSeries } from './token-plan-seed';
 
-const path = 'data/tencent-token-plans.json';
+const PROVIDER_ORG = 'org:tencent';
+const PERSONAL_SOURCE = 'src:tencent-personal-plans';
+const PRO_SOURCE = 'src:tencent-enterprise-pro-plans';
+const LITE_SOURCE = 'src:tencent-enterprise-lite-plans';
 
 function assertH1(page: string, title: string) {
   const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(page);
@@ -109,39 +113,66 @@ export function parseTencentEnterpriseLite(page: string) {
   };
 }
 
+/**
+ * 抓腾讯云个人版 / 企业版专业套餐 / 企业版轻享套餐三个页面，解析出的档位 upsert 进
+ * data/seed.json 的 token_plans（REVIEW：Token Plan 不再落独立快照文件），
+ * 失败的分节保留 seed.json 里的现有档位。
+ */
 export async function collectTencentTokenPlans() {
-  const previous = readJson<typeof snapshot>(path);
+  const seed = readJson<SeedFile>(SEED_PATH);
+  const personalUrl = seed.sources.find((s) => s._key === PERSONAL_SOURCE)?.url;
+  const proUrl = seed.sources.find((s) => s._key === PRO_SOURCE)?.url;
+  const liteUrl = seed.sources.find((s) => s._key === LITE_SOURCE)?.url;
+  if (!personalUrl || !proUrl || !liteUrl) throw new Error(`seed.sources 缺少 ${PERSONAL_SOURCE} / ${PRO_SOURCE} / ${LITE_SOURCE}`);
+
+  const plansOf = (audience: 'personal' | 'enterprise', series: string) =>
+    (seed.token_plans ?? []).filter((p) => p.provider_org === PROVIDER_ORG && p.audience === audience && p.series === series);
+
   const fetchPage = async (url: string) => {
     if (!(await isAllowedByRobots(url))) throw new Error('robots.txt 禁止抓取');
     const response = await defaultFetcher(url);
     if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
     return response.text;
   };
+
   const [personal, enterprisePro, enterpriseLite] = await Promise.allSettled([
-    fetchPage(previous.personal.source).then((page) => parseTencentPersonal(page, previous.personal.general_plans.length, previous.personal.hy_plans.length)),
-    fetchPage(previous.enterprise.pro.source).then((page) => parseTencentEnterprisePro(page)),
-    fetchPage(previous.enterprise.lite.source).then((page) => parseTencentEnterpriseLite(page)),
+    fetchPage(personalUrl).then((page) => parseTencentPersonal(page, Math.max(1, plansOf('personal', '个人版 · 通用 Token Plan').length), Math.max(1, plansOf('personal', '个人版 · Hy Token Plan').length))),
+    fetchPage(proUrl).then((page) => parseTencentEnterprisePro(page)),
+    fetchPage(liteUrl).then((page) => parseTencentEnterpriseLite(page)),
   ]);
-  const verified_at = new Date().toISOString();
-  const logs = [
-    ['个人版', personal, (value: ReturnType<typeof parseTencentPersonal>) => `${value.general_plans.length} + ${value.hy_plans.length}`],
-    ['企业版专业套餐', enterprisePro, (value: ReturnType<typeof parseTencentEnterprisePro>) => `${value.plans.length}`],
-    ['企业版轻享套餐', enterpriseLite, (value: ReturnType<typeof parseTencentEnterpriseLite>) => `${value.plans.length}`],
-  ] as const;
-  for (const [label, result, format] of logs) {
-    if (result.status === 'fulfilled') console.log(`✓ 腾讯 Token Plan ${label}：${format(result.value as never)} 档`);
-    else console.warn(`✗ 腾讯 Token Plan ${label}：${result.reason instanceof Error ? result.reason.message : result.reason}，保留上次快照`);
+
+  const specs: UpsertSeries[] = [];
+  if (personal.status === 'fulfilled') {
+    console.log(`✓ 腾讯 Token Plan 个人版：通用 ${personal.value.general_plans.length} + Hy ${personal.value.hy_plans.length} 档`);
+    specs.push(
+      { provider_org: PROVIDER_ORG, audience: 'personal', series: '个人版 · 通用 Token Plan', source: PERSONAL_SOURCE, keyPrefix: 'plan:tencent-general-', rows: personal.value.general_plans },
+      { provider_org: PROVIDER_ORG, audience: 'personal', series: '个人版 · Hy Token Plan', source: PERSONAL_SOURCE, keyPrefix: 'plan:tencent-hy-', rows: personal.value.hy_plans },
+    );
+  } else {
+    console.warn(`✗ 腾讯 Token Plan 个人版：${personal.reason instanceof Error ? personal.reason.message : personal.reason}，保留 seed.json 现有档位`);
   }
-  const anyOk = [personal, enterprisePro, enterpriseLite].some((item) => item.status === 'fulfilled');
-  if (anyOk) {
-    writeJsonStable(path, {
-      ...previous,
-      personal: personal.status === 'fulfilled' ? { ...previous.personal, verified_at, ...personal.value } : previous.personal,
-      enterprise: {
-        pro: enterprisePro.status === 'fulfilled' ? { ...previous.enterprise.pro, verified_at, ...enterprisePro.value } : previous.enterprise.pro,
-        lite: enterpriseLite.status === 'fulfilled' ? { ...previous.enterprise.lite, verified_at, ...enterpriseLite.value } : previous.enterprise.lite,
-      },
-    });
+  if (enterprisePro.status === 'fulfilled') {
+    console.log(`✓ 腾讯 Token Plan 企业版专业套餐：${enterprisePro.value.plans.length} 档`);
+    specs.push({ provider_org: PROVIDER_ORG, audience: 'enterprise', series: '企业版 · 专业套餐（积分池）', source: PRO_SOURCE, keyPrefix: 'plan:tencent-enterprise-pro-', rows: enterprisePro.value.plans });
+  } else {
+    console.warn(`✗ 腾讯 Token Plan 企业版专业套餐：${enterprisePro.reason instanceof Error ? enterprisePro.reason.message : enterprisePro.reason}，保留 seed.json 现有档位`);
   }
-  return anyOk;
+  if (enterpriseLite.status === 'fulfilled') {
+    console.log(`✓ 腾讯 Token Plan 企业版轻享套餐：${enterpriseLite.value.plans.length} 档`);
+    specs.push({ provider_org: PROVIDER_ORG, audience: 'enterprise', series: '企业版 · 轻享套餐（Token 池 · Auto）', source: LITE_SOURCE, keyPrefix: 'plan:tencent-enterprise-lite-', rows: enterpriseLite.value.plans });
+  } else {
+    console.warn(`✗ 腾讯 Token Plan 企业版轻享套餐：${enterpriseLite.reason instanceof Error ? enterpriseLite.reason.message : enterpriseLite.reason}，保留 seed.json 现有档位`);
+  }
+
+  if (specs.length === 0) return false;
+  const verifiedAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const stats = upsertTokenPlanSeries(seed, specs, verifiedAt);
+  for (const spec of specs) {
+    const source = seed.sources.find((s) => s._key === spec.source);
+    if (source) source.captured_at = verifiedAt;
+  }
+  writeJsonStable(SEED_PATH, seed);
+  console.log(`↻ seed.json token_plans（腾讯）：新增 ${stats.added}、更新 ${stats.updated}、移除 ${stats.removed}`);
+  return true;
 }
+

@@ -32,6 +32,6 @@ const workerState = readJson<WorkerStateEntry[]>(WORKER_STATE_PATH, []);
 const summary = importSeed(db, seed, { changes: storable, corrections, workerState });
 console.log(
   `导入完成：${summary.organizations} 家机构、${summary.models} 个模型、${summary.offers} 个 offer、${summary.pricing_rules} 条报价、` +
-    `${summary.service_attributes} 组服务属性、${summary.reserved_tpm_plans} 个预留套餐、${summary.change_events} 条变更（git 自动 ${generated.length} 条）、${summary.corrections} 条纠错（快照 ${seed.snapshot_date}）`,
+    `${summary.service_attributes} 组服务属性、${summary.reserved_tpm_plans} 个预留套餐、${summary.token_plans} 个 Token Plan、${summary.change_events} 条变更（git 自动 ${generated.length} 条）、${summary.corrections} 条纠错（快照 ${seed.snapshot_date}）`,
 );
 db.close();

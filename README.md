@@ -10,7 +10,7 @@
 | --- | --- |
 | 词元市场（`/`、`/compare`） | 跨模型查看全部报价，支持搜索、筛选、排序、人民币 / 美元切换，以及勾选 2–4 条报价进入差异对比。 |
 | 模型（`/models`、`/models/…`） | 每个模型只列一次，支持按名称、别名或供应商模型 ID 搜索。模型详情按供应商归拢该模型的报价与计费档位，并标注历史报价状态。本站尚未收录任何报价的模型默认不显示，可用「显示无报价模型」开关查看。 |
-| 模型排行（`/model-ranking`） | 查看词元所 7 天静态快照的调用次数与 Token 用量 Top 20、趋势和环比，以及按模型汇总的榜单样本份额。数据来自提供的页面源码，不是全市场数据，不自动刷新。 |
+| 模型排行（`/model-ranking`） | 查看词元所 7 天静态快照的调用次数与 Token 用量 Top 20、趋势和环比，以及按模型汇总的榜单样本份额。快照数据在 `data/model-ranking.json`，转录自页面源码，不是全市场数据，不自动刷新。 |
 | 供应商视图（`/providers`） | 左侧按类型（云厂商、模型厂商、聚合平台、运营商、行业厂商、第三方中转）切换供应商，右侧看该供应商的简介、最低输入价、计费方式、接入条件、「支持的模型 × 计费方式」价格表、服务属性与变更记录。每家供应商有独立页面，可直接分享。 |
 | 报价详情（`/offers/…`） | 单个报价的全部信息：按计费方式分组的价格卡，每个数字旁标注核实时间与来源链接；SLA 及口径、限流、部署方式、发票、数据留存；价格变更时间线；纠错入口。第三方中转站会显示「非官方渠道」提示。 |
 | 场景计算器（`/calculator`） | 选一个使用场景（生产后端、Agent、编程、长上下文、离线批处理、闲时批处理），填入月输入 / 输出 Token 用量、缓存命中率、Batch 占比、高峰时段占比，估算每个候选报价的月成本；再按能力权重（成本 vs 能力可拖动）得到性价比排序。公式和每个分项都展开可见，可复制链接分享。 |
@@ -35,11 +35,12 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `data/seed.json` | 唯一事实源：供应商、模型、报价、价格规则、服务属性、来源 |
+| `data/seed.json` | 唯一事实源：供应商、模型、报价、价格规则、服务属性、Token Plan 套餐、TPM 预留套餐、来源 |
 | `data/history/change_events.json` | 价格变更记录 |
 | `data/corrections.json` | 待审核的纠错 |
 | `data/worker/sources.json` | 自动采集的源配置（默认全部关闭） |
 | `data/worker/state.json` | 自动采集的运行状态 |
+| `data/model-ranking.json` | 模型排行页的 7 天静态快照（调用次数 / Token 用量 Top 20），转录自词元所页面 |
 
 修改这些文件并推送到 `main`，站点会自动重建发布。也可以在 GitHub 网页上直接编辑文件提交，效果相同。
 
@@ -146,10 +147,37 @@
   - `peak_offpeak` 峰谷：另填 `peak_multiplier_micro`、`offpeak_multiplier_micro`（1.5 倍 = `1500000`）。
   - `batch` 批量：填 `batch_input_micro`、`batch_output_micro`。
   - `cache` 缓存：单独一行时填缓存相关价格。
-  - `subscription` 订阅套餐：套餐折算条件写在 `free_quota_desc`，例如「月费 2999 元，夜间 0.3 倍计费，包年最低 4 折」。
 - 一次没用到的字段留空（不写或写 `null`），不要填 0。
 
-### 6. 服务属性 `service_attributes`（可选，每条报价一行）
+### 6. Token Plan `token_plans`（可选，订阅制套餐档位，每档一行）
+
+供应商级订阅套餐（固定月费换额度），展示在 [`/tokenplan/`](/tokenplan/)。例如：
+
+```json
+{
+  "_key": "plan:tencent-general-lite",
+  "provider_org": "org:tencent",
+  "offer": "offer:xxx-model-1",
+  "audience": "personal",
+  "series": "个人版 · 通用 Token Plan",
+  "series_note": "每个主账号最多同时持有 2 个套餐（每系列 1 档）",
+  "name": "体验套餐（Lite）",
+  "region": "广州",
+  "monthly_fee_micro": 39000000,
+  "monthly_points": 780,
+  "currency": "CNY",
+  "fx_rate_micro": 1000000,
+  "source": "src:tencent-personal-plans",
+  "verified_at": "2026-12-09T12:22:44Z",
+  "verified_by": "auto"
+}
+```
+
+- `provider_org` 必填；`offer` 可选（套餐能绑定到具体厂商模型时才填）。**月费 `monthly_fee_micro` 与额度（`monthly_tokens` / `monthly_points`）至少填一项**；活动价 `promo_monthly_fee_micro` 须与原价同时出现。
+- `audience` 取 `personal` / `enterprise`；同一 `(provider_org, audience, series)` 的行必须共用同一个 `source` 与 `series_note`。
+- 百度千帆与腾讯云 TokenHub 的套餐由 `npm run collect` 自动核验（`verified_by: "auto"`），其余供应商人工维护（`manual`）。
+
+### 7. 服务属性 `service_attributes`（可选，每条报价一行）
 
 ```json
 {
@@ -169,7 +197,7 @@
 
 `99.9%` 写作 `99900000`（百分比 × 1000000）。
 
-### 7. 提交发布
+### 8. 提交发布
 
 保存 `data/seed.json` 后推送到 `main` 即可，站点会自动重建并发布。如果提交后没有看到变化，去仓库的 Actions 页面查看构建日志，校验错误会逐条列出（如缺来源、`_key` 引用不存在、价格不是整数）。
 
@@ -190,6 +218,8 @@
 ```
 
 已下线的模型把 `offers.status` 改为 `deprecated`，页面不再计入比价；价格存疑但未核实的改为 `stale`。
+
+**下线一家供应商**：用 `npm run retire -- org:xxx` 预览影响面（默认不写盘），确认后加 `--apply` 执行。脚本只删除该供应商的报价、计价规则、服务属性与套餐（Token Plan / TPM 预留），保留模型和变更历史；名下仍有模型的供应商会标记为只做研发，没有的删除机构记录，worker 采集来源改为禁用而非删除。执行后照常 `npm run pipeline && npm run build` 验证再提交。
 
 如果这条价格已经人工核实、不希望被自动采集覆盖，把该规则设为 `"locked": true`（自动采集会跳过它，并在回写时保留 `verified_by: "manual"`）。
 

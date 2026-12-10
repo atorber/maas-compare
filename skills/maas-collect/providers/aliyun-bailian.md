@@ -67,7 +67,7 @@
 
 ### 建档与熔断约束
 
-- 这两页只是**订阅套餐（Credits 制）**，不是按 Token 计价的单价表；入库用 `billing_mode: subscription`，月费/坐席价与 Credits 额度写入 `free_quota_desc` 文本（pricing_rules 表没有月费专用列），不要把 Credits 额度当作 `_micro` 价格字段，也不要用 0 或猜测值填充。
+- 这两页只是**订阅套餐（Credits 制）**，不是按 Token 计价的单价表；入库写入 `data/seed.json` 的 `token_plans`（`_key` 用 `plan:` 前缀，关联 `provider_org` 与可选 `offer`，月费 `monthly_fee_micro`、额度 `monthly_points` / `monthly_tokens`；`billing_mode: subscription` 已废弃），不要把 Credits 额度当作 `_micro` 价格字段，也不要用 0 或猜测值填充。
 - 只做人工核验、不启用为 Worker 价格源（`src:aliyun-token-plan-personal` / `src:aliyun-token-plan-team` 保持 `enabled: false` 或不建配置）。每条报价带 `source` + `verified_at` + `verified_by: manual`。
 - 促销价、夜间折扣、已下线模型、额度调整通知都带时效性：抓取日期与页面生效日期分开记录，价格以页面为准；若表格列错位、档位缺失、价格骤变，先人工核对再更新，不据此自动判定套餐下线。
 - 团队版坐席价是"每坐席每月"，个人版是"每账号每月"，两者是不同的 offer，不要合并比较。

@@ -11,7 +11,7 @@
 | --- | --- | --- | --- | --- |
 | 模型价格 | https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya | HTTP GET（`qianfan_pricing`） | 是（`src:baidu-model-pricing`） | 仅更新已匹配规则的在线刊例价 |
 | 模型列表 | https://cloud.baidu.com/doc/qianfan/s/rmh4stp0j | HTTP GET（HTML 表） | 否（`src:baidu-model-catalog`） | 仅核对接入点 ID、能力与流控 |
-| Token Plan 个人版 | https://cloud.baidu.com/doc/qianfan/s/Dmrabu8b6 | HTTP GET（HTML 表） | 由 `collect` 调用套餐采集器 | 供应商级订阅快照存 `data/qianfan-token-plans.json` |
+| Token Plan 个人版 | https://cloud.baidu.com/doc/qianfan/s/Dmrabu8b6 | HTTP GET（HTML 表） | 由 `collect` 调用套餐采集器 | 档位 upsert 进 `data/seed.json` 的 `token_plans`（系列 `个人版`） |
 | Token Plan 企业版 | https://cloud.baidu.com/doc/qianfan/s/ymq8wwch2 | HTTP GET（HTML 表） | 由 `collect` 调用套餐采集器 | 含席位定价与共享积分包 |
 
 ## Token Plan（个人版 / 企业版）
@@ -28,7 +28,7 @@
 
 2. 个人版按表格采集各档月费、Token 额度与积分额度；两种额度是不同计费模式，不能相加或视为同时发放。换算 `万` / `亿` 为整数 Token，`——` 为 `null`。实测主表有 5 档，即使「套餐说明」当时只列 4 档；例如 Mini 为 `9.9 元/月`、`1000万 Token`、`1400 积分`，Standard 为 `100 元/月`、Token 额度 `null`、`22000 积分`。不要用 `4.9 元` 的 Mini 特惠覆盖月费。
 3. 企业版按席位保留原价、活动价、基础积分及赠送积分，分别记录；如轻享版 `198 / 149 元/月`、`20,000 + 赠送5,000`，不能把活动价当长期价，或把赠送算入基础额度。共享积分包另列，不当作席位费；表头在 `<td>` 中，`类型`列有 `rowspan="3"`，先展平再按`规格`区分三档。去掉数字中的千位逗号，金额以 `Decimal` 等十进制算法乘 `1,000,000` 转整数微单位，积分和 Token 保持各自原始单位。
-4. 启用 `src:baidu-model-pricing` 后，`npm run collect` 会独立核验个人版和企业版，成功后更新对应快照和 `verified_at`。结构异常或档位少于上次时保留该版本的上一份数据；官方确认撤档后，再人工调整基线。实测 **5 个个人档位、4 个企业席位档位、3 个共享积分包**。GitHub Actions 提交该快照并触发站点构建，`/tokenplan/` 直接展示供应商级套餐。
+4. 启用 `src:baidu-model-pricing` 后，`npm run collect` 会独立核验个人版和企业版，成功后更新 `data/seed.json` 里对应系列和 `verified_at`。结构异常或档位少于上次时保留该系列的现有档位；官方确认撤档后，再人工调整基线。实测 **5 个个人档位、4 个企业席位档位、3 个共享积分包**。GitHub Actions 提交 `data/seed.json` 并触发站点构建，`/tokenplan/` 直接展示供应商级套餐。
 
 ## 模型列表（模型元数据，不含价格）
 

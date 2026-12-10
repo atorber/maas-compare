@@ -3,8 +3,13 @@
 // 避免同一个枚举在四处各写一遍、新增取值时漏改。
 // 本文件不允许有任何 import：它会被 scripts/、src/db/、src/lib/ 同时引用。
 
-export const BILLING_MODES = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache', 'subscription'] as const;
+// 订阅 / 套餐不是计费方式：套餐按月售卖的是额度，不是每百万 token 的单价，独立为 token_plans 表
+export const BILLING_MODES = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache'] as const;
 export type BillingMode = (typeof BILLING_MODES)[number];
+
+/** Token Plan 套餐面向的对象 */
+export const PLAN_AUDIENCES = ['personal', 'enterprise'] as const;
+export type PlanAudience = (typeof PLAN_AUDIENCES)[number];
 
 /** 表格列 / 排序用的展示顺序，与枚举顺序一致 */
 export const BILLING_MODE_ORDER: readonly BillingMode[] = BILLING_MODES;
@@ -31,7 +36,12 @@ export const BILLING_MODE_LABELS: Record<BillingMode, string> = {
   peak_offpeak: '峰谷 / 闲时',
   batch: 'Batch 批处理',
   cache: '缓存',
-  subscription: '订阅 / 套餐',
+};
+
+/** Token Plan 套餐面向对象的展示名 */
+export const PLAN_AUDIENCE_LABELS: Record<PlanAudience, string> = {
+  personal: '个人版',
+  enterprise: '企业版',
 };
 
 /** 供应商类型的展示名（唯一一份文案） */
