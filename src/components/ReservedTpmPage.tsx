@@ -36,7 +36,7 @@ export function ReservedTpmPage() {
             <span className="badge badge-neutral">{plans.length} 个套餐</span>
           </div>
           <p className="text-body-sm text-on-surface-variant">
-            汇总各厂商以「吞吐预留 / TPM 保障包 / TPM 配额」方式售卖的容量能力：预留 TPM 规格、计费周期、溢出策略、折算成本与官方来源核实，适合对并发与延迟稳定性有确定性要求的生产场景。
+            汇总各供应商以「吞吐预留 / TPM 保障包 / TPM 配额」方式售卖的容量能力：预留 TPM 规格、计费周期、溢出策略、折算成本与官方来源核实，适合对并发与延迟稳定性有确定性要求的生产场景。
           </p>
         </div>
         <Link href="/models/" className="btn btn-secondary">返回模型</Link>
@@ -47,7 +47,7 @@ export function ReservedTpmPage() {
           <div className="flex flex-col items-center gap-gutter-sm py-gutter-xl text-center">
             <IconInfo className="text-headline-md text-on-surface-variant" />
             <p className="text-body-sm text-on-surface-variant">当前暂无已录入的 TPM 预留套餐。</p>
-            <p className="text-label-md text-on-surface-variant">套餐档位与月费以各厂商官方页面 / 商务报价为准，本站仅做信息索引。</p>
+            <p className="text-label-md text-on-surface-variant">套餐档位与月费以各供应商官方页面 / 商务报价为准，本站仅做信息索引。</p>
           </div>
         </Card>
       ) : (

@@ -265,6 +265,15 @@ export const ORGANIZATIONS = expectArray<Organization>('organizations', organiza
 export const MODELS = expectArray<ModelIndexItem>('models', modelsJson, ['id', 'seed_key', 'canonical_id', 'display_name']);
 export const RESERVED_PLANS = expectArray<ReservedPlan>('reserved_plans', reservedPlansJson, ['id', 'seed_key', 'offer_id', 'plan_name', 'verified_at']);
 
+/**
+ * 有报价的模型：模型目录、词元市场的模型选择和各处「N 个模型」默认只统计这些。
+ * 没有任何报价的模型（本站尚未收录售价）默认隐藏，只在模型厂商页和模型详情页可见。
+ */
+export const LISTED_MODELS: ModelIndexItem[] = (() => {
+  const ids = new Set(OFFERS.map((o) => o.model.id));
+  return MODELS.filter((m) => ids.has(m.id));
+})();
+
 /** USD → CNY 汇率（1 USD = x CNY），缺省 7.1 */
 export function usdToCny(): number {
   return META.fx_rates?.USD ?? 7.1;

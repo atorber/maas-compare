@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CHANGES, META, MODELS, OFFERS, ORGANIZATIONS, REPO, SOURCES } from '@/lib/data';
+import { CHANGES, LISTED_MODELS, META, OFFERS, ORGANIZATIONS, REPO, SOURCES } from '@/lib/data';
 import { FIELD_LABELS, fmtDateTime, fmtFieldValue, fieldLabel, MODE_LABELS, NA, ORG_TYPE_LABELS } from '@/lib/format';
 import { Card, NullText, OfferLink, OrgTypeTag, SourceLink } from './ui';
 import { IconInfo, IconNorthEast, IconVerified, IconWarning } from './icons';
@@ -102,7 +102,7 @@ export function ChangesPage() {
         </select>
         <select className="field" value={modelId} onChange={(e) => setModelId(Number(e.target.value))} aria-label="按模型筛选">
           <option value={0}>全部模型</option>
-          {MODELS.map((m) => (
+          {LISTED_MODELS.map((m) => (
             <option key={m.id} value={m.id}>
               {m.display_name}
             </option>
@@ -126,7 +126,7 @@ export function ChangesPage() {
         <div className="flex items-start gap-gutter-sm rounded border border-line bg-surface-lowest px-gutter-md py-gutter-md text-body-sm text-on-surface-variant">
           <IconInfo className="mt-0.5 shrink-0 text-body-md text-primary" />
           <span>
-            暂无变更记录。首次观测的价格作为基线入库，不生成事件；之后每次修改 data/seed.json 并推送，改动会被自动对比并记录在这里（人工改价、新增厂商、调整 SLA 或计费方式都会出现），自动采集抓到的数值变化同样在此记录并等待人工确认。
+            暂无变更记录。首次观测的价格作为基线入库，不生成事件；之后每次修改 data/seed.json 并推送，改动会被自动对比并记录在这里（人工改价、新增供应商、调整 SLA 或计费方式都会出现），自动采集抓到的数值变化同样在此记录并等待人工确认。
           </span>
         </div>
       ) : (

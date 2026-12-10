@@ -36,7 +36,7 @@ export function SourceLink({ url, publisher, verifiedAt, verifiedBy, stacked = f
       自动
     </span>
   ) : null;
-  // 表格末列用纵向排列：日期一行、来源与核实标记一行，避免日期和厂商名挤在同一行
+  // 表格末列用纵向排列：日期一行、来源与核实标记一行，避免日期和供应商名挤在同一行
   if (stacked) {
     return (
       <span className="flex flex-col items-end gap-gutter-xs">

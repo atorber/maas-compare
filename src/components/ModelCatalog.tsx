@@ -11,6 +11,8 @@ export type CatalogModel = ModelIndexItem & {
   owner: string | null;
   family: string | null;
   providerNames: string[];
+  /** 全部报价的数量（含已下线、过期）；为 0 表示本站尚未收录该模型的任何报价 */
+  offerTotal: number;
   activeOffers: { providerId: number; direct: boolean; invoice: boolean; inputMicro: number | null }[];
 };
 
@@ -47,10 +49,14 @@ export function ModelCatalog({ models }: { models: CatalogModel[] }) {
   const [sort, setSort] = useState<Sort>('providers');
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [showInfo, setShowInfo] = useState(false);
-  const families = [...new Set(models.flatMap((model) => model.family == null ? [] : [model.family]))]
+  const [showUnlisted, setShowUnlisted] = useState(false);
+  // 没有任何报价的模型默认隐藏；它们只挂在模型厂商页和模型详情页上
+  const unlistedCount = models.filter((model) => model.offerTotal === 0).length;
+  const scoped = showUnlisted ? models : models.filter((model) => model.offerTotal > 0);
+  const families = [...new Set(scoped.flatMap((model) => model.family == null ? [] : [model.family]))]
     .sort((a, b) => a.localeCompare(b, 'zh-CN'));
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = models.flatMap((model) => {
+  const visible = scoped.flatMap((model) => {
     const haystack = [model.display_name, model.canonical_id, model.family, model.owner, ...model.aliases, ...model.provider_aliases, ...model.providerNames]
       .join(' ').toLowerCase();
     if (!terms.every((term) => haystack.includes(term))) return [];
@@ -87,11 +93,12 @@ export function ModelCatalog({ models }: { models: CatalogModel[] }) {
       <p id="catalog-data" hidden={!showInfo} className="rounded border border-line bg-surface-lowest p-gutter-md text-body-sm text-on-surface-variant">
         最低输入价取符合条件的在售报价中，已收录的按量或阶梯输入单价最低档；不含缓存、Batch、峰谷或订阅优惠。
         开启接入与合规筛选后，卡片价格和家数仅统计同时满足所选条件的报价。价格按每百万 tokens 展示，以供应商原文为准。
+        本站尚未收录任何报价的模型默认不显示，可勾选「显示无报价模型」查看。
       </p>
       <div className="grid items-start gap-gutter-lg lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
         <aside aria-label="模型筛选" className="flex flex-col gap-gutter-md rounded border border-line bg-surface-lowest p-gutter-md">
           <div className="flex items-center justify-between gap-gutter-sm">
-            <span className="font-headline text-title-md text-ink" role="status">模型 {visible.length} / {models.length}</span>
+            <span className="font-headline text-title-md text-ink" role="status">模型 {visible.length} / {scoped.length}</span>
             <button type="button" onClick={reset} className="cursor-pointer text-label-md text-primary hover:underline">重置筛选</button>
           </div>
           <Facet title="模型类型" options={TYPE_OPTIONS} value={type} onChange={setType} />
@@ -104,6 +111,15 @@ export function ModelCatalog({ models }: { models: CatalogModel[] }) {
               <label className="flex cursor-pointer items-center gap-gutter-sm"><input type="checkbox" checked={invoice} onChange={(e) => setInvoice(e.target.checked)} className="accent-primary" /> 支持开票</label>
             </div>
           </fieldset>
+          {unlistedCount > 0 && (
+            <fieldset className="border-t border-line pt-gutter-sm">
+              <legend className="sr-only">收录状态</legend>
+              <label className="flex cursor-pointer items-center gap-gutter-sm text-body-sm">
+                <input type="checkbox" checked={showUnlisted} onChange={(e) => setShowUnlisted(e.target.checked)} className="accent-primary" />
+                显示无报价模型（{unlistedCount}）
+              </label>
+            </fieldset>
+          )}
           <Facet title="上下文长度" options={CONTEXT_OPTIONS} value={context} onChange={setContext} />
         </aside>
 
@@ -162,7 +178,9 @@ export function ModelCatalog({ models }: { models: CatalogModel[] }) {
             </ul>
           ) : (
             <div className="rounded border border-line bg-surface-lowest p-gutter-lg text-body-sm">
-              没有找到匹配的模型。 <button type="button" className="cursor-pointer text-primary hover:underline" onClick={reset}>清除筛选</button>
+              没有找到匹配的模型。{' '}
+              {!showUnlisted && unlistedCount > 0 && `另有 ${unlistedCount} 个没有任何报价的模型未显示，可勾选「显示无报价模型」。`}
+              {' '}<button type="button" className="cursor-pointer text-primary hover:underline" onClick={reset}>清除筛选</button>
             </div>
           )}
         </section>

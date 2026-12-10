@@ -3,7 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { BillingMode, MicroField, Offer, OrgType, PricingRule } from '@/lib/data';
-import { META, MODELS, OFFERS, usdToCny } from '@/lib/data';
+import { LISTED_MODELS, META, MODELS, OFFERS, usdToCny } from '@/lib/data';
 import { fmtDate, fmtInt, fmtMult, fmtPrice, MICRO, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER } from '@/lib/format';
 import { convertMicro as convertMoneyMicro, fmtYuan, currencySymbol } from '@/lib/money';
 import { DEFAULT_SCENARIO, scoreOffers } from '@/lib/pricing';
@@ -71,7 +71,8 @@ export function ComparePage() {
     const q = new URLSearchParams(window.location.search);
     const m = q.get('model');
     if (m) {
-      const hit = MODELS.find((x) => x.display_name === m || x.canonical_id === m);
+      // 只接受有报价的模型：没有任何报价的模型在词元市场里没有可展示的行
+      const hit = LISTED_MODELS.find((x) => x.display_name === m || x.canonical_id === m);
       if (hit) setPinned(new Set([hit.id]));
     }
     const c = q.get('compare');
@@ -309,7 +310,7 @@ export function ComparePage() {
         <div className="flex flex-col gap-gutter-xs">
           <h1 className="font-headline text-headline-lg text-ink">词元市场</h1>
           <p className="text-body-sm text-on-surface-variant">
-            数据快照 {META.snapshot_date} · {META.counts.selling_organizations} 家供应商 / {MODELS.length} 个模型 / {rows.length} 条报价 · 单位：{currency === 'CNY' ? '元' : '美元'} / 百万 tokens
+            数据快照 {META.snapshot_date} · {META.counts.selling_organizations} 家供应商 / {LISTED_MODELS.length} 个模型 / {rows.length} 条报价 · 单位：{currency === 'CNY' ? '元' : '美元'} / 百万 tokens
           </p>
         </div>
         <div className="inline-flex items-center rounded border border-line bg-surface-container p-gutter-xs" role="tablist" aria-label="视图切换">
@@ -352,7 +353,7 @@ export function ComparePage() {
                   已指定 {pinned.size} 个模型（用搜索可继续添加）
                 </option>
               )}
-              {[...MODELS]
+              {[...LISTED_MODELS]
                 .filter((m) => eligibleModels.has(m.id) || pinned.has(m.id))
                 .sort((a, b) => a.display_name.localeCompare(b.display_name, 'zh-CN'))
                 .map((m) => (

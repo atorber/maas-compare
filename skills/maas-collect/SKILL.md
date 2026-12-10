@@ -1,11 +1,11 @@
 ---
 name: maas-collect
-description: 统一调度并路由各 MaaS 厂商子文档（providers/*.md），核验官方定价、模型列表与 Token Plan 数据源，按需运行采集并更新 maas-compare 仓库 data/ 数据（seed.json、变更历史、Worker 状态）。当用户要求核验新来源、更新厂商数据、抓取最新价格或跑采集时使用。
+description: 统一调度并路由各 MaaS 供应商子文档（providers/*.md），核验官方定价、模型列表与 Token Plan 数据源，按需运行采集并更新 maas-compare 仓库 data/ 数据（seed.json、变更历史、Worker 状态）。当用户要求核验新来源、更新供应商数据、抓取最新价格或跑采集时使用。
 ---
 
-# MaaS 厂商数据采集（总控与路由）
+# MaaS 供应商数据采集（总控与路由）
 
-把厂商官方定价页的最新价格抓回来，走数据库管线写回仓库数据文件。**只读公开定价页，遵守 robots.txt；绝不写入未经核实的猜测值**。
+把供应商官方定价页的最新价格抓回来，走数据库管线写回仓库数据文件。**只读公开定价页，遵守 robots.txt；绝不写入未经核实的猜测值**。
 
 ## 前置知识：数据流
 
@@ -27,7 +27,7 @@ SQLite(构建期)                      ← reset → migrate → import → expo
    - **仅核验来源并完善技能**：实测目标页面抓取、沉淀或更新对应 `providers/<slug>.md` 即可，不运行会回写数据的 `collect`，不改 `data/` 或 `src/`。
    - **单供应商核验 / 定向更新**：定位到目标供应商子文档，严格按该子文档的页面校验、表头映射与口径边界实测取数；涉及人工改写 `data/seed.json` 时同步更新 `verified_at` 为当前 UTC 时间。
    - **全量定时 / 批量采集**：按 `data/worker/sources.json` 中 `enabled: true` 的来源运行采集；若某来源失败或变更，再按对应子文档排查。
-2. **先读子文档再取数**：执行任何厂商抓取或核验前，**必须先读取下表对应的 `providers/<slug>.md`**。涉及多家供应商时按子文档逐家独立处理，互不混用口径（如地域、峰谷、按千/按百万 tokens、订阅积分池）。
+2. **先读子文档再取数**：执行任何供应商抓取或核验前，**必须先读取下表对应的 `providers/<slug>.md`**。涉及多家供应商时按子文档逐家独立处理，互不混用口径（如地域、峰谷、按千/按百万 tokens、订阅积分池）。
 3. **未建档供应商处理**：若目标供应商不在下表（如 `org:moonshot`、`org:stepfun`、`org:china-mobile`、`org:china-telecom`、`org:token5u` 等），先复制 [providers/_template.md](providers/_template.md) 实测核验并新建 `providers/<slug>.md`，再补充到下方路由表。
 
 ### 供应商路由表
@@ -50,7 +50,7 @@ SQLite(构建期)                      ← reset → migrate → import → expo
 1. **确认工作目录和范围**：在 `maas-compare` 仓库根目录操作。含中文的源文件只用支持 UTF-8 的编辑工具修改，不用 PowerShell 字符串替换。
 2. **核对来源配置**：读 `data/worker/sources.json`。每个来源默认不启用；启用前须先按对应 `providers/<slug>.md` 核对 URL、表头别名与口径，`source` 必须对应 `data/seed.json` 中已存在的 `src:*`，`provider_org` 对应 `org:*`。
 3. **手动抓取核验**：用 `fetch` / HTTP GET 检查目标页面（JS 渲染页需标记 `render: true` 并使用 Playwright），从表格读取模型名、输入价、输出价、缓存命中价并按微单位（`元 × 1,000,000`）换算；如实测结构变化，先更新对应 `providers/<slug>.md`。
-4. **更新 `sources.json`**：核准某厂商表头或 JSON 路径（`list_path` + `fields` / `spec_fields`）后，再调整 `data/worker/sources.json` 并设 `enabled: true`。
+4. **更新 `sources.json`**：核准某供应商表头或 JSON 路径（`list_path` + `fields` / `spec_fields`）后，再调整 `data/worker/sources.json` 并设 `enabled: true`。
 5. **重建 SQLite 并跑采集**：跑采集前先按需同步本地库（`npm run db:reset && npm run db:migrate && npm run db:import`），再运行 `npm run collect`（= `tsx scripts/collect.ts`）。输出逐来源 `✓`/`✗` 状态、事实数、变更明细（`offer_seed_key.field: old → new`）。熔断规则：事实数 < `min_facts`（默认 6，可按源调）或骤降超过 `shrink_tolerance`（默认 0.7）→ 该来源标 `stale`、**不写任何数据**。
 6. **回写结果**：`collect` 自动回写 `data/seed.json`（价格 + `verified_at` + `verified_by: "auto"`）、`data/history/change_events.json`（`review_status: "auto_detected"`）、`data/worker/state.json`。启用百度千帆或腾讯 TokenHub 价格源时，还会分别独立刷新 `data/qianfan-token-plans.json` 与 `data/tencent-token-plans.json`，供 `/tokenplan/` 展示。即使套餐金额和额度未变，成功核验也会更新对应版本的 `verified_at`。
 7. **手动修正价格**（跳过自动抓取时）：直接编辑 `data/seed.json` 中对应 `rule:*` 的 `input_price_micro` / `output_price_micro` / `cache_hit_input_micro`，同时更新 `verified_at` 为当前 UTC 时间（如 `2026-12-07T00:00:00Z`）。
@@ -78,7 +78,7 @@ npm run build            # pipeline + Next.js 静态构建
 npm run db:backup        # VACUUM INTO 备份
 ```
 
-## 适配新厂商
+## 适配新供应商
 
 1. 复制 [providers/_template.md](providers/_template.md) 新建 `providers/<slug>.md`，实测 `robots.txt`、页面校验标题与表格结构后写入该子文档。
 2. 在本文件「供应商路由表」新增一行，链接到 `providers/<slug>.md`。

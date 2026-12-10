@@ -1,4 +1,4 @@
-# 供应商取数指南：<厂商名称>
+# 供应商取数指南：<供应商名称>
 
 - **provider_org**: `org:<slug>`
 - **source**: `src:<pricing-source>`

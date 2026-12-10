@@ -24,6 +24,7 @@ export default function ModelsPage() {
       owner: owner?.name ?? null,
       family: owner ? FAMILY_NAMES[owner.seed_key] ?? owner.name : null,
       providerNames: [...new Set(offers.map((offer) => offer.provider.name))],
+      offerTotal: offers.length,
       activeOffers: offers.filter((offer) => offer.status === 'active').map((offer) => {
         const prices = offer.pricing_rules.flatMap((rule) => {
           if (rule.billing_mode !== 'on_demand' && rule.billing_mode !== 'tiered') return [];

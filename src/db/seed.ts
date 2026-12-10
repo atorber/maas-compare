@@ -88,7 +88,7 @@ export interface SeedRule {
   /**
    * 订阅 / 套餐的结构化信息（REVIEW 4.7）。
    * 以前这些值只能从 free_quota_desc 的自由文本里用正则反解，措辞一变就静默变「未核实」。
-   * 现在录入时直接写结构化字段，free_quota_desc 只保留厂商原文用于展示。
+   * 现在录入时直接写结构化字段，free_quota_desc 只保留供应商原文用于展示。
    */
   plan_name?: string | null;
   /** 套餐月费（微单位，币种同 currency） */

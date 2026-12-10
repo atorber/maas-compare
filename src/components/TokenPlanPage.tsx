@@ -87,7 +87,7 @@ export function TokenPlanPage() {
             <span className="badge badge-neutral">{plans.length + qianfanCount + tencentCount} 个套餐</span>
           </div>
           <p className="text-body-sm text-on-surface-variant">
-            汇总各厂商以「订阅 / 套餐」方式售卖的 Token 额度，展示月费、套餐内单价、夜间与包年折扣、超额计费方式。
+            汇总各供应商以「订阅 / 套餐」方式售卖的 Token 额度，展示月费、套餐内单价、夜间与包年折扣、超额计费方式。
           </p>
         </div>
         <Link href="/models/" className="btn btn-secondary">返回模型</Link>
@@ -239,7 +239,7 @@ export function TokenPlanPage() {
       <div className="flex items-start gap-gutter-xs rounded border border-line bg-surface-low p-gutter-md text-body-sm text-on-surface-variant">
         <IconInfo className="mt-0.5 shrink-0" />
         <span>
-          「结构化」表示套餐信息来自录入的结构化字段，「文本解析」表示由厂商公开的「套餐说明」文本解析得出，措辞变化可能失效。未核实项显示「{NA}」。数据快照日期 {fmtDate(META.snapshot_date)}；价格与条款以官方页面为准，本站不构成采购建议。
+          「结构化」表示套餐信息来自录入的结构化字段，「文本解析」表示由供应商公开的「套餐说明」文本解析得出，措辞变化可能失效。未核实项显示「{NA}」。数据快照日期 {fmtDate(META.snapshot_date)}；价格与条款以官方页面为准，本站不构成采购建议。
         </span>
       </div>
     </div>

@@ -167,7 +167,7 @@ export function OfferDetail({ offer }: { offer: Offer }) {
               {sources.map((s) => (
                 <li key={s.id} className="flex flex-col gap-gutter-xs">
                   <div className="flex flex-wrap items-center gap-gutter-xs">
-                    <span className="badge badge-neutral">{s.source_type === 'official_pricing' ? '官方定价页' : s.source_type === 'official_docs' ? '官方文档' : s.source_type === 'vendor_submitted' ? '厂商提交' : '人工复核'}</span>
+                    <span className="badge badge-neutral">{s.source_type === 'official_pricing' ? '官方定价页' : s.source_type === 'official_docs' ? '官方文档' : s.source_type === 'vendor_submitted' ? '供应商提交' : '人工复核'}</span>
                     {s.fetch_status === 'ok' ? (
                       <span className="badge badge-success">
                         <IconVerified className="mr-gutter-xs text-label-md" />

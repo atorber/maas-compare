@@ -170,6 +170,12 @@ export function ModelDetail({ model, offers }: { model: ModelIndexItem; offers: 
         </div>
       </header>
 
+      {offers.length === 0 && (
+        <p role="status" className="rounded border border-line bg-surface-lowest p-gutter-md text-body-sm text-muted">
+          本站尚未收录该模型的任何报价，因此它默认不出现在模型目录和词元市场中。
+        </p>
+      )}
+
       <section aria-labelledby="model-suppliers" className="flex min-w-0 flex-col gap-gutter-md">
         <div>
           <h2 id="model-suppliers" className="font-headline text-title-md font-semibold text-ink">供应商报价</h2>

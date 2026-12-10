@@ -14,7 +14,7 @@ import { IconNorthEast, IconSearch, IconVerified, IconWarning } from './icons';
 
 const DEPLOYMENT_LABEL = { public_api: '公有 API', hybrid: '混合部署', private: '私有化部署' } as const;
 const STATUS_LABEL: Record<ChangeEvent['review_status'], string> = { auto_detected: '自动检测', manually_confirmed: '人工确认', rejected: '已否决' };
-const SOURCE_TYPE_LABEL: Record<string, string> = { official_pricing: '官方定价页', official_docs: '官方文档', vendor_submitted: '厂商提交', manual_review: '人工复核' };
+const SOURCE_TYPE_LABEL: Record<string, string> = { official_pricing: '官方定价页', official_docs: '官方文档', vendor_submitted: '供应商提交', manual_review: '人工复核' };
 
 function changeText(c: ChangeEvent): string {
   if (c.old_value == null && c.new_value == null) return '—';
