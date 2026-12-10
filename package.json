@@ -1,6 +1,6 @@
 {
   "name": "maas-compare",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "国内 MaaS / Token 供应商信息聚合与性价比对比（只读、静态站）",
   "type": "module",
