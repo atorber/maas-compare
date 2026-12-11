@@ -4,14 +4,14 @@
     "last_fact_count": 135,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-10T05:09:27Z"
+    "last_fetched_at": "2026-12-11T06:25:13Z"
   },
   {
     "source": "src:deepseek-pricing",
     "last_fact_count": 6,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-10T05:09:27Z"
+    "last_fetched_at": "2026-12-11T06:25:18Z"
   },
   {
     "source": "src:moonshot-pricing",
@@ -22,10 +22,10 @@
   },
   {
     "source": "src:minimax-pricing",
-    "last_fact_count": 22,
+    "last_fact_count": 25,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-10T05:09:28Z"
+    "last_fetched_at": "2026-12-11T06:25:22Z"
   },
   {
     "source": "src:stepfun-pricing",
@@ -39,7 +39,7 @@
     "last_fact_count": 98,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-10T05:09:28Z"
+    "last_fetched_at": "2026-12-11T06:25:17Z"
   },
   {
     "source": "src:aliyun-sla",
@@ -53,14 +53,14 @@
     "last_fact_count": 51,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-10T05:09:27Z"
+    "last_fetched_at": "2026-12-11T06:25:15Z"
   },
   {
     "source": "src:tencent-pricing",
-    "last_fact_count": 135,
+    "last_fact_count": 138,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-10T05:09:28Z"
+    "last_fetched_at": "2026-12-11T06:25:17Z"
   },
   {
     "source": "src:tencent-sla",
@@ -81,7 +81,7 @@
     "last_fact_count": 108,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-10T05:09:27Z"
+    "last_fetched_at": "2026-12-11T06:25:17Z"
   },
   {
     "source": "src:mobile-pricing",
@@ -116,7 +116,7 @@
     "last_fact_count": 45,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-10T05:09:27Z"
+    "last_fetched_at": "2026-12-11T06:25:18Z"
   },
   {
     "source": "src:baidu-model-catalog",
