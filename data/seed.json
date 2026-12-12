@@ -1,5 +1,5 @@
 {
-  "snapshot_date": "2026-12-11",
+  "snapshot_date": "2026-12-12",
   "data_notice": "种子数据：除腾讯云 GLM-5.4 与词元所价格外，其余数值为搭建期依据公开定价页整理的初始快照，上线前请按各条目来源链接逐条复核；未核实的字段为 null（页面显示“未核实”），不以 0 或默认值填充。预留吞吐（TPM 预留）套餐依据各厂商公开文档整理计费规则与公开起步档位，需控制台或商务询价的规格与月费均记为 null。",
   "fx_rates": {
     "USD": 7.1,
@@ -156,7 +156,7 @@
       "url": "https://cloud.baidu.com/doc/qianfan/s/Dmrabu8b6",
       "publisher": "百度千帆",
       "source_type": "official_pricing",
-      "captured_at": "2026-12-11T06:25:25Z",
+      "captured_at": "2026-12-12T06:22:40Z",
       "min_facts": 5
     },
     {
@@ -164,7 +164,7 @@
       "url": "https://cloud.baidu.com/doc/qianfan/s/ymq8wwch2",
       "publisher": "百度千帆",
       "source_type": "official_pricing",
-      "captured_at": "2026-12-11T06:25:25Z",
+      "captured_at": "2026-12-12T06:22:40Z",
       "min_facts": 7
     },
     {
@@ -172,7 +172,7 @@
       "url": "https://cloud.tencent.com/document/product/1823/130060",
       "publisher": "腾讯云 TokenHub",
       "source_type": "official_pricing",
-      "captured_at": "2026-12-11T06:25:27Z",
+      "captured_at": "2026-12-12T06:22:42Z",
       "min_facts": 8
     },
     {
@@ -180,7 +180,7 @@
       "url": "https://cloud.tencent.com/document/product/1823/130659",
       "publisher": "腾讯云 TokenHub",
       "source_type": "official_pricing",
-      "captured_at": "2026-12-11T06:25:27Z",
+      "captured_at": "2026-12-12T06:22:42Z",
       "min_facts": 1
     },
     {
@@ -188,7 +188,7 @@
       "url": "https://cloud.tencent.com/document/product/1823/131173",
       "publisher": "腾讯云 TokenHub",
       "source_type": "official_pricing",
-      "captured_at": "2026-12-11T06:25:27Z",
+      "captured_at": "2026-12-12T06:22:42Z",
       "min_facts": 2
     }
   ],
@@ -2687,7 +2687,7 @@
       "monthly_tokens": 10000000,
       "monthly_points": 1400,
       "source": "src:qianfan-personal-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2703,7 +2703,7 @@
       "monthly_tokens": 42000000,
       "monthly_points": 11500,
       "source": "src:qianfan-personal-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2718,7 +2718,7 @@
       "monthly_fee_micro": 100000000,
       "monthly_points": 22000,
       "source": "src:qianfan-personal-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2734,7 +2734,7 @@
       "monthly_tokens": 230000000,
       "monthly_points": 45000,
       "source": "src:qianfan-personal-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2750,7 +2750,7 @@
       "monthly_tokens": 700000000,
       "monthly_points": 165000,
       "source": "src:qianfan-personal-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2767,7 +2767,7 @@
       "monthly_points": 20000,
       "bonus_points": 5000,
       "source": "src:qianfan-enterprise-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2784,7 +2784,7 @@
       "monthly_points": 60000,
       "bonus_points": 10000,
       "source": "src:qianfan-enterprise-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2801,7 +2801,7 @@
       "monthly_points": 150000,
       "bonus_points": 25000,
       "source": "src:qianfan-enterprise-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2817,7 +2817,7 @@
       "promo_monthly_fee_micro": 1398000000,
       "monthly_points": 250000,
       "source": "src:qianfan-enterprise-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2832,7 +2832,7 @@
       "monthly_fee_micro": 1350000000,
       "monthly_points": 150000,
       "source": "src:qianfan-enterprise-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2847,7 +2847,7 @@
       "monthly_fee_micro": 2550000000,
       "monthly_points": 300000,
       "source": "src:qianfan-enterprise-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2862,7 +2862,7 @@
       "monthly_fee_micro": 5000000000,
       "monthly_points": 625000,
       "source": "src:qianfan-enterprise-plans",
-      "verified_at": "2026-12-11T06:25:25Z",
+      "verified_at": "2026-12-12T06:22:40Z",
       "verified_by": "auto"
     },
     {
@@ -2877,7 +2877,7 @@
       "monthly_fee_micro": 39000000,
       "monthly_points": 780,
       "source": "src:tencent-personal-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -2892,7 +2892,7 @@
       "monthly_fee_micro": 99000000,
       "monthly_points": 1980,
       "source": "src:tencent-personal-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -2907,7 +2907,7 @@
       "monthly_fee_micro": 299000000,
       "monthly_points": 5980,
       "source": "src:tencent-personal-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -2922,7 +2922,7 @@
       "monthly_fee_micro": 599000000,
       "monthly_points": 11980,
       "source": "src:tencent-personal-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -2937,7 +2937,7 @@
       "monthly_fee_micro": 28000000,
       "monthly_points": 560,
       "source": "src:tencent-personal-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -2952,7 +2952,7 @@
       "monthly_fee_micro": 78000000,
       "monthly_points": 1560,
       "source": "src:tencent-personal-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -2967,7 +2967,7 @@
       "monthly_fee_micro": 238000000,
       "monthly_points": 4760,
       "source": "src:tencent-personal-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -2982,7 +2982,7 @@
       "monthly_fee_micro": 468000000,
       "monthly_points": 9360,
       "source": "src:tencent-personal-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -2997,7 +2997,7 @@
       "monthly_fee_micro": 500000000,
       "monthly_points": 50000,
       "source": "src:tencent-enterprise-pro-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -3013,7 +3013,7 @@
       "monthly_fee_micro": 100000000,
       "monthly_tokens": 50000000,
       "source": "src:tencent-enterprise-lite-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     },
     {
@@ -3029,7 +3029,7 @@
       "monthly_fee_micro": 130000000,
       "monthly_tokens": 50000000,
       "source": "src:tencent-enterprise-lite-plans",
-      "verified_at": "2026-12-11T06:25:27Z",
+      "verified_at": "2026-12-12T06:22:42Z",
       "verified_by": "auto"
     }
   ]
