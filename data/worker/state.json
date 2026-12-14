@@ -4,14 +4,14 @@
     "last_fact_count": 135,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-13T05:04:37Z"
+    "last_fetched_at": "2026-12-14T04:08:51Z"
   },
   {
     "source": "src:deepseek-pricing",
     "last_fact_count": 6,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-13T05:04:43Z"
+    "last_fetched_at": "2026-12-14T04:08:54Z"
   },
   {
     "source": "src:moonshot-pricing",
@@ -39,7 +39,7 @@
     "last_fact_count": 98,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-13T05:04:41Z"
+    "last_fetched_at": "2026-12-14T04:08:54Z"
   },
   {
     "source": "src:aliyun-sla",
@@ -60,7 +60,7 @@
     "last_fact_count": 138,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-13T05:04:40Z"
+    "last_fetched_at": "2026-12-14T04:08:54Z"
   },
   {
     "source": "src:tencent-sla",
@@ -81,7 +81,7 @@
     "last_fact_count": 108,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-13T05:04:40Z"
+    "last_fetched_at": "2026-12-14T04:08:54Z"
   },
   {
     "source": "src:mobile-pricing",
