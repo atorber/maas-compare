@@ -4,14 +4,14 @@
     "last_fact_count": 135,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T06:15:55Z"
+    "last_fetched_at": "2026-12-18T17:59:26Z"
   },
   {
     "source": "src:deepseek-pricing",
     "last_fact_count": 6,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T06:15:57Z"
+    "last_fetched_at": "2026-12-18T17:59:28Z"
   },
   {
     "source": "src:moonshot-pricing",
@@ -24,7 +24,7 @@
     "source": "src:minimax-pricing",
     "last_fact_count": 25,
     "fetch_status": "stale",
-    "last_error": "事实数 0 低于 minFacts 3，疑似页面改版",
+    "last_error": "fetch failed",
     "last_fetched_at": "2026-12-12T06:22:39Z"
   },
   {
@@ -39,7 +39,7 @@
     "last_fact_count": 100,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T06:16:00Z"
+    "last_fetched_at": "2026-12-18T17:59:31Z"
   },
   {
     "source": "src:aliyun-sla",
@@ -60,7 +60,7 @@
     "last_fact_count": 141,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T06:15:59Z"
+    "last_fetched_at": "2026-12-18T17:59:28Z"
   },
   {
     "source": "src:tencent-sla",
@@ -81,7 +81,7 @@
     "last_fact_count": 108,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T06:15:59Z"
+    "last_fetched_at": "2026-12-18T17:59:30Z"
   },
   {
     "source": "src:mobile-pricing",
@@ -115,7 +115,7 @@
     "source": "src:baidu-model-pricing",
     "last_fact_count": 45,
     "fetch_status": "stale",
-    "last_error": "事实数 0 低于 minFacts 30，疑似页面改版",
+    "last_error": "千帆报价表结构变更：按量后付费",
     "last_fetched_at": "2026-12-11T06:25:18Z"
   },
   {
@@ -134,37 +134,37 @@
   },
   {
     "source": "src:qianfan-personal-plans",
-    "last_fact_count": null,
-    "fetch_status": "never",
+    "last_fact_count": 5,
+    "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": null
+    "last_fetched_at": "2026-12-18T17:59:23Z"
   },
   {
     "source": "src:qianfan-enterprise-plans",
-    "last_fact_count": null,
-    "fetch_status": "never",
+    "last_fact_count": 7,
+    "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": null
+    "last_fetched_at": "2026-12-18T17:59:23Z"
   },
   {
     "source": "src:tencent-personal-plans",
-    "last_fact_count": null,
-    "fetch_status": "never",
+    "last_fact_count": 8,
+    "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": null
+    "last_fetched_at": "2026-12-18T17:59:26Z"
   },
   {
     "source": "src:tencent-enterprise-pro-plans",
-    "last_fact_count": null,
-    "fetch_status": "never",
+    "last_fact_count": 1,
+    "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": null
+    "last_fetched_at": "2026-12-18T17:59:26Z"
   },
   {
     "source": "src:tencent-enterprise-lite-plans",
-    "last_fact_count": null,
-    "fetch_status": "never",
+    "last_fact_count": 2,
+    "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": null
+    "last_fetched_at": "2026-12-18T17:59:26Z"
   }
 ]

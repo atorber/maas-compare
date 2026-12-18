@@ -1443,5 +1443,290 @@
     "rule": "rule:baidu-deepseek-v4-pro-0813-peak",
     "source": "src:baidu-model-pricing",
     "created_at": "2026-12-09T12:22:45Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "Mini",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-personal-mini",
+    "source": "src:qianfan-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "Lite",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-personal-lite",
+    "source": "src:qianfan-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "Standard",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-personal-standard",
+    "source": "src:qianfan-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "Pro",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-personal-pro",
+    "source": "src:qianfan-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "Max",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-personal-max",
+    "source": "src:qianfan-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "轻享版",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-seat-lite",
+    "source": "src:qianfan-enterprise-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "标准版",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-seat-standard",
+    "source": "src:qianfan-enterprise-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "高级版",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-seat-advanced",
+    "source": "src:qianfan-enterprise-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "尊享版",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-seat-flagship",
+    "source": "src:qianfan-enterprise-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "小档（small）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-pack-small",
+    "source": "src:qianfan-enterprise-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "中档（medium）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-pack-medium",
+    "source": "src:qianfan-enterprise-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "大档（large）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:baidu-qianfan",
+    "token_plan": "plan:qianfan-pack-large",
+    "source": "src:qianfan-enterprise-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "体验套餐（Lite）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-general-lite",
+    "source": "src:tencent-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "基础套餐（Standard）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-general-standard",
+    "source": "src:tencent-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "进阶套餐（Pro）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-general-pro",
+    "source": "src:tencent-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "专业套餐（Max）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-general-max",
+    "source": "src:tencent-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "体验套餐（Lite）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-hy-lite",
+    "source": "src:tencent-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "基础套餐（Standard）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-hy-standard",
+    "source": "src:tencent-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "进阶套餐（Pro）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-hy-pro",
+    "source": "src:tencent-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "专业套餐（Max）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-hy-max",
+    "source": "src:tencent-personal-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "专业套餐起步规格（广州）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-enterprise-pro-guangzhou",
+    "source": "src:tencent-enterprise-pro-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "轻享套餐起步规格（广州）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-enterprise-lite-guangzhou",
+    "source": "src:tencent-enterprise-lite-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "token_plan_added",
+    "old_value": null,
+    "new_value": "轻享套餐起步规格（新加坡）",
+    "detected_at": "2026-12-10T04:41:22Z",
+    "provider_org": "org:tencent",
+    "token_plan": "plan:tencent-enterprise-lite-singapore",
+    "source": "src:tencent-enterprise-lite-plans",
+    "created_at": "2026-12-10T04:41:22Z"
+  },
+  {
+    "field_changed": "offpeak_output_micro",
+    "old_value": null,
+    "new_value": "4000000",
+    "detected_at": "2026-12-18T16:21:41Z",
+    "offer": "offer:baidu-deepseek-v4.1-flash",
+    "provider_org": "org:baidu-qianfan",
+    "rule": "rule:baidu-deepseek-v4.1-flash-peak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-18T16:21:41Z"
+  },
+  {
+    "field_changed": "offpeak_cache_hit_micro",
+    "old_value": null,
+    "new_value": "20000",
+    "detected_at": "2026-12-18T16:21:41Z",
+    "offer": "offer:baidu-deepseek-v4.1-flash",
+    "provider_org": "org:baidu-qianfan",
+    "rule": "rule:baidu-deepseek-v4.1-flash-peak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-18T16:21:41Z"
+  },
+  {
+    "field_changed": "offpeak_output_micro",
+    "old_value": null,
+    "new_value": "4000000",
+    "detected_at": "2026-12-18T16:21:41Z",
+    "offer": "offer:baidu-deepseek-v4.1-flash-1017",
+    "provider_org": "org:baidu-qianfan",
+    "rule": "rule:baidu-deepseek-v4.1-flash-1017-peak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-18T16:21:41Z"
+  },
+  {
+    "field_changed": "offpeak_cache_hit_micro",
+    "old_value": null,
+    "new_value": "20000",
+    "detected_at": "2026-12-18T16:21:41Z",
+    "offer": "offer:baidu-deepseek-v4.1-flash-1017",
+    "provider_org": "org:baidu-qianfan",
+    "rule": "rule:baidu-deepseek-v4.1-flash-1017-peak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-18T16:21:41Z"
+  },
+  {
+    "field_changed": "offpeak_output_micro",
+    "old_value": null,
+    "new_value": "13500000",
+    "detected_at": "2026-12-18T16:21:41Z",
+    "offer": "offer:baidu-deepseek-v4-pro-0813",
+    "provider_org": "org:baidu-qianfan",
+    "rule": "rule:baidu-deepseek-v4-pro-0813-peak",
+    "source": "src:baidu-model-pricing",
+    "created_at": "2026-12-18T16:21:41Z"
   }
 ]
