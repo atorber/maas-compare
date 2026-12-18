@@ -50,6 +50,9 @@ export interface OfferRow {
   batch_output_micro: number | null;
   peak_multiplier_micro: number | null;
   offpeak_multiplier_micro: number | null;
+  offpeak_input_micro: number | null;
+  offpeak_output_micro: number | null;
+  offpeak_cache_hit_micro: number | null;
   free_quota_desc: string | null;
   currency: 'CNY' | 'USD' | null;
   fx_rate_micro: number | null;
@@ -86,7 +89,7 @@ SELECT
   m.id AS model_id, m.seed_key AS model_seed_key, m.canonical_id, m.display_name, m.context_window, m.modalities, m.aliases AS model_aliases, m.owner_org_id,
   pr.id AS rule_id, pr.seed_key AS rule_seed_key, pr.unit, pr.billing_mode, pr.tier_min_tokens, pr.tier_max_tokens,
   pr.input_price_micro, pr.output_price_micro, pr.cache_hit_input_micro, pr.cache_write_micro, pr.batch_input_micro, pr.batch_output_micro,
-  pr.peak_multiplier_micro, pr.offpeak_multiplier_micro, pr.free_quota_desc, pr.currency, pr.fx_rate_micro, pr.verified_at, pr.verified_by, pr.valid_from, pr.valid_to,
+  pr.peak_multiplier_micro, pr.offpeak_multiplier_micro, pr.offpeak_input_micro, pr.offpeak_output_micro, pr.offpeak_cache_hit_micro, pr.free_quota_desc, pr.currency, pr.fx_rate_micro, pr.verified_at, pr.verified_by, pr.valid_from, pr.valid_to,
   src.id AS source_id, src.seed_key AS source_seed_key, src.url AS source_url, src.publisher AS source_publisher, src.source_type, src.captured_at AS source_captured_at, src.fetch_status AS source_fetch_status,
   sa.sla_percent_micro, sa.sla_scope_note, sa.rate_limit_tpm, sa.rate_limit_rpm, sa.p95_latency_ms, sa.private_deployment, sa.audit_log, sa.compliance_notes,
   sa.verified_at AS sa_verified_at, sa.verified_by AS sa_verified_by,
@@ -94,7 +97,11 @@ SELECT
 FROM offers o
 JOIN organizations org ON org.id = o.provider_org_id
 JOIN models m ON m.id = o.model_id
-LEFT JOIN pricing_rules pr ON pr.offer_id = o.id AND (pr.valid_to IS NULL OR pr.valid_to > @now)
+-- 生效时间窗在 SQL 里按毫秒时间戳判断：含 valid_from、不含 valid_to，且与 ISO 字符串精度无关。
+-- strftime('%s', …) 解析失败（非法时间串）时返回 NULL，比较结果为 NULL → 该规则被排除。
+LEFT JOIN pricing_rules pr ON pr.offer_id = o.id
+  AND (pr.valid_from IS NULL OR CAST(strftime('%s', pr.valid_from) AS INTEGER) * 1000 <= @nowMs)
+  AND (pr.valid_to   IS NULL OR CAST(strftime('%s', pr.valid_to)   AS INTEGER) * 1000 >  @nowMs)
 LEFT JOIN source_references src ON src.id = pr.source_id
 LEFT JOIN service_attributes sa ON sa.offer_id = o.id
 LEFT JOIN source_references ssrc ON ssrc.id = sa.source_id
@@ -106,7 +113,10 @@ WHERE o.status = 'active'`;
  */
 export function buildOfferQuery(filters: OfferFilters = {}): { sql: string; params: Record<string, unknown> } {
   const where: string[] = [];
-  const params: Record<string, unknown> = { now: filters.now ?? new Date().toISOString() };
+  // nowMs 与 SQL 里的 strftime 比较配套（毫秒时间戳）；filters.now 可按测试注入
+  const nowMs = Date.parse(filters.now ?? new Date().toISOString());
+  if (Number.isNaN(nowMs)) throw new Error(`无效的 now 时间：${String(filters.now)}`);
+  const params: Record<string, unknown> = { nowMs };
   if (filters.modelIds && filters.modelIds.length) {
     const ids = filters.modelIds.map((id, i) => {
       params[`m${i}`] = id;
@@ -180,11 +190,12 @@ export interface ModelHit {
 
 export interface ChangeEventRow {
   id: number;
-  offer_id: number;
+  /** 供应商级事件（Token Plan / 预留套餐的档位变化）不属于任何报价，offer 相关字段为 null */
+  offer_id: number | null;
   offer_seed_key: string | null;
-  provider_model_id: string;
-  org_name: string;
-  display_name: string;
+  provider_model_id: string | null;
+  org_name: string | null;
+  display_name: string | null;
   pricing_rule_id: number | null;
   rule_seed_key: string | null;
   billing_mode: string | null;
@@ -220,23 +231,28 @@ export function getChangeTimeline(db: DB, offerId: number, limit = 50): ChangeEv
     .all({ offerId, limit }) as ChangeEventRow[];
 }
 
-/** 全部变更事件（/changes 页面导出用），按 detected_at 倒序。 */
-export function getAllChangeEvents(db: DB, limit = 2000): ChangeEventRow[] {
+/**
+ * 全部变更事件，按 detected_at 倒序。
+ * 必须用 LEFT JOIN 关联报价：Token Plan / 预留套餐的档位变化是「供应商级」事件，没有 offer_id，
+ * 用内连接会把它们整批丢掉（口径与 src/db/export.ts 的静态导出保持一致）。
+ * limit 传 null 表示不截断。
+ */
+export function getAllChangeEvents(db: DB, limit: number | null = 2000): ChangeEventRow[] {
   return db
     .prepare(
       `SELECT e.id, e.offer_id, o.seed_key AS offer_seed_key, o.provider_model_id, org.name AS org_name, m.display_name,
-              e.pricing_rule_id, pr.seed_key AS rule_seed_key, pr.billing_mode, e.field_changed, e.old_value, e.new_value,
-              e.effective_at, e.detected_at, e.source_id, src.url AS source_url, src.publisher AS source_publisher, e.review_status, e.created_at
-       FROM price_change_events e
-       JOIN offers o ON o.id = e.offer_id
-       JOIN organizations org ON org.id = o.provider_org_id
-       JOIN models m ON m.id = o.model_id
-       LEFT JOIN pricing_rules pr ON pr.id = e.pricing_rule_id
-       LEFT JOIN source_references src ON src.id = e.source_id
-       ORDER BY e.detected_at DESC, e.id DESC
-       LIMIT @limit`,
+               e.pricing_rule_id, pr.seed_key AS rule_seed_key, pr.billing_mode, e.field_changed, e.old_value, e.new_value,
+               e.effective_at, e.detected_at, e.source_id, src.url AS source_url, src.publisher AS source_publisher, e.review_status, e.created_at
+        FROM price_change_events e
+        LEFT JOIN offers o ON o.id = e.offer_id
+        LEFT JOIN organizations org ON org.id = COALESCE(e.provider_org_id, o.provider_org_id)
+        LEFT JOIN models m ON m.id = o.model_id
+        LEFT JOIN pricing_rules pr ON pr.id = e.pricing_rule_id
+        LEFT JOIN source_references src ON src.id = e.source_id
+        ORDER BY e.detected_at DESC, e.id DESC
+        ${limit == null ? '' : 'LIMIT @limit'}`,
     )
-    .all({ limit }) as ChangeEventRow[];
+    .all(...(limit == null ? [] : [{ limit }])) as ChangeEventRow[];
 }
 
 export function isMicroField(f: string): f is MicroField {

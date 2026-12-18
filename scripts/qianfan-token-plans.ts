@@ -1,11 +1,14 @@
-import { readJson, writeJsonStable, SEED_PATH } from '../src/db/export';
 import type { SeedFile } from '../src/db/seed';
 import { defaultFetcher, isAllowedByRobots, buildGrid, stripTags } from '../src/db/worker';
-import { upsertTokenPlanSeries, type UpsertSeries } from './token-plan-seed';
+import { applyPlanSeries, type PlanCollectResult, type UpsertSeries } from './token-plan-seed';
 
 const PROVIDER_ORG = 'org:baidu-qianfan';
 const PERSONAL_SOURCE = 'src:qianfan-personal-plans';
 const ENTERPRISE_SOURCE = 'src:qianfan-enterprise-plans';
+/** 套餐页面没有独立的 Worker 配置：对应的按量报价来源启用时才采集 */
+export const QIANFAN_PLAN_TRIGGER = 'src:baidu-model-pricing';
+/** 本采集器负责的来源，采集入口据此判断整轮失败时把哪些来源记为 stale */
+export const QIANFAN_PLAN_SOURCES = [PERSONAL_SOURCE, ENTERPRISE_SOURCE] as const;
 
 function rowsAt(page: string, id: string, header: string[], minimum: number) {
   const headings = [...page.matchAll(/<(h[1-6])\b([^>]*)>[\s\S]*?<\/\1>/gi)];
@@ -67,11 +70,12 @@ export function parseQianfanEnterprise(page: string, minimumSeats = 1, minimumPa
 }
 
 /**
- * 抓千帆个人版 / 企业版两个页面，解析出的档位 upsert 进 data/seed.json 的 token_plans
- * （REVIEW：Token Plan 不再落独立快照文件），失败的分节保留 seed.json 里的现有档位。
+ * 抓千帆个人版 / 企业版两个页面，解析出的档位 upsert 进 seed.token_plans
+ * （REVIEW：Token Plan 不再落独立快照文件），失败的分节保留种子里现有的档位。
+ * 只修改传入的种子对象，不落盘：data/*.json 由采集入口在所有来源跑完后一次性发布。
+ * 返回逐源结果（成功 = 该来源本轮解析出的档位数），供采集入口写回采集状态。
  */
-export async function collectQianfanTokenPlans() {
-  const seed = readJson<SeedFile>(SEED_PATH);
+export async function collectQianfanTokenPlans(seed: SeedFile): Promise<PlanCollectResult[]> {
   const personalUrl = seed.sources.find((s) => s._key === PERSONAL_SOURCE)?.url;
   const enterpriseUrl = seed.sources.find((s) => s._key === ENTERPRISE_SOURCE)?.url;
   if (!personalUrl || !enterpriseUrl) throw new Error(`seed.sources 缺少 ${PERSONAL_SOURCE} / ${ENTERPRISE_SOURCE}`);
@@ -96,14 +100,15 @@ export async function collectQianfanTokenPlans() {
   ]);
 
   const specs: UpsertSeries[] = [];
+  const results: PlanCollectResult[] = [];
   if (personal.status === 'fulfilled') {
-    console.log(`✓ 千帆 Token Plan 个人版：${personal.value.length} 档`);
     specs.push({ provider_org: PROVIDER_ORG, audience: 'personal', series: '个人版', source: PERSONAL_SOURCE, keyPrefix: 'plan:qianfan-personal-', rows: personal.value });
+    results.push({ source: PERSONAL_SOURCE, status: 'ok', factCount: personal.value.length, lastError: null, verifiedAt: null });
   } else {
-    console.warn(`✗ 千帆 Token Plan 个人版：${personal.reason instanceof Error ? personal.reason.message : personal.reason}，保留 seed.json 现有档位`);
+    results.push({ source: PERSONAL_SOURCE, status: 'stale', factCount: 0, lastError: personal.reason instanceof Error ? personal.reason.message : String(personal.reason), verifiedAt: null });
   }
   if (enterprise.status === 'fulfilled') {
-    console.log(`✓ 千帆 Token Plan 企业版：席位 ${enterprise.value.seats.length} + 共享积分包 ${enterprise.value.shared_point_packs.length} 档`);
+    results.push({ source: ENTERPRISE_SOURCE, status: 'ok', factCount: enterprise.value.seats.length + enterprise.value.shared_point_packs.length, lastError: null, verifiedAt: null });
     specs.push(
       {
         provider_org: PROVIDER_ORG,
@@ -129,18 +134,7 @@ export async function collectQianfanTokenPlans() {
       },
     );
   } else {
-    console.warn(`✗ 千帆 Token Plan 企业版：${enterprise.reason instanceof Error ? enterprise.reason.message : enterprise.reason}，保留 seed.json 现有档位`);
+    results.push({ source: ENTERPRISE_SOURCE, status: 'stale', factCount: 0, lastError: enterprise.reason instanceof Error ? enterprise.reason.message : String(enterprise.reason), verifiedAt: null });
   }
-
-  if (specs.length === 0) return false;
-  const verifiedAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const stats = upsertTokenPlanSeries(seed, specs, verifiedAt);
-  for (const spec of specs) {
-    const source = seed.sources.find((s) => s._key === spec.source);
-    if (source) source.captured_at = verifiedAt;
-  }
-  writeJsonStable(SEED_PATH, seed);
-  console.log(`↻ seed.json token_plans（千帆）：新增 ${stats.added}、更新 ${stats.updated}、移除 ${stats.removed}`);
-  return true;
+  return applyPlanSeries(seed, specs, results, '千帆');
 }
-

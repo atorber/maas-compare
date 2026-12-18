@@ -1,14 +1,16 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { BillingMode, MicroField, Offer, OrgType, PricingRule } from '@/lib/data';
 import { LISTED_MODELS, META, MODELS, OFFERS, TOKEN_PLANS, usdToCny } from '@/lib/data';
-import { fmtDate, fmtInt, fmtMult, fmtPrice, MICRO, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER } from '@/lib/format';
+import { fmtDate, fmtInt, fmtMult, fmtPrice, MICRO, MODE_LABELS, NA, ORG_TYPE_LABELS, ORG_TYPE_ORDER, peakOffpeakText } from '@/lib/format';
 import { convertMicro as convertMoneyMicro, fmtYuan, currencySymbol } from '@/lib/money';
-import { DEFAULT_SCENARIO, scoreOffers } from '@/lib/pricing';
+import { DEFAULT_SCENARIO, DEFAULT_W_COST, scoreOffers, type CostResult } from '@/lib/pricing';
 import { NullText, OfferLink, OrgTypeTag, ProviderLink, SourceLink } from './ui';
 import { useCurrency } from './currency';
+// 与计算器共用的输入校验、地址栏读写、估算完整性标记等工具暂放在 CalculatorPage.tsx 末尾（本轮只允许改这两个组件文件）
+import { IncompleteFlag, UsageField, copyShareUrl, orgTypesParam, readListParam, readNumberParam, summarizeCost, syncUrlParams, tierRangeLabel, type CostSummary } from './CalculatorPage';
 import { IconArrowLeft, IconCalculate, IconClose, IconCompare, IconLink, IconNorthEast, IconRows, IconSearch, IconTable } from './icons';
 
 type SortKey = 'input' | 'output' | 'cache' | 'batch' | 'provider' | 'model' | 'verified';
@@ -21,14 +23,21 @@ interface Row {
 }
 
 const ALL_MODES: BillingMode[] = ['on_demand', 'tiered', 'peak_offpeak', 'batch', 'cache'];
+const SORT_KEYS: SortKey[] = ['input', 'output', 'cache', 'batch', 'provider', 'model', 'verified'];
 const MAX_PICK = 4;
 
-/** 差异对比页的月度成本预设 */
+/**
+ * 差异对比页的月度成本预设。标签写输入 + 输出的合计用量，与实际参与计算的用量一致
+ * （F17：此前写 10M / 100M / 500M，实际输入 + 输出是 13M / 130M / 650M）
+ */
 const COST_PRESETS = [
-  { key: 'dev', label: '轻量开发 · 10M tokens/月', inM: 10, outM: 3, batch: 0, peak: 0.7 },
-  { key: 'prod', label: '生产后端 · 100M tokens/月', inM: 100, outM: 30, batch: 0, peak: 0.7 },
-  { key: 'batch', label: '高并发批处理 · 500M tokens/月', inM: 500, outM: 150, batch: 0.8, peak: 0 },
+  { key: 'dev', label: '轻量开发 · 13M tokens/月', inM: 10, outM: 3, batch: 0, peak: 0.7 },
+  { key: 'prod', label: '生产后端 · 130M tokens/月', inM: 100, outM: 30, batch: 0, peak: 0.7 },
+  { key: 'batch', label: '高并发批处理 · 650M tokens/月', inM: 500, outM: 150, batch: 0.8, peak: 0 },
 ];
+const DEFAULT_COST_PRESET = COST_PRESETS[1].key;
+/** 差异对比的账单估算固定假设 20% 缓存命中（与默认场景一致）；页面上的「估算假设」说明必须与此同步 */
+const DIFF_CACHE_RATIO = 0.2;
 
 /** 规则字段换算为当前展示币种的数值（微单位）；Batch 行允许只填 input/output_price_micro，缺 batch_*_micro 时回退 */
 function convertMicro(r: PricingRule | null | undefined, f: MicroField, currency: 'CNY' | 'USD', fx: number): number | null {
@@ -41,6 +50,11 @@ function convertMicro(r: PricingRule | null | undefined, f: MicroField, currency
 /** 金额（单位：元，不是微单位）按当前展示币种格式化 */
 function formatYuan(v: number, currency: 'CNY' | 'USD', fx: number): string {
   return fmtYuan(v, currency, fx);
+}
+
+/** 阶梯报价的最低一档（按档位下界排序）。它是「满足长度条件时的最低价」，展示时需要与按量价区分 */
+function firstTierRule(offer: Offer): PricingRule | null {
+  return offer.pricing_rules.filter((r) => r.billing_mode === 'tiered').sort((a, b) => (a.tier_min_tokens ?? 0) - (b.tier_min_tokens ?? 0))[0] ?? null;
 }
 
 export function ComparePage() {
@@ -59,14 +73,24 @@ export function ComparePage() {
   const [view, setView] = useState<View>('table');
   const [showDiff, setShowDiff] = useState(false);
   const [diffOnly, setDiffOnly] = useState(false);
-  const [costPreset, setCostPreset] = useState('prod');
+  const [costPreset, setCostPreset] = useState(DEFAULT_COST_PRESET);
+  // 单次请求输入长度（tokens）：账单估算中阶梯报价的选档依据，默认与默认场景一致
+  const [requestInputTokens, setRequestInputTokens] = useState(DEFAULT_SCENARIO.requestInputTokens);
   const [drawerId, setDrawerId] = useState<number | null>(null);
+
+  // 打开抽屉的触发元素（整行或「详情」按钮）：关闭后把焦点还给它，键盘用户不会丢失位置
+  const drawerTriggerRef = useRef<HTMLElement | null>(null);
+  const openDrawer = (id: number, e?: { currentTarget: HTMLElement | null }) => {
+    drawerTriggerRef.current = e?.currentTarget ?? null;
+    setDrawerId(id);
+  };
   const [copied, setCopied] = useState(false);
 
   const deferredKeyword = useDeferredValue(keyword);
   const kw = deferredKeyword.trim().toLowerCase();
 
-  // 打开页面时恢复 ?model=（指定模型）与 ?compare=（差异对比模式）
+  // 打开分享链接时恢复：?model=（指定模型）、?compare=（差异对比模式），以及账单预设、仅看差异、筛选与排序。
+  // 非法或缺失的参数直接跳过、保持默认值，不会抛错。
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const m = q.get('model');
@@ -84,34 +108,68 @@ export function ComparePage() {
         setShowDiff(true);
       }
     }
+    const preset = COST_PRESETS.find((p) => p.key === q.get('preset'));
+    if (preset) setCostPreset(preset.key);
+    if (q.get('diff') === '1') setDiffOnly(true);
+    const reqin = readNumberParam(q, 'reqin');
+    if (reqin != null) setRequestInputTokens(reqin);
+    const org = readListParam(q, 'org', ORG_TYPE_ORDER);
+    if (org.length) setOrgTypes(new Set(org));
+    if (q.get('direct') === '1') setDirect(true);
+    if (q.get('invoice') === '1') setInvoice(true);
+    if (q.get('sla') === '1') setSlaOnly(true);
+    const deploy = q.get('deploy');
+    if (deploy === 'public_api' || deploy === 'hybrid' || deploy === 'private') setDeployment(deploy);
+    const mode = q.get('mode');
+    if (mode && ALL_MODES.includes(mode as BillingMode)) setMode(mode as BillingMode);
+    const sort = q.get('sort') as SortKey | null;
+    if (sort && SORT_KEYS.includes(sort)) {
+      setSortKey(sort);
+      if (q.get('order') === 'desc') setSortDir(-1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 选择单个模型时同步地址栏 ?model=，便于分享；清空时移除参数
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const current = url.searchParams.get('model');
-    if (pinned.size === 1) {
-      const m = MODELS.find((x) => x.id === [...pinned][0]);
-      if (m && current !== m.display_name) {
-        url.searchParams.set('model', m.display_name);
-        window.history.replaceState(null, '', url);
-      }
-    } else if (pinned.size === 0 && current) {
-      url.searchParams.delete('model');
-      window.history.replaceState(null, '', url);
-    }
-  }, [pinned]);
+  /**
+   * 分享契约（只写非默认值）：compare=报价 slug 逗号分隔、model=模型名、preset=账单预设、diff=1 仅看差异、
+   * reqin=单次请求输入 tokens、org=供应商类型逗号分隔、direct / invoice / sla=1、deploy、mode、sort、order=desc
+   */
+  const sharePatch = useMemo<Record<string, string | null>>(
+    () => ({
+      model: pinned.size === 1 ? (MODELS.find((x) => x.id === [...pinned][0])?.display_name ?? null) : null,
+      compare: showDiff && selected.size >= 2 ? OFFERS.filter((o) => selected.has(o.id)).map((o) => o.slug).join(',') : null,
+      preset: costPreset === DEFAULT_COST_PRESET ? null : costPreset,
+      diff: showDiff && diffOnly ? '1' : null,
+      reqin: requestInputTokens === DEFAULT_SCENARIO.requestInputTokens ? null : String(requestInputTokens),
+      org: orgTypesParam(orgTypes),
+      direct: direct ? '1' : null,
+      invoice: invoice ? '1' : null,
+      sla: slaOnly ? '1' : null,
+      deploy: deployment || null,
+      mode: mode || null,
+      sort: sortKey === 'input' ? null : sortKey,
+      order: sortDir === -1 ? 'desc' : null,
+    }),
+    [pinned, showDiff, selected, costPreset, diffOnly, requestInputTokens, orgTypes, direct, invoice, slaOnly, deployment, mode, sortKey, sortDir],
+  );
 
-  // 差异对比模式写入地址栏 ?compare=slug1,slug2
+  // 以上条件同步到地址栏，便于分享和复现。首次渲染后状态仍是默认值（?compare= 等参数的恢复在上面的 effect 里完成），
+  // 跳过这一次，避免把默认值写回地址栏、冲掉刚恢复出来的分享链接
+  const synced = useRef(false);
   useEffect(() => {
-    const url = new URL(window.location.href);
-    const next = showDiff && selected.size >= 2 ? OFFERS.filter((o) => selected.has(o.id)).map((o) => o.slug).join(',') : '';
-    if (url.searchParams.get('compare') !== next) {
-      if (next) url.searchParams.set('compare', next);
-      else url.searchParams.delete('compare');
-      window.history.replaceState(null, '', url);
+    if (!synced.current) {
+      synced.current = true;
+      return;
     }
-  }, [showDiff, selected]);
+    syncUrlParams(sharePatch);
+  }, [sharePatch]);
+
+  const share = async () => {
+    // 先按当前状态生成链接再复制，不依赖地址栏同步 effect 的执行时机
+    await copyShareUrl(sharePatch);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
 
  /** 与搜索词、模型选择无关的筛选条件（供应商类型、直连、开票、SLA、部署方式、计费模式） */
   const matchFacets = (o: Offer) =>
@@ -146,13 +204,17 @@ export function ComparePage() {
       return [m.display_name, m.canonical_id, ...m.aliases, o.provider_model_id ?? '', o.provider.name].some((s) => s.toLowerCase().includes(kw));
     };
     return OFFERS.filter((o) => o.status === 'active' && matchFacets(o) && modelOk(o)).map((offer) => {
+      // 价格列的依据：按量 > 峰谷 > 阶梯（取最低一档，属于「条件最低价」，展示时与按量价区分）
       const base = mode
-        ? (offer.pricing_rules.find((r) => r.billing_mode === mode) ?? null)
-        : (offer.pricing_rules.find((r) => r.billing_mode === 'on_demand') ?? offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak') ?? offer.pricing_rules[0] ?? null);
+        ? (mode === 'tiered' ? firstTierRule(offer) : (offer.pricing_rules.find((r) => r.billing_mode === mode) ?? null))
+        : (offer.pricing_rules.find((r) => r.billing_mode === 'on_demand') ?? offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak') ?? firstTierRule(offer) ?? offer.pricing_rules[0] ?? null);
       const batch = offer.pricing_rules.find((r) => r.billing_mode === 'batch') ?? null;
       return { offer, base, batch };
     });
   }, [kw, pinned, orgTypes, direct, invoice, slaOnly, deployment, mode]);
+
+  /** 价格列能否参与「同模型最低」比较：阶梯首档是满足长度条件时的最低价，只有整列都在看阶梯价时才相互比较 */
+  const comparablePrice = (r: Row) => mode === 'tiered' || r.base?.billing_mode !== 'tiered';
 
   /** 规则字段换算为当前币种的数值（微单位）；Batch 行允许只填 input/output_price_micro，缺 batch_*_micro 时回退 */
   const conv = (r: PricingRule | null | undefined, f: MicroField) => convertMicro(r, f, currency, fx);
@@ -202,13 +264,13 @@ export function ComparePage() {
     const m = new Map<number, number>();
     for (const r of rows) {
       const v = conv(r.base, 'input_price_micro');
-      if (v == null) continue;
+      if (v == null || !comparablePrice(r)) continue;
       const cur = m.get(r.offer.model.id);
       if (cur == null || v < cur) m.set(r.offer.model.id, v);
     }
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, currency, fx]);
+  }, [rows, currency, fx, mode]);
 
   const toggle = <T,>(set: Set<T>, v: T) => {
     const n = new Set(set);
@@ -247,6 +309,8 @@ export function ComparePage() {
 
   const drawer = drawerId == null ? null : OFFERS.find((o) => o.id === drawerId) ?? null;
   const selectedOffers = OFFERS.filter((o) => selected.has(o.id));
+  /** 当前生效的账单预设（costPreset 只会是 COST_PRESETS 里的 key） */
+  const activePreset = COST_PRESETS.find((p) => p.key === costPreset) ?? COST_PRESETS[1];
 
   // 差异对比模式：并排矩阵
   if (showDiff && selectedOffers.length >= 2) {
@@ -261,42 +325,43 @@ export function ComparePage() {
               <h1 className="font-headline text-headline-lg text-ink">报价差异对比</h1>
               <span className="inline-flex min-w-[24px] items-center justify-center rounded-full bg-primary px-gutter-sm py-0 font-mono text-label-md text-on-primary">{selectedOffers.length}</span>
             </div>
-            <p className="text-body-sm text-on-surface-variant">最多支持 4 条报价并排对比，同维度最优项已自动高亮，并给出与最低价的相对差幅。</p>
+            <p className="text-body-sm text-on-surface-variant">最多支持 4 条报价并排对比，同维度最优项已自动高亮，并给出与最低价的相对差幅；价格不完整或无法估算的账单会单独标注，不参与「最优」高亮。</p>
           </div>
           <div className="flex items-center gap-gutter-sm">
             <label className="inline-flex cursor-pointer items-center gap-gutter-xs rounded border border-line bg-surface-lowest px-gutter-md py-gutter-sm">
               <input type="checkbox" checked={diffOnly} onChange={(e) => setDiffOnly(e.target.checked)} />
               <span className="text-label-md">仅显示存在差异的行</span>
             </label>
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(window.location.href);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              }}
-              className="btn btn-secondary"
-            >
+            <button type="button" onClick={share} className="btn btn-secondary">
               <IconLink /> {copied ? '已复制' : '复制对比链接'}
             </button>
           </div>
         </section>
 
-        <section aria-label="场景月度成本估算" className="flex flex-wrap items-center justify-between gap-gutter-md rounded border border-line bg-surface-low p-gutter-md">
-          <div className="flex items-center gap-gutter-sm">
-            <IconCalculate className="text-body-md text-primary" />
-            <span className="text-label-lg">按调用场景估算月度成本：</span>
+        <section aria-label="场景月度成本估算" className="flex flex-col gap-gutter-sm rounded border border-line bg-surface-low p-gutter-md">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div className="flex items-center gap-gutter-sm">
+              <IconCalculate className="text-body-md text-primary" />
+              <span className="text-label-lg">按调用场景估算月度成本：</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="月度用量预设">
+              {COST_PRESETS.map((p) => (
+                <button key={p.key} type="button" onClick={() => setCostPreset(p.key)} className={`chip ${costPreset === p.key ? 'chip-on' : ''}`}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="月度用量预设">
-            {COST_PRESETS.map((p) => (
-              <button key={p.key} type="button" onClick={() => setCostPreset(p.key)} className={`chip ${costPreset === p.key ? 'chip-on' : ''}`}>
-                {p.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-gutter-md">
+            <UsageField compact id="diff-reqin" label="单次请求输入长度（tokens）" value={requestInputTokens} onChange={setRequestInputTokens} step={1000} />
+            <span className="text-label-md text-on-surface-variant">
+              估算假设：月输入 {activePreset.inM}M + 月输出 {activePreset.outM}M tokens，缓存命中率 {Math.round(DIFF_CACHE_RATIO * 100)}%，Batch 占比 {Math.round(activePreset.batch * 100)}%，高峰时段占比 {Math.round(activePreset.peak * 100)}%。
+              单次请求输入长度只用于给阶梯报价选档，属于估算假设而非厂商数据。
+            </span>
           </div>
         </section>
 
-        <DiffMatrix offers={selectedOffers} currency={currency} fx={fx} diffOnly={diffOnly} preset={COST_PRESETS.find((p) => p.key === costPreset)!} />
+        <DiffMatrix offers={selectedOffers} currency={currency} fx={fx} diffOnly={diffOnly} preset={activePreset} requestInputTokens={requestInputTokens} />
       </div>
     );
   }
@@ -528,18 +593,31 @@ export function ComparePage() {
                   const offerPlans = TOKEN_PLANS.filter((p) => p.offer_id === offer.id);
                   const quota = base?.free_quota_desc ?? (offerPlans.length ? `Token Plan：${offerPlans.map((p) => p.name).join('、')}` : null);
                   const inputMicro = conv(base, 'input_price_micro');
-                  const isLowest = inputMicro != null && minInputByModel.get(offer.model.id) === inputMicro;
+                  // 价格列取的是阶梯首档时，它是「满足长度条件时的最低价」，不参与「同模型最低」比较，改为单独标注
+                  const tierBase = base?.billing_mode === 'tiered';
+                  const isLowest = inputMicro != null && (mode === 'tiered' || !tierBase) && minInputByModel.get(offer.model.id) === inputMicro;
+                  const tiers = offer.pricing_rules.filter((r) => r.billing_mode === 'tiered').sort((a, b) => (a.tier_min_tokens ?? 0) - (b.tier_min_tokens ?? 0));
                   const special = peak
-                    ? `峰 ${fmtMult(peak.peak_multiplier_micro)} · 谷 ${fmtMult(peak.offpeak_multiplier_micro)}`
+                    ? peakOffpeakText(peak)
                     : batch
                       ? `Batch ${pairText(batch, 'batch_input_micro', 'batch_output_micro') ?? ''}`.trim()
-                      : quota ?? null;
+                      : tiers.length
+                        ? `阶梯 ${tiers.length} 档，首档（${tierRangeLabel(tiers[0])}）${pairText(tiers[0], 'input_price_micro', 'output_price_micro') ?? ''}`
+                        : quota ?? null;
                   const sla = offer.service_attributes?.sla_percent_micro;
                   return (
                     <tr
                       key={offer.id}
                       aria-selected={checked}
-                      onClick={() => setDrawerId(offer.id)}
+                      // 行本身不进 Tab 顺序：键盘入口是行尾的「详情」按钮（给 tr 加 role=button 会破坏表格语义）。
+                      // tabIndex=-1 只用于关闭抽屉后把焦点还给被点击的行，此时按 Enter / 空格可重新打开
+                      tabIndex={-1}
+                      onClick={(e) => openDrawer(offer.id, e)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                        e.preventDefault();
+                        openDrawer(offer.id, e);
+                      }}
                       className={`cursor-pointer transition-colors duration-100 hover:bg-surface-low ${checked ? 'bg-surface-low' : 'bg-surface-lowest'}`}
                     >
                       <td className="px-gutter-md py-gutter-md align-middle" onClick={(e) => e.stopPropagation()}>
@@ -569,8 +647,15 @@ export function ComparePage() {
                           <span className="font-mono text-mono-sm text-on-surface-variant">{offer.provider_model_id ?? offer.model.canonical_id}</span>
                         </div>
                       </td>
-                      <td className="num px-gutter-md py-gutter-md text-right align-middle font-mono text-mono-md font-semibold tabular-nums">
-                        {inputMicro == null ? <NullText /> : <span className={isLowest ? 'text-secondary' : ''}>{money(inputMicro)}</span>}
+                      <td className="num px-gutter-md py-gutter-md text-right align-middle">
+                        <div className="flex flex-col items-end gap-gutter-xs">
+                          <span className="font-mono text-mono-md font-semibold tabular-nums">{inputMicro == null ? <NullText /> : <span className={isLowest ? 'text-secondary' : ''}>{money(inputMicro)}</span>}</span>
+                          {tierBase && (
+                            <span className="badge badge-neutral" title="阶梯报价：该价格只在单次请求输入长度落在首档区间内时适用，实际按长度选档计费">
+                              阶梯首档
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="num px-gutter-md py-gutter-md text-right align-middle font-mono text-mono-sm tabular-nums">
                         {money(conv(base, 'output_price_micro'))}
@@ -593,7 +678,7 @@ export function ComparePage() {
                       </td>
                       <td className="px-gutter-md py-gutter-md text-right align-middle" onClick={(e) => e.stopPropagation()}>
                         <div className="flex flex-col items-end gap-gutter-xs">
-                          <button type="button" onClick={() => setDrawerId(offer.id)} className="text-label-md text-primary hover:underline">
+                          <button type="button" onClick={(e) => openDrawer(offer.id, e)} className="text-label-md text-primary hover:underline">
                             详情
                           </button>
                           <SourceLink url={base?.source.url ?? null} publisher={base?.source.publisher} verifiedAt={base?.verified_at} verifiedBy={base?.verified_by} stacked />
@@ -624,8 +709,9 @@ export function ComparePage() {
             }, {}),
           ).map(([modelId, list]) => {
             const modelName = list[0]?.offer.model.display_name ?? modelId;
+            // 「最低输入单价」只在可比的价格之间比较；阶梯首档是条件最低价，整组都是阶梯价时才相互比较
             const minInput = list.reduce<number | null>((m, r) => {
-              const v = conv(r.base, 'input_price_micro');
+              const v = comparablePrice(r) ? conv(r.base, 'input_price_micro') : null;
               return v != null && (m == null || v < m) ? v : m;
             }, null);
             return (
@@ -642,6 +728,7 @@ export function ComparePage() {
                     const checked = selected.has(offer.id);
                     const sla = offer.service_attributes?.sla_percent_micro;
                     const inputMicro = conv(base, 'input_price_micro');
+                    const tierBase = base?.billing_mode === 'tiered';
                     return (
                       <div key={offer.id} className={`flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-md transition-colors duration-100 hover:bg-surface-low ${checked ? 'bg-surface-low' : ''}`}>
                         <div className="flex items-center gap-gutter-md">
@@ -657,12 +744,19 @@ export function ComparePage() {
                         </div>
                         <div className="flex items-center gap-gutter-xl">
                           <div className="flex flex-col items-end gap-gutter-xs">
-                            <span className={`num font-mono text-mono-md font-semibold tabular-nums ${inputMicro != null && inputMicro === minInput ? 'text-secondary' : ''}`}>{money(inputMicro)}</span>
+                            <span className={`num font-mono text-mono-md font-semibold tabular-nums ${inputMicro != null && inputMicro === minInput ? 'text-secondary' : ''}`}>
+                              {money(inputMicro)}
+                              {tierBase && (
+                                <span className="badge badge-neutral ml-1 font-sans font-normal" title="阶梯报价：该价格只在单次请求输入长度落在首档区间内时适用">
+                                  阶梯首档
+                                </span>
+                              )}
+                            </span>
                             <span className="num font-mono text-mono-sm tabular-nums text-on-surface-variant">
                               输出 {money(conv(base, 'output_price_micro'))}
                             </span>
                           </div>
-                          <button type="button" onClick={() => setDrawerId(offer.id)} className="btn btn-secondary">
+                          <button type="button" onClick={(e) => openDrawer(offer.id, e)} className="btn btn-secondary">
                             查看详情
                           </button>
                         </div>
@@ -678,17 +772,55 @@ export function ComparePage() {
       )}
 
       <p className="text-label-md text-on-surface-variant">
-        价格单位：{currency === 'CNY' ? `元 / 百万 tokens（USD 报价按 1 USD = ${usdToCny()} CNY 折算）` : `美元 / 百万 tokens（CNY 报价按 1 USD = ${fx} CNY 折算）`}。点击任意行可查看 Batch、峰谷与备注详情；「{NA}」表示该字段尚未核实，不以 0 或默认值代替。
+        价格单位：{currency === 'CNY' ? `元 / 百万 tokens（USD 报价按 1 USD = ${usdToCny()} CNY 折算）` : `美元 / 百万 tokens（CNY 报价按 1 USD = ${fx} CNY 折算）`}。点击任意行（键盘用户可使用行尾的「详情」按钮）可查看 Batch、峰谷与备注详情；「{NA}」表示该字段尚未核实，不以 0 或默认值代替。
       </p>
 
       {/* 详情抽屉 */}
-      {drawer && <DetailDrawer offer={drawer} onClose={() => setDrawerId(null)} money={money} conv={conv} />}
+      {drawer && <DetailDrawer offer={drawer} returnFocusTo={drawerTriggerRef.current} onClose={() => setDrawerId(null)} money={money} conv={conv} />}
     </div>
   );
 }
 
+/** 「估算说明」单元格的纯文本：采用的阶梯档、价格缺口与补齐用的默认假设 */
+function estimateNote(c: CostResult | null): string {
+  if (!c) return NA;
+  const parts = [c.notes.find((n) => n.startsWith('阶梯价')), ...summarizeCost(c).reasons].filter((n): n is string => !!n);
+  if (parts.length) return parts.join('；');
+  return c.monthlyCost == null ? '无法估算' : '按已核实的价格估算，无额外假设';
+}
+
+/**
+ * 预估月度账单单元格：金额 + 「不完整 / 价格不完整 / 无法估算」标记。
+ * 并排对比时悬停提示不够醒目，所以原因直接写在金额下方；总价未知时同时列出已知的分项（F08）。
+ */
+function EstimateCell({ cost, currency, fx }: { cost: CostResult; currency: 'CNY' | 'USD'; fx: number }) {
+  const summary = summarizeCost(cost);
+  const known = [
+    cost.inputCost == null ? null : `输入部分 ${formatYuan(cost.inputCost, currency, fx)}`,
+    cost.outputCost == null ? null : `输出部分 ${formatYuan(cost.outputCost, currency, fx)}`,
+  ].filter((s): s is string => s != null);
+  const notes = [...(cost.monthlyCost == null ? known : []), ...summary.reasons];
+  return (
+    <span className="flex flex-col gap-gutter-xs">
+      <span className="inline-flex items-center gap-gutter-xs font-mono text-mono-md tabular-nums">
+        {cost.monthlyCost == null ? summary.label : `${formatYuan(cost.monthlyCost, currency, fx)} / 月`}
+        <IncompleteFlag summary={summary} />
+      </span>
+      {summary.state && notes.length > 0 && <span className="font-sans text-label-sm text-on-surface-variant">{notes.join('；')}</span>}
+    </span>
+  );
+}
+
 /** 右侧报价详情抽屉（渐进披露次要字段） */
-function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: () => void; money: (m: number | null, d?: number) => React.ReactNode; conv: (r: PricingRule | null | undefined, f: MicroField) => number | null }) {
+function DetailDrawer({ offer, onClose, returnFocusTo, money, conv }: { offer: Offer; onClose: () => void; returnFocusTo: HTMLElement | null; money: (m: number | null, d?: number) => React.ReactNode; conv: (r: PricingRule | null | undefined, f: MicroField) => number | null }) {
+  const panelRef = useRef<HTMLElement>(null);
+  // 打开时把焦点移入对话框：内容较长，先落在对话框本身，按 Tab 再进入内部控件；
+  // 关闭时把焦点还给打开它的元素（「详情」按钮或被点击的行），键盘用户不会丢失位置
+  const triggerRef = useRef<HTMLElement | null>(returnFocusTo);
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+    return () => triggerRef.current?.focus?.({ preventScroll: true });
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -696,9 +828,27 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  const base = offer.pricing_rules.find((r) => r.billing_mode === 'on_demand') ?? offer.pricing_rules[0] ?? null;
+  // 焦点限制在对话框内：Tab / Shift+Tab 在最后一个与第一个可聚焦元素之间循环，不会跑到背后的页面
+  const trapFocus = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Tab') return;
+    const nodes = panelRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (!nodes?.length) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === panelRef.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  // 展示单价的依据与列表的价格列一致：按量 > 峰谷 > 阶梯首档
+  const base = offer.pricing_rules.find((r) => r.billing_mode === 'on_demand') ?? offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak') ?? firstTierRule(offer) ?? offer.pricing_rules[0] ?? null;
   const batch = offer.pricing_rules.find((r) => r.billing_mode === 'batch') ?? null;
   const peak = offer.pricing_rules.find((r) => r.billing_mode === 'peak_offpeak') ?? null;
+  const tiers = offer.pricing_rules.filter((r) => r.billing_mode === 'tiered').sort((a, b) => (a.tier_min_tokens ?? 0) - (b.tier_min_tokens ?? 0));
   const cache = base?.cache_hit_input_micro != null ? base : offer.pricing_rules.find((r) => r.billing_mode === 'cache') ?? null;
   const offerPlans = TOKEN_PLANS.filter((p) => p.offer_id === offer.id);
   const sa = offer.service_attributes;
@@ -711,7 +861,15 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside aria-label="报价详情" className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col justify-between overflow-y-auto border-l border-line bg-surface-lowest p-gutter-lg">
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="报价详情"
+        ref={panelRef}
+        tabIndex={-1}
+        onKeyDown={trapFocus}
+        className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col justify-between overflow-y-auto border-l border-line bg-surface-lowest p-gutter-lg outline-none"
+      >
         <div className="flex flex-col gap-gutter-md">
           <div className="flex items-start justify-between gap-gutter-md border-b border-line pb-gutter-md">
             <div className="flex flex-col gap-gutter-xs">
@@ -740,7 +898,17 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
           </div>
           <dl className="divide-y divide-line border-y border-line">
             {row('Batch 批处理', batch ? `${money(conv(batch, 'batch_input_micro'))} / ${money(conv(batch, 'batch_output_micro'))}` : <NullText>未提供</NullText>)}
-            {row('峰谷 / 闲时优惠', peak ? `峰 ${fmtMult(peak.peak_multiplier_micro)} · 谷 ${fmtMult(peak.offpeak_multiplier_micro)}` : <NullText>无</NullText>)}
+            {row('峰谷 / 闲时优惠', peak ? peakOffpeakText(peak) : <NullText>无</NullText>)}
+            {tiers.length > 0 &&
+              row(
+                '阶梯计费（输入 / 输出）',
+                tiers.map((r, i) => (
+                  <span key={r.id}>
+                    {i > 0 && <br />}
+                    {tierRangeLabel(r)}：{money(conv(r, 'input_price_micro'))} / {money(conv(r, 'output_price_micro'))}
+                  </span>
+                )),
+              )}
             {row('免费额度 / 备注', base?.free_quota_desc ?? (offerPlans.length ? `Token Plan：${offerPlans.map((p) => p.name).join('、')}` : <NullText>—</NullText>))}
             {row('SLA 保障', sa?.sla_percent_micro == null ? <NullText>未核实</NullText> : <span className="font-mono text-mono-sm">{(sa.sla_percent_micro / MICRO).toFixed(2)}%</span>)}
             {row('限流 TPM / RPM', sa?.rate_limit_tpm == null && sa?.rate_limit_rpm == null ? <NullText>未核实</NullText> : `${sa?.rate_limit_tpm ? fmtInt(sa.rate_limit_tpm) : NA} / ${sa?.rate_limit_rpm ? fmtInt(sa.rate_limit_rpm) : NA}`)}
@@ -773,20 +941,28 @@ function DetailDrawer({ offer, onClose, money, conv }: { offer: Offer; onClose: 
 }
 
 /** 并排对比矩阵：核心单价 / 高阶计费 / 企业采购与合规，自动高亮同维度最优项 */
-function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[]; currency: 'CNY' | 'USD'; fx: number; diffOnly: boolean; preset: (typeof COST_PRESETS)[number] }) {
+function DiffMatrix({ offers, currency, fx, diffOnly, preset, requestInputTokens }: { offers: Offer[]; currency: 'CNY' | 'USD'; fx: number; diffOnly: boolean; preset: (typeof COST_PRESETS)[number]; requestInputTokens: number }) {
   const sym = currencySymbol(currency);
   const money = (micro: number | null, digits = 2) => (micro == null ? NA : `${sym}${fmtPrice(micro, digits)}`);
   const conv = (r: PricingRule | null | undefined, f: MicroField) => convertMicro(r, f, currency, fx);
   const rule = (o: Offer, m: BillingMode) => o.pricing_rules.find((r) => r.billing_mode === m) ?? null;
-  const onDemand = (o: Offer) => rule(o, 'on_demand') ?? rule(o, 'peak_offpeak') ?? o.pricing_rules[0] ?? null;
-  const minIn = Math.min(...offers.map((o) => conv(onDemand(o), 'input_price_micro') ?? Infinity));
-  const costs = scoreOffers(offers, DEFAULT_SCENARIO, preset.inM, preset.outM, 0.6, { cacheRatio: 0.2, batchRatio: preset.batch, peakShare: preset.peak });
+  // 单价列的依据：按量 > 峰谷 > 阶梯首档（条件最低价，单元格内单独标注）
+  const onDemand = (o: Offer) => rule(o, 'on_demand') ?? rule(o, 'peak_offpeak') ?? firstTierRule(o) ?? o.pricing_rules[0] ?? null;
+  const inputPrices = offers.map((o) => ({ v: conv(onDemand(o), 'input_price_micro'), tier: onDemand(o)?.billing_mode === 'tiered' }));
+  // 「基准最低」优先在按量 / 峰谷价之间比较；只有整列都是阶梯价时才拿阶梯首档互比，避免把条件最低价当成基准
+  const solid = inputPrices.filter((p) => p.v != null && !p.tier);
+  const minIn = Math.min(...(solid.length ? solid : inputPrices.filter((p) => p.v != null)).map((p) => p.v ?? Infinity));
+  /** 条件最低价（阶梯首档）不参与「最优」高亮，除非整列都是阶梯价（否则没有可比的基准） */
+  const comparable = (o: Offer, v: number | null) => (v == null || onDemand(o)?.billing_mode !== 'tiered' || solid.length === 0 ? v : null);
+  const costs = scoreOffers(offers, DEFAULT_SCENARIO, preset.inM, preset.outM, DEFAULT_W_COST, { cacheRatio: DIFF_CACHE_RATIO, batchRatio: preset.batch, peakShare: preset.peak, requestInputTokens });
   const costOf = (o: Offer) => costs.find((c) => c.offer.id === o.id)?.cost ?? null;
 
-  type Cell = { v: React.ReactNode; n?: number | null };
+  /** t 是用于「仅显示差异」比较的纯文本；v 是 ReactNode，直接 String() 会变成 [object Object] 而永远相等 */
+  type Cell = { v: React.ReactNode; n?: number | null; t?: string };
   type R = { label: string; cells: Cell[]; best?: 'min' | 'max'; strong?: boolean };
   const price = (r: PricingRule | null | undefined, f: MicroField): Cell => ({ v: money(conv(r, f)), n: conv(r, f) });
-  const same = (cells: Cell[]) => cells.every((c) => String(c.v) === String(cells[0].v));
+  const same = (cells: Cell[]) => cells.every((c) => (c.t ?? String(c.v)) === (cells[0].t ?? String(cells[0].v)));
+  const tierTag = <span className="badge badge-neutral ml-1 font-sans font-normal">阶梯首档</span>;
 
   const core: R[] = [
     {
@@ -795,37 +971,78 @@ function DiffMatrix({ offers, currency, fx, diffOnly, preset }: { offers: Offer[
       best: 'min',
       cells: offers.map((o) => {
         const v = conv(onDemand(o), 'input_price_micro');
+        const tier = onDemand(o)?.billing_mode === 'tiered';
+        // 阶梯首档可能低于按量最低价，相对差幅会出现负数：符号跟着数值走，避免出现「+-12.0%」
+        const diff = v == null || v === minIn || !(minIn > 0) ? null : ((v - minIn) / minIn) * 100;
         return {
-          v: v == null ? NA : v === minIn || !(minIn > 0) ? money(v) : `${money(v)} +${(((v - minIn) / minIn) * 100).toFixed(1)}%`,
-          n: v,
+          v: v == null ? NA : (
+            <>
+              {diff == null ? money(v) : `${money(v)} ${diff > 0 ? '+' : ''}${diff.toFixed(1)}%`}
+              {tier && (
+                <span title="阶梯报价：该价格只在单次请求输入长度落在首档区间内时适用，实际按长度选档计费">{tierTag}</span>
+              )}
+            </>
+          ),
+          t: `${v == null ? NA : money(v)}${tier ? '（阶梯首档）' : ''}`,
+          n: comparable(o, v),
         };
       }),
     },
     {
       label: '预估月度账单',
       best: 'min',
-      // monthlyCost 的单位是「元」（见 pricing.ts），不能再按微单位除以 MICRO
+      // monthlyCost 的单位是「元」（见 pricing.ts），不能再按微单位除以 MICRO。
+      // 总价未知时显示「无法估算 / 价格不完整」；靠默认假设补齐的总价带「不完整」标记，且不参与「最优」高亮（F08）
       cells: offers.map((o) => {
-        const c = costOf(o)?.monthlyCost ?? null;
-        return { v: c == null ? NA : `${formatYuan(c, currency, fx)} / 月`, n: c };
+        const c = costOf(o);
+        const sum = c ? summarizeCost(c) : null;
+        return {
+          v: c && sum ? <EstimateCell cost={c} currency={currency} fx={fx} /> : NA,
+          t: c && sum ? `${c.monthlyCost == null ? '' : formatYuan(c.monthlyCost, currency, fx)}${sum.state ? `（${sum.label}）` : ''}` : NA,
+          n: c?.costComplete ? c.monthlyCost : null,
+        };
       }),
     },
-    { label: '输出单价', best: 'min', cells: offers.map((o) => price(onDemand(o), 'output_price_micro')) },
+    {
+      // 估算用了哪些假设、价格缺口是什么：月成本相同但假设不同时，这一行是唯一能看出差别的位置
+      label: '估算说明',
+      cells: offers.map((o) => {
+        const text = estimateNote(costOf(o));
+        return { v: <span className="font-sans text-label-md text-on-surface-variant">{text}</span>, t: text };
+      }),
+    },
+    { label: '输出单价', best: 'min', cells: offers.map((o) => ({ ...price(onDemand(o), 'output_price_micro'), n: comparable(o, conv(onDemand(o), 'output_price_micro')) })) },
     { label: '缓存命中单价', best: 'min', cells: offers.map((o) => price(onDemand(o)?.cache_hit_input_micro != null ? onDemand(o) : rule(o, 'cache'), 'cache_hit_input_micro')) },
   ];
   const planText = (o: Offer) => {
     const plans = TOKEN_PLANS.filter((p) => p.offer_id === o.id);
     return plans.length ? `Token Plan：${plans.map((p) => p.name).join('、')}` : '—';
   };
+  /** 阶梯报价列出全部档位，并标出本次估算按「单次请求输入长度」选中的档位 */
+  const tierCell = (o: Offer): Cell => {
+    const tiers = o.pricing_rules.filter((r) => r.billing_mode === 'tiered').sort((a, b) => (a.tier_min_tokens ?? 0) - (b.tier_min_tokens ?? 0));
+    if (!tiers.length) return { v: '· 未提供', t: '· 未提供' };
+    const used = costOf(o);
+    const picked = (r: PricingRule) => used?.usedTiered && used.basis === r;
+    return {
+      v: tiers.map((r, i) => (
+        <span key={r.id}>
+          {i > 0 && <br />}
+          {tierRangeLabel(r)}：{money(conv(r, 'input_price_micro'))} / {money(conv(r, 'output_price_micro'))}
+          {picked(r) && <span className="badge badge-neutral ml-1 font-sans font-normal">本次估算采用</span>}
+        </span>
+      )),
+      t: tiers.map((r) => `${tierRangeLabel(r)}：${money(conv(r, 'input_price_micro'))} / ${money(conv(r, 'output_price_micro'))}${picked(r) ? '（本次估算采用）' : ''}`).join('；'),
+    };
+  };
   const advanced: R[] = [
-    { label: '峰谷 / 闲时折扣', cells: offers.map((o) => { const p = rule(o, 'peak_offpeak'); return { v: p ? `峰 ${fmtMult(p.peak_multiplier_micro)} · 谷 ${fmtMult(p.offpeak_multiplier_micro)}` : '· 无分时折扣' }; }) },
+    { label: '峰谷 / 闲时折扣', cells: offers.map((o) => { const p = rule(o, 'peak_offpeak'); return { v: p ? peakOffpeakText(p) : '· 无分时折扣' }; }) },
     { label: 'Batch 批处理', cells: offers.map((o) => { const b = rule(o, 'batch'); return { v: b ? `${money(conv(b, 'batch_input_micro'))} / ${money(conv(b, 'batch_output_micro'))}` : '· 未提供' }; }) },
     { label: '免费额度 / 套餐说明', cells: offers.map((o) => ({ v: onDemand(o)?.free_quota_desc ?? planText(o) })) },
-    ...(['tiered', 'cache'] as BillingMode[]).flatMap((m) =>
-      offers.some((o) => rule(o, m))
-        ? [{ label: `${MODE_LABELS[m]} · 输入 / 输出`, cells: offers.map((o) => { const r = rule(o, m); return { v: r ? `${money(conv(r, 'input_price_micro'))} / ${money(conv(r, 'output_price_micro'))}` : '· 未提供' }; }) }]
-        : [],
-    ),
+    ...(offers.some((o) => rule(o, 'tiered')) ? [{ label: '阶梯计费 · 输入 / 输出', cells: offers.map(tierCell) }] : []),
+    ...(offers.some((o) => rule(o, 'cache'))
+      ? [{ label: `${MODE_LABELS.cache} · 输入 / 输出`, cells: offers.map((o) => { const r = rule(o, 'cache'); return { v: r ? `${money(conv(r, 'input_price_micro'))} / ${money(conv(r, 'output_price_micro'))}` : '· 未提供' }; }) }]
+      : []),
   ];
   const compliance: R[] = [
     { label: 'SLA 服务承诺', cells: offers.map((o) => ({ v: o.service_attributes?.sla_percent_micro == null ? '未核实' : `${(o.service_attributes!.sla_percent_micro! / MICRO).toFixed(2)}%（已核实）` })) },

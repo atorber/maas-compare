@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { DB } from './index';
 import { nowUtc } from './index';
+import { isRuleInEffect, parseInstant } from './time';
 import { MICRO_FIELDS, TOKEN_PLAN_MICRO_FIELDS, type SeedChangeEvent, type SeedCorrection, type SeedFile, type SeedRule, type WorkerStateEntry } from './seed';
 import { BILLING_MODE_ORDER } from '../lib/billing';
 
@@ -31,13 +32,35 @@ export function readJson<T>(file: string, fallback?: T): T {
   return JSON.parse(fs.readFileSync(file, 'utf8')) as T;
 }
 
-/** 内容相同则不写（返回是否写入），2 空格缩进 + 末尾换行，保证 diff 稳定。 */
+/** 内容相同则不写（返回是否写入），2 空格缩进 + 末尾换行，保证 diff 纯净；写入方式见 writeJsonStableBatch。 */
 export function writeJsonStable(file: string, value: unknown): boolean {
-  const next = `${JSON.stringify(value, null, 2)}\n`;
-  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === next) return false;
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, next, 'utf8');
-  return true;
+  return writeJsonStableBatch([[file, value]])[0];
+}
+
+/**
+ * 发布一组由同一份源数据派生的 JSON 文件。
+ * - 先把全部内容序列化到内存：任何一处序列化抛错时，磁盘上一个文件都不会被改动；
+ * - 逐个文件原子替换（同目录临时文件 + rename），不会因为写到一半被打断而留下截断的 JSON；
+ * - 内容未变的文件不重写（返回 false），避免仓库出现只改时间戳的空 diff。
+ * 多个文件之间不是文件系统级事务：rename 阶段进程被杀，仍可能只有前几个文件更新；
+ * 下次运行会用同一份源数据重新生成，结果一致。
+ */
+export function writeJsonStableBatch(entries: Array<readonly [file: string, value: unknown]>): boolean[] {
+  const rendered = entries.map(([file, value]) => [file, `${JSON.stringify(value, null, 2)}\n`] as const);
+  return rendered.map(([file, next]) => {
+    if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === next) return false;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    // 临时文件必须和目标文件同目录，rename 才是同一文件系统内的原子替换
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      fs.writeFileSync(tmp, next, 'utf8');
+      fs.renameSync(tmp, file);
+    } catch (error) {
+      fs.rmSync(tmp, { force: true });
+      throw error;
+    }
+    return true;
+  });
 }
 
 type Json = Record<string, unknown>;
@@ -283,6 +306,9 @@ export function buildWorkerStateFromDb(db: DB): WorkerStateEntry[] {
 // 计费方式的展示顺序只在 src/lib/billing.ts 定义一次（REVIEW 4.8）
 const MODE_RANK = new Map<string, number>(BILLING_MODE_ORDER.map((m, i) => [m, i]));
 
+/** buildStaticExport 的输出文件名（data/export/<name>.json）；前端在 src/lib/data.ts 里逐个 import */
+export const STATIC_EXPORT_FILES = ['meta', 'offers', 'changes', 'sources', 'organizations', 'models', 'reserved_plans', 'token_plans'] as const;
+
 export interface StaticExport {
   meta: Json;
   offers: Json[];
@@ -296,6 +322,8 @@ export interface StaticExport {
 
 export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
   const now = nowUtc();
+  // 时间窗比较统一走毫秒时间戳（含 valid_from、与 ISO 精度无关），见 src/db/time.ts
+  const nowMs = parseInstant(now)!;
   const orgById = new Map(db.prepare<[], Json>(`SELECT id, seed_key, name, type, official_site, notes, parent_group FROM organizations`).all().map((r) => [Number(r.id), r]));
   const sourceById = new Map(db.prepare<[], Json>(`SELECT id, seed_key, url, publisher, source_type, captured_at, fetch_status FROM source_references`).all().map((r) => [Number(r.id), r]));
   const modelById = new Map(
@@ -348,7 +376,8 @@ export function buildStaticExport(db: DB, seed: SeedFile): StaticExport {
       model: modelRef(o.model_id),
       pricing_rules: ruleStmt
         .all(Number(o.id))
-        .filter((r) => r.valid_to == null || String(r.valid_to) > now)
+        // 生效时间窗按解析后的时间戳判断（含 valid_from、精度无关）；直接比字符串会漏掉 valid_from
+        .filter((r) => isRuleInEffect(String(r.valid_from ?? '') || null, String(r.valid_to ?? '') || null, nowMs))
         .sort((a, b) => (MODE_RANK.get(String(a.billing_mode)) ?? 99) - (MODE_RANK.get(String(b.billing_mode)) ?? 99) || Number(a.id) - Number(b.id))
         .map((r) => ({
           id: Number(r.id),

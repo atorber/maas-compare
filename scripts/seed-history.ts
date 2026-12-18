@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { eventIdentity } from './event-identity';
 import type { SeedChangeEvent, SeedFile, SeedOffer, SeedReservedPlan, SeedRule, SeedServiceAttrs, SeedTokenPlan } from '../src/db/seed';
 
 /**
@@ -18,6 +19,9 @@ const PRICE_FIELDS = [
   'batch_output_micro',
   'peak_multiplier_micro',
   'offpeak_multiplier_micro',
+  'offpeak_input_micro',
+  'offpeak_output_micro',
+  'offpeak_cache_hit_micro',
 ] as const;
 const RULE_FIELDS: (keyof SeedRule)[] = [...PRICE_FIELDS, 'billing_mode', 'tier_min_tokens', 'tier_max_tokens', 'free_quota_desc', 'currency', 'fx_rate_micro'];
 const ATTR_FIELDS: (keyof SeedServiceAttrs)[] = [
@@ -253,10 +257,13 @@ export function historyFromGit(currentSeed: SeedFile): SeedChangeEvent[] {
   for (let i = 1; i < versions.length; i++) {
     out.push(...diffSeeds(versions[i - 1].seed, versions[i].seed, versions[i].at).filter(valid));
   }
-  // 同一 offer/字段/新值/日期只保留一条，避免多个提交重复生成
+  // 事件身份 = 归属主体（报价 / 供应商 / 规则 / 套餐 / 预留套餐）+ 字段 + 旧值 + 新值 + 精确到秒的发生时间。
+  // 只按「日期」去重会把同一天里两条不同的调价 / 两个同名档位的新增合成一条（REVIEW F10：
+  // 腾讯通用与 Hy 系列四组同名档位各吞一条新增事件，23 条新增变 19 条）；
+  // 只按「字段+新值」去重则会吞掉同日反复调价。多个提交重放同一事件时，detected_at 一致才会被合并。
   const seen = new Set<string>();
   return out.filter((e) => {
-    const key = `${e.offer}|${e.rule ?? ''}|${e.field_changed}|${e.new_value ?? ''}|${e.detected_at.slice(0, 10)}`;
+    const key = eventIdentity(e);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

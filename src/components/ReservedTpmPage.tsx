@@ -62,7 +62,7 @@ export function ReservedTpmPage() {
                   <th scope="col" className={`${TH} text-right`}>预留 TPM</th>
                   <th scope="col" className={`${TH} text-right`}>月费</th>
                   <th scope="col" className={`${TH} text-right`}>满负荷月处理量</th>
-                  <th scope="col" className={`${TH} text-right`} title="月费 ÷（预留 TPM × 60 × 24 × 30），按 30 天满负荷估算">
+                  <th scope="col" className={`${TH} text-right`} title="月费 ÷（预留 TPM × 60 × 24 × 30）× 1,000,000，按 30 天满负荷估算">
                     折算每百万 tokens
                   </th>
                   <th scope="col" className={TH}>计费周期</th>
@@ -166,7 +166,8 @@ export function ReservedTpmPage() {
       <div className="flex items-start gap-gutter-xs rounded border border-line bg-surface-low p-gutter-md text-body-sm text-on-surface-variant">
         <IconInfo className="mt-0.5 shrink-0" />
         <span>
-          「折算每百万 tokens」= 月费 ÷（预留 TPM × 60 × 24 × 30），按 30 天满负荷估算，仅用于横向比较，不代表实际单价。「同模型按量参考」为该模型按量计费的输入 / 输出单价（{currency === 'CNY' ? '元' : '美元'} / 百万 tokens）。
+          「折算每百万 tokens」= 月费 ÷（预留 TPM × 60 × 24 × 30）× 1,000,000，即把预留 TPM 按 30 天、每天 24 小时、每小时 60 分钟换算成满负荷月处理量，再折成每百万 tokens 的单价；这是满负荷估算，仅用于横向比较，不代表实际单价。「同模型按量参考」为该模型按量计费的输入 / 输出单价（{currency === 'CNY' ? '元' : '美元'} / 百万 tokens）。
+          「预留 TPM」为各供应商对外公布的单一吞吐规格：输入与输出 TPM 未分开的，本站合并记为一个 reserved_tpm 口径，不区分输入 / 输出各自的上限。
           当前 {plans.length} 个套餐中 {verifiedTpmCount} 个已标注公开起步 TPM 规格、{verifiedFeeCount} 个已核实月费，需控制台实时查询或商务询价的字段显示「{NA}」。数据快照日期 {fmtDate(META.snapshot_date)}；价格与条款以官方页面为准，本站不构成采购建议。
         </span>
       </div>

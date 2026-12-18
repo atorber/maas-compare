@@ -35,6 +35,10 @@
   --color-ok: #006a63;
   --color-warn-bg: #ffdad6;
   --color-warn-ink: #93000a;
+  /* 次要文字色：组件里用得最多的 text-on-surface-variant 之前没有对应令牌，
+     这些说明文字实际继承了主文字色，层级完全失效。取值对齐 Material 的 on-surface-variant，
+     在最浅的 surface-high 上对比度仍有 7.6:1（正文要求 ≥ 4.5:1）。 */
+  --color-on-surface-variant: #44474e;
 
   /* 圆角：紧凑型 */
   --radius-sm: 2px;

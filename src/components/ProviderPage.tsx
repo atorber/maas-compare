@@ -54,22 +54,24 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
   };
 
   const sym = currencySymbol(currency);
-  const conv = (o: Offer, m: BillingMode, f: MicroField): number | null => {
-    const r = o.pricing_rules.find((x) => x.billing_mode === m);
-    return r ? convertMicro(r[f], r, currency, fx) : null;
-  };
   const money = (micro: number | null) => (micro == null ? null : `${sym}${fmtPrice(micro)}`);
-  /** 单元格：按当前币种显示「输入 / 输出」，title 沿用 modePrice 的口径说明 */
+  /** 按当前币种换算某条规则上的一个价格字段 */
+  const conv = (r: Offer['pricing_rules'][number], f: MicroField): number | null => convertMicro(r[f], r, currency, fx);
+  /**
+   * 单元格：按当前币种显示「输入 / 输出」。
+   * 金额、币种与 title 口径说明都取自 modePrice 选中的同一条规则（输入价最低档）：
+   * 以前金额用 find() 取第一条、说明用最低档，数据重排后两者可能来自不同规则（跨页面一致性问题）。
+   */
   const priceCell = (o: Offer, m: BillingMode) => {
     const p = modePrice(o, m);
     if (!p) return null;
-    const a = money(conv(o, m, 'input_price_micro'));
-    const b = money(conv(o, m, 'output_price_micro'));
+    const a = money(conv(p.rule, 'input_price_micro'));
+    const b = money(conv(p.rule, 'output_price_micro'));
     return { text: a || b ? `${a ?? NA} / ${b ?? NA}` : p.text, title: p.title };
   };
 
   if (!current) return <div className="text-body-sm text-on-surface-variant">暂无供应商数据。</div>;
-  const { org, offers, billingModes, services, sources, changes } = current;
+  const { org, offers, retiredOffers, billingModes, services, sources, changes } = current;
   const modelCount = new Set(offers.map((o) => o.model.id)).size;
   const sla = services.map((s) => s.sla_percent_micro).filter((v): v is number => v != null);
   const maxSla = sla.length ? Math.max(...sla) : null;
@@ -89,8 +91,9 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
       <aside aria-label="供应商列表" className="col-span-12 overflow-hidden rounded border border-line bg-surface-lowest lg:col-span-3">
         <div className="flex flex-col gap-gutter-sm border-b border-line p-gutter-md">
           <div className="relative">
+            <label htmlFor="provider-search" className="sr-only">搜索供应商</label>
             <IconSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-body-md text-on-surface-variant" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索供应商…" className="field search-input w-full" />
+            <input id="provider-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索供应商…" className="field search-input w-full" />
           </div>
           <div className="flex items-center justify-between">
             <span className="text-label-md text-on-surface-variant">共 {visible.length} 家 · 点击标签切换</span>
@@ -153,9 +156,9 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
               {current.latestVerifiedAt && (
                 <>
                   {' '}
-                 · 报价最后核实于 <span className="num">{fmtDate(current.latestVerifiedAt)}</span>
-               </>
-             )}
+                  · 报价核实时间 <span className="num">{current.earliestVerifiedAt && current.earliestVerifiedAt !== current.latestVerifiedAt ? `${fmtDate(current.earliestVerifiedAt)} 至 ${fmtDate(current.latestVerifiedAt)}` : fmtDate(current.latestVerifiedAt)}</span>
+                </>
+              )}
            </p>
             {(org.parent_group || ownedModels.length > 0) && (
               <p className="text-body-sm text-on-surface-variant">
@@ -268,13 +271,17 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
                         {MODE_LABELS[m]}
                       </th>
                     ))}
-                    <th scope="col" className="px-gutter-md py-gutter-sm text-label-md font-medium text-on-surface-variant">最后核实</th>
+                    <th scope="col" className="px-gutter-md py-gutter-sm text-label-md font-medium text-on-surface-variant">最早规则核实</th>
                     <th scope="col" className="px-gutter-md py-gutter-sm text-right text-label-md font-medium text-on-surface-variant">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {offers.map((o) => {
-                    const verified = o.pricing_rules.map((r) => r.verified_at).sort()[0];
+                    // 行内展示该报价各规则中「最早」的核实时间（最保守口径），完整范围放在 title 里；
+                    // 与头部「报价核实时间」的范围口径明确区分，避免两个同名日期含义不同
+                    const verifiedAll = o.pricing_rules.map((r) => r.verified_at).sort();
+                    const verified = verifiedAll[0];
+                    const verifiedTitle = verifiedAll.length > 1 && verifiedAll[0] !== verifiedAll.at(-1) ? `各规则核实时间 ${fmtDate(verifiedAll[0])} 至 ${fmtDate(verifiedAll.at(-1)!)}` : `核实于 ${fmtDate(verified!)}`;
                     return (
                       <tr key={o.id} className="transition-colors duration-100 hover:bg-surface-low">
                         <td className="px-gutter-md py-gutter-md align-middle">
@@ -297,7 +304,7 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
                             </td>
                           );
                         })}
-                        <td className="num px-gutter-md py-gutter-md font-mono text-mono-sm tabular-nums text-on-surface-variant">{verified ? fmtDate(verified) : NA}</td>
+                        <td className="num px-gutter-md py-gutter-md font-mono text-mono-sm tabular-nums text-on-surface-variant" title={verified ? verifiedTitle : undefined}>{verified ? fmtDate(verified) : NA}</td>
                         <td className="px-gutter-md py-gutter-md text-right">
                           <Link href={`/compare/?model=${encodeURIComponent(o.model.display_name)}`} className="btn btn-secondary">
                             加入比价
@@ -311,6 +318,25 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+          {/* 已下架 / 长期未核实的报价不在上表，但纠错入口与历史变更仍可能指向它们：单独列出并标注状态 */}
+          {retiredOffers.length > 0 && (
+            <div className="border-t border-line p-gutter-md">
+              <h3 className="mb-gutter-xs text-label-md font-medium text-on-surface-variant">已下架或长期未核实的报价（{retiredOffers.length}）</h3>
+              <ul className="flex flex-col gap-gutter-xs text-body-sm">
+                {retiredOffers.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center gap-gutter-sm">
+                    <Link href={`/models/${encodeURIComponent(o.model.canonical_id)}/`} className="font-medium text-ink hover:text-primary hover:underline">
+                      {o.model.display_name}
+                    </Link>
+                    <span className="badge badge-neutral">{o.status === 'deprecated' ? '已下架' : '长期未核实'}</span>
+                    <OfferLink slug={o.slug} className="text-label-md">
+                      查看历史报价
+                    </OfferLink>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </section>
@@ -375,6 +401,11 @@ export function ProviderPage({ initialSlug }: { initialSlug?: string }) {
                       <span className="text-label-md">{STATUS_LABEL[c.review_status]}</span>
                     </div>
                   ))}
+              {changes.length > 10 && (
+                <Link href="/changes/" className="mt-gutter-xs inline-block text-label-md text-primary hover:underline">
+                  仅展示最近 10 条，另有 {changes.length - 10} 条
+                </Link>
+              )}
             </div>
           </div>
         </section>

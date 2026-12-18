@@ -102,7 +102,12 @@ export interface FactChange {
 export interface SourceResult {
   source: string;
   status: 'ok' | 'stale';
+  /** 从页面提取出的事实条数（解析后、匹配前） */
   factCount: number;
+  /** 匹配到本站报价的事实条数（去重后） */
+  matched: number;
+  /** 实际写入报价的事实条数（不含被人工锁定跳过的） */
+  updated: number;
   changes: FactChange[];
   /** 命中已人工锁定（pricing_rules.locked = 1）规则而被跳过的事实数 */
   locked: number;
@@ -126,43 +131,48 @@ export const defaultFetcher: Fetcher = async (url) => {
   return { status: res.status, text: await res.text() };
 };
 
-const robotsCache = new Map<string, { allowed: boolean; at: number }>();
+type RobotsRule = { allow: boolean; prefix: string };
+/** 按 origin 缓存解析后的规则（1 小时），每次请求再按具体路径求值；同一站点不同路径可以有不同的允许结果。 */
+const robotsCache = new Map<string, { rules: RobotsRule[] | null; at: number }>();
 
-/** 极简 robots.txt 解析：仅看 User-agent:* 组的 Disallow/Allow 前缀规则（结果缓存 1 小时）。 */
+/** 极简 robots.txt 解析：仅看 User-agent:* 组的 Disallow/Allow 前缀规则（规则缓存 1 小时，按请求路径匹配）。 */
 export async function isAllowedByRobots(url: string): Promise<boolean> {
   const u = new URL(url);
   const key = `${u.protocol}//${u.host}`;
-  const hit = robotsCache.get(key);
-  if (hit && Date.now() - hit.at < 3600_000) return hit.allowed;
-  let allowed = true;
-  try {
-    const res = await fetch(`${key}/robots.txt`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(10_000) });
-    if (res.status === 200) {
-      const lines = (await res.text()).split(/\r?\n/).map((l) => l.replace(/#.*$/, '').trim());
-      let inStar = false;
-      const rules: { allow: boolean; prefix: string }[] = [];
-      for (const line of lines) {
-        const m = /^(user-agent|disallow|allow)\s*:\s*(.*)$/i.exec(line);
-        if (!m) continue;
-        if (/^user-agent$/i.test(m[1])) {
-          if (rules.length) break; // 下一个组开始
-          inStar = m[2] === '*';
-        } else if (inStar) {
-          rules.push({ allow: /^allow$/i.test(m[1]), prefix: m[2] });
+  let hit = robotsCache.get(key);
+  if (!hit || Date.now() - hit.at >= 3600_000) {
+    let rules: RobotsRule[] | null = null;
+    try {
+      const res = await fetch(`${key}/robots.txt`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(10_000) });
+      if (res.status === 200) {
+        const lines = (await res.text()).split(/\r?\n/).map((l) => l.replace(/#.*$/, '').trim());
+        let inStar = false;
+        const parsed: RobotsRule[] = [];
+        for (const line of lines) {
+          const m = /^(user-agent|disallow|allow)\s*:\s*(.*)$/i.exec(line);
+          if (!m) continue;
+          if (/^user-agent$/i.test(m[1])) {
+            if (parsed.length) break; // 下一个组开始
+            inStar = m[2] === '*';
+          } else if (inStar) {
+            parsed.push({ allow: /^allow$/i.test(m[1]), prefix: m[2] });
+          }
         }
+        rules = parsed;
       }
-      const path = u.pathname + u.search;
-      let best: { allow: boolean; len: number } | null = null;
-      for (const r of rules) {
-        if (path.startsWith(r.prefix) && (!best || r.prefix.length > best.len)) best = { allow: r.allow, len: r.prefix.length };
-      }
-      if (best) allowed = best.allow;
+    } catch {
+      // robots 拉取失败视为不限制
     }
-  } catch {
-    // robots 拉取失败视为不限制
+    hit = { rules, at: Date.now() };
+    robotsCache.set(key, hit);
   }
-  robotsCache.set(key, { allowed, at: Date.now() });
-  return allowed;
+  if (!hit.rules) return true;
+  const path = u.pathname + u.search;
+  let best: { allow: boolean; len: number } | null = null;
+  for (const r of hit.rules) {
+    if (path.startsWith(r.prefix) && (!best || r.prefix.length > best.len)) best = { allow: r.allow, len: r.prefix.length };
+  }
+  return best ? best.allow : true;
 }
 
 interface PlaywrightLike {
@@ -259,11 +269,12 @@ export function parseCellMicro(text: string, kind?: CellKind): number | null {
   if (!m) return null;
   if (kind === 'multiplier' || m.multiplier) return Math.round(m.num * 1_000_000);
   if (kind === 'percent' || m.percent) return Math.round(m.num * 1_000_000);
-  return Math.round(m.num * (m.unit === 'K' ? 1_000 : 1_000_000));
+  // 元/千 tokens → 元/百万 tokens 需 ×1000，再 ×1e6 得微单位：1 千 = 1e3 个 token，1 百万 / 1 千 = 1e3
+  return Math.round(m.num * (m.unit === 'K' ? 1_000_000_000 : 1_000_000));
 }
 
 /**
- * json 适配器用：把字符串还原成"元/百万 tokens"的裸数值（"8.5" → 8.5，"8.5元" → 8.5，"8元/千tokens" → 0.008），
+ * json 适配器用：把字符串还原成"元/百万 tokens"的裸数值（"8.5" → 8.5，"8.5元" → 8.5，"8元/千tokens" → 8000），
  * 单位换算交给 unit_scale。之前直接复用 parseCellMicro 会把字符串值再放大 1e6。
  */
 export function parsePlainNumber(text: string): number | null {
@@ -271,7 +282,7 @@ export function parsePlainNumber(text: string): number | null {
   if (isExplicitEmpty(text)) return null;
   if (/免费$/u.test(raw)) return 0;
   const m = matchCellNumber(raw);
-  return m ? m.num * (m.unit === 'K' ? 1e-3 : 1) : null;
+  return m ? m.num * (m.unit === 'K' ? 1_000 : 1) : null;
 }
 
 interface ParsedTable {
@@ -751,7 +762,7 @@ export function extractFacts(cfg: WorkerSourceConfig, text: string): Fact[] {
   }
   return facts;
 }
-const MICRO_FIELD_LIST: MicroField[] = ['input_price_micro', 'output_price_micro', 'cache_hit_input_micro', 'cache_write_micro', 'batch_input_micro', 'batch_output_micro', 'peak_multiplier_micro', 'offpeak_multiplier_micro'];
+const MICRO_FIELD_LIST: MicroField[] = ['input_price_micro', 'output_price_micro', 'cache_hit_input_micro', 'cache_write_micro', 'batch_input_micro', 'batch_output_micro', 'peak_multiplier_micro', 'offpeak_multiplier_micro', 'offpeak_input_micro', 'offpeak_output_micro', 'offpeak_cache_hit_micro'];
 
 /* ---------- 入库 ---------- */
 
@@ -822,7 +833,7 @@ type RuleValueRow = { offer_id: number; seed_key: string; v: number | null; lock
 
 export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: WorkerDeps = {}): Promise<SourceResult> {
   const now = deps.now ?? nowUtc;
-  const result: SourceResult = { source: cfg.source, status: 'stale', factCount: 0, changes: [], locked: 0 };
+  const result: SourceResult = { source: cfg.source, status: 'stale', factCount: 0, matched: 0, updated: 0, changes: [], locked: 0 };
   const src = db.prepare<[string], { id: number; url: string; min_facts: number; shrink_tolerance: number; last_fact_count: number | null }>(`SELECT id, url, min_facts, shrink_tolerance, last_fact_count FROM source_references WHERE seed_key = ?`).get(cfg.source);
   const fail = (err: unknown): SourceResult => {
     const msg = (err instanceof Error ? err.message : String(err)).slice(0, 500);
@@ -847,6 +858,9 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
       throw new Error(`事实数骤降：${facts.length} < ${Math.floor(src.last_fact_count * src.shrink_tolerance)}（上次 ${src.last_fact_count} × ${src.shrink_tolerance}）`);
     }
     const { resolved, unresolved } = resolveFacts(db, cfg, facts);
+    result.matched = resolved.length;
+    // 提取到了事实却一条都对不上本站报价（报价下架、模型 ID 改名）：页面可能已经改版，不能当作"成功抓取"刷新核实时间
+    if (!resolved.length) throw new Error(`提取到 ${facts.length} 条事实，但没有一条匹配本站报价（报价已下架或模型 ID 变更），本次不写入`);
     if ((cfg.adapter === 'qianfan_pricing' || cfg.adapter === 'tencent_pricing') && resolved.length < src.min_facts) throw new Error(`${cfg.source} 匹配报价数 ${resolved.length} 低于 minFacts ${src.min_facts}，本次不写入`);
     if (unresolved) console.warn(`[${cfg.source}] ${unresolved} 条事实未匹配到 offer`);
 
@@ -888,6 +902,7 @@ export async function processSource(db: DB, cfg: WorkerSourceConfig, deps: Worke
           result.locked++;
           continue;
         }
+        result.updated++;
         const snap = snapshot.get(f.ruleId, f.field);
         const old = snap ? (snap.value == null ? null : Number(snap.value)) : rule ? rule.v : null;
         if (old !== f.valueMicro) {

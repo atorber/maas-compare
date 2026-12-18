@@ -24,7 +24,6 @@ export function ChangesPage() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [note, setNote] = useState('');
   const [email, setEmail] = useState('');
-  const [result, setResult] = useState<{ json: string; issueUrl: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   // 从详情页带入 ?offer=&field=
@@ -58,25 +57,29 @@ export function ChangesPage() {
     return r ? r[field as keyof (typeof r)] : null;
   }, [offer, field]);
 
-  const buildResult = () => {
-    if (!offer) return;
+  // 纠错记录由表单当前值直接推导（而不是点击时快照存入 state）：
+    // 任何输入改动后，旧的生成结果立即失效，不会残留一份与表单不一致的 JSON / Issue 链接。
+  const result = useMemo(() => {
+    if (!offer) return null;
     const isMicro = field.endsWith('_micro');
     const v = suggested.trim();
+    // 金额 / 倍率类字段填了非数字时不生成，避免把 NaN 写进纠错记录
+    if (isMicro && v && !Number.isFinite(Number(v))) return null;
     let suggestedValue: string | number | null = v || null;
     if (isMicro && v) {
-      const yuan = Number(v);
-      if (!Number.isFinite(yuan)) {
-        alert('请填写数字（元 / 百万 tokens 或倍率）');
-        return;
-      }
-      suggestedValue = Math.round(yuan * 1e6); // 元 → 微单位；倍率 / SLA 同样 ×1e6
+      suggestedValue = Math.round(Number(v) * 1e6); // 元 → 微单位；倍率 / SLA 同样 ×1e6
     }
-    const obj = { offer: offer.seed_key, field_name: field, suggested_value: suggestedValue, source_url: sourceUrl.trim() || null, note: note.trim() || null, contact_email: email.trim() || null, status: 'pending' };
+    // 公开载荷只包含核对所需的事实，不含联系邮箱：Issue 正文与 URL 任何人可见，
+    // 邮箱一旦写入就会随链接公开（审查 F06）。需要私下联系的维护者可在合入时另行获取。
+    const obj = { offer: offer.seed_key, field_name: field, suggested_value: suggestedValue, source_url: sourceUrl.trim() || null, note: note.trim() || null, status: 'pending' };
     const json = JSON.stringify(obj, null, 2);
     const title = encodeURIComponent(`[纠错] ${offer.provider.name} ${offer.model.display_name} · ${fieldLabel(field)}`);
     const body = encodeURIComponent(`请将以下内容加入 data/corrections.json 并运行 \`npm run pipeline\` 核对：\n\n\`\`\`json\n${json}\n\`\`\``);
-    setResult({ json, issueUrl: REPO ? `https://github.com/${REPO}/issues/new?title=${title}&body=${body}` : '' });
-  };
+    return { json, issueUrl: REPO ? `https://github.com/${REPO}/issues/new?title=${title}&body=${body}` : '' };
+  }, [offer, field, suggested, sourceUrl, note]);
+
+  // 邮箱只在本地保留给维护者核对用，绝不进入 JSON / Issue 链接；提示文案也改为说明这一点
+  const emailValid = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   const copy = async () => {
     if (!result) return;
@@ -281,7 +284,12 @@ export function ChangesPage() {
             </div>
             <label className="flex flex-col gap-gutter-xs">
               <span className="text-label-md">建议值{field.endsWith('_micro') ? '（元 / 百万 tokens 或倍率，自动换算微单位）' : ''}</span>
-              <input className="field num w-full font-mono" value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={field.endsWith('_micro') ? '如 8 或 0.3' : '文本'} />
+              <input className="field num w-full font-mono" value={suggested} onChange={(e) => setSuggested(e.target.value)} placeholder={field.endsWith('_micro') ? '如 8 或 0.3' : '文本'} aria-invalid={field.endsWith('_micro') && !!suggested.trim() && !Number.isFinite(Number(suggested.trim()))} aria-describedby="correction-value-hint" />
+              {field.endsWith('_micro') && (
+                <span id="correction-value-hint" className="text-label-md text-on-surface-variant">
+                  {suggested.trim() && !Number.isFinite(Number(suggested.trim())) ? <span className="text-error">请填写数字（元 / 百万 tokens 或倍率）</span> : '填入后下方实时生成纠错记录'}
+                </span>
+              )}
             </label>
             <label className="flex flex-col gap-gutter-xs">
               <span className="text-label-md">依据链接</span>
@@ -293,22 +301,23 @@ export function ChangesPage() {
             </label>
             <label className="flex flex-col gap-gutter-xs">
               <span className="text-label-md">联系邮箱</span>
-              <input className="field w-full font-mono" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="选填，仅用于核对" />
+              <input className="field w-full font-mono" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="选填，不会提交" aria-describedby="correction-email-hint" />
+              <span id="correction-email-hint" className="text-label-md text-on-surface-variant">
+                {email.trim() && !emailValid ? <span className="text-error">邮箱格式不正确</span> : '仅在本机填写，不会写入纠错记录或 GitHub Issue'}
+              </span>
             </label>
             <div className="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
-              <button type="button" className="btn btn-primary w-full lg:w-auto" onClick={buildResult} disabled={!offer}>
-                生成纠错记录
-              </button>
               {result?.issueUrl && (
                 <a href={result.issueUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary w-full lg:w-auto">
                   提交 GitHub Issue
                   <IconNorthEast className="text-body-md" />
                 </a>
               )}
+              {!offer && <span className="text-label-md text-on-surface-variant">选择报价后生成纠错记录</span>}
             </div>
             {result && (
               <div className="relative rounded border border-line bg-surface-low p-gutter-md font-mono text-mono-sm">
-                <button type="button" className="absolute right-gutter-sm top-gutter-xs text-label-md text-primary hover:underline" onClick={copy}>
+                <button type="button" className="absolute right-gutter-sm top-gutter-xs text-label-md text-primary hover:underline" onClick={copy} aria-label="复制纠错记录 JSON">
                   {copied ? '已复制' : '复制'}
                 </button>
                 <pre className="overflow-auto whitespace-pre">{result.json}</pre>

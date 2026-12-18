@@ -5,7 +5,8 @@ import { RANKING, RANKING_MODEL_IDS } from '@/lib/model-ranking';
 
 export const metadata: Metadata = {
   title: '模型排行 - 词元社',
-  description: '查看词元所公开快照中的模型调用次数、Token 用量、榜单样本份额和环比。',
+  description: '查看词元社公开快照中的模型调用次数、Token 用量、榜单样本份额和环比。',
+  alternates: { canonical: '/model-ranking/' },
 };
 
 export default function ModelRankingPage() {

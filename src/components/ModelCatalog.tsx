@@ -13,7 +13,7 @@ export type CatalogModel = ModelIndexItem & {
   providerNames: string[];
   /** 全部报价的数量（含已下线、过期）；为 0 表示本站尚未收录该模型的任何报价 */
   offerTotal: number;
-  activeOffers: { providerId: number; direct: boolean; invoice: boolean; inputMicro: number | null }[];
+  activeOffers: { providerId: number; direct: boolean; invoice: boolean; inputMicro: number | null; /** 最低价是否来自峰谷报价的标准价（而非按量 / 阶梯价） */ isPeakBase: boolean }[];
 };
 
 const TYPE_OPTIONS = [['all', '全部类型'], ['text', '纯文本'], ['vision', '支持图像']] as const;
@@ -66,8 +66,9 @@ export function ModelCatalog({ models }: { models: CatalogModel[] }) {
     if (context > 0 && (model.context_window ?? 0) < context) return [];
     const offers = model.activeOffers.filter((offer) => (!direct || offer.direct) && (!invoice || offer.invoice));
     if ((direct || invoice) && !offers.length) return [];
-    const prices = offers.flatMap((offer) => offer.inputMicro == null ? [] : [offer.inputMicro]);
-    return [{ model, providerCount: new Set(offers.map((offer) => offer.providerId)).size, offerCount: offers.length, minInput: prices.length ? Math.min(...prices) : null }];
+    const priced = offers.filter((offer) => offer.inputMicro != null).sort((a, b) => a.inputMicro! - b.inputMicro!);
+    const best = priced[0];
+    return [{ model, providerCount: new Set(offers.map((offer) => offer.providerId)).size, offerCount: offers.length, minInput: best?.inputMicro ?? null, minIsPeakBase: best?.isPeakBase ?? false }];
   }).sort((a, b) => {
     const delta = sort === 'price' ? (a.minInput ?? Infinity) - (b.minInput ?? Infinity)
       : sort === 'context' ? (b.model.context_window ?? -1) - (a.model.context_window ?? -1)
@@ -91,7 +92,8 @@ export function ModelCatalog({ models }: { models: CatalogModel[] }) {
         </button>
       </header>
       <p id="catalog-data" hidden={!showInfo} className="rounded border border-line bg-surface-lowest p-gutter-md text-body-sm text-on-surface-variant">
-        最低输入价取符合条件的在售报价中，已收录的按量或阶梯输入单价最低档；不含缓存、Batch、峰谷或订阅优惠。
+        最低输入价取符合条件的在售报价中，已收录的按量、阶梯输入单价最低档，或峰谷报价的标准输入价（高峰时段价，闲时按供应商倍率另行折扣，未计入）；不含缓存、Batch 或订阅优惠。
+        标注「峰谷标准价」的模型，其最低价来自只有峰谷计费的报价，实际闲时成本可能更低，进入详情可查看倍率。
         开启接入与合规筛选后，卡片价格和家数仅统计同时满足所选条件的报价。价格按每百万 tokens 展示，以供应商原文为准。
         本站尚未收录任何报价的模型默认不显示，可勾选「显示无报价模型」查看。
       </p>
@@ -146,7 +148,7 @@ export function ModelCatalog({ models }: { models: CatalogModel[] }) {
           </div>
           {visible.length ? (
             <ul className={layout === 'grid' ? 'grid grid-cols-1 gap-gutter-md sm:grid-cols-2 xl:grid-cols-3' : 'grid gap-gutter-sm'}>
-              {visible.map(({ model, providerCount, offerCount, minInput }) => (
+              {visible.map(({ model, providerCount, offerCount, minInput, minIsPeakBase }) => (
                 <li key={model.canonical_id}>
                   <Link href={`/models/${encodeURIComponent(model.canonical_id)}/`}
                     className={`group flex h-full flex-col gap-gutter-md rounded border border-line bg-surface-lowest p-gutter-md transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-primary ${layout === 'list' ? 'md:grid md:grid-cols-[minmax(0,1fr)_10rem_10rem] md:items-center' : ''}`}>
@@ -165,7 +167,7 @@ export function ModelCatalog({ models }: { models: CatalogModel[] }) {
                       </div>
                     </div>
                     <div className={layout === 'grid' ? 'mt-auto' : ''}>
-                      <p className="text-label-md text-on-surface-variant">最低输入价</p>
+                      <p className="text-label-md text-on-surface-variant">最低输入价{minIsPeakBase && <span className="ml-gutter-xs rounded bg-surface-container px-gutter-xs text-primary">峰谷标准价</span>}</p>
                       <p className="font-mono text-title-md text-ink tabular-nums"><CnyPrice micro={minInput} digits={6} />{minInput != null && <span className="font-body text-label-md text-on-surface-variant"> / 百万 tokens</span>}</p>
                     </div>
                     <div className={`flex items-center justify-between gap-gutter-sm text-label-md ${layout === 'grid' ? 'border-t border-line pt-gutter-sm' : 'border-t border-line pt-gutter-sm md:flex-col md:items-end md:border-t-0 md:pt-0'}`}>

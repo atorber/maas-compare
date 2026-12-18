@@ -3,9 +3,16 @@ import './globals.css';
 import { Nav } from '@/components/Nav';
 import { CurrencyProvider } from '@/components/currency';
 
+// 站点公开地址：仅用于拼 canonical 等 <head> 内的绝对链接（构建期读取，静态导出后不再变化）。
+// 部署在 GitHub Pages 项目页时为 https://<user>.github.io/<repo>，用户页或自定义域名需显式配置。
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/+$/, '');
+
 export const metadata: Metadata = {
   title: '词元社 · 国内 MaaS / Token 供应商比价',
   description: '只读的国内 MaaS 与模型 API 供应商价格、服务属性对比与变更追踪。非官方，价格以供应商官方页面为准。',
+  // 未配置 NEXT_PUBLIC_SITE_URL 时不设 metadataBase：Next 会把相对 canonical 原样输出（/compare/），
+  // 比默认落到 http://localhost:3000 的绝对地址更安全——错误的绝对地址会让搜索引擎把规范链接指向本地主机。
+  ...(SITE_URL ? { metadataBase: new URL(SITE_URL) } : {}),
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

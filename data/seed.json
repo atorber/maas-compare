@@ -2141,6 +2141,8 @@
       "output_price_micro": 8000000,
       "cache_hit_input_micro": 40000,
       "peak_multiplier_micro": 1000000,
+      "offpeak_output_micro": 4000000,
+      "offpeak_cache_hit_micro": 20000,
       "free_quota_desc": "高峰 08:00–22:00；空闲输入单价未核实，不能对所有字段使用统一折扣。空闲输出 4 元、缓存命中输入 0.02 元/百万 tokens。"
     },
     {
@@ -2156,6 +2158,8 @@
       "output_price_micro": 8000000,
       "cache_hit_input_micro": 40000,
       "peak_multiplier_micro": 1000000,
+      "offpeak_output_micro": 4000000,
+      "offpeak_cache_hit_micro": 20000,
       "free_quota_desc": "高峰 08:00–22:00；空闲输入单价未核实，不能对所有字段使用统一折扣。空闲输出 4 元、缓存命中输入 0.02 元/百万 tokens。"
     },
     {
@@ -2171,6 +2175,7 @@
       "output_price_micro": 27000000,
       "cache_hit_input_micro": 300000,
       "peak_multiplier_micro": 1000000,
+      "offpeak_output_micro": 13500000,
       "free_quota_desc": "高峰 08:00–22:00；空闲输入单价未核实，不能对所有字段使用统一折扣。缓存报价标注限时，本次不录。空闲输出 13.5 元/百万 tokens。"
     },
     {

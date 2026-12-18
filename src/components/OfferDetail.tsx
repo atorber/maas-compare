@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Offer, PricingRule } from '@/lib/data';
-import { FIELD_LABELS, fmtDate, fmtDateTime, fmtFieldValue, fmtMult, fmtPercent, fmtInt, MODE_LABELS, PRICE_FIELDS, MICRO, NA } from '@/lib/format';
+import { FIELD_LABELS, fmtDate, fmtDateTime, fmtFieldValue, fmtMult, fmtPercent, fmtInt, MODE_LABELS, OFFPEAK_PRICE_FIELDS, PRICE_FIELDS, MICRO, NA } from '@/lib/format';
 import { effectivePrices, DEFAULT_SCENARIO } from '@/lib/pricing';
 import { Card, NullText, OfferLink, OrgTypeTag, ProviderLink, RelayWarning, SectionTitle, SourceLink, VerifiedBadge } from './ui';
 import { CnyPrice, PriceValue } from './Money';
@@ -259,10 +259,22 @@ function RuleCard({ rule }: { rule: PricingRule }) {
         ))}
         {rule.billing_mode === 'peak_offpeak' && (
           <>
-            <dt className="text-muted">高峰倍率</dt>
-            <dd className="num text-right font-mono text-mono-sm">{fmtMult(rule.peak_multiplier_micro)}</dd>
-            <dt className="text-muted">闲时倍率</dt>
-            <dd className="num text-right font-mono text-mono-sm">{fmtMult(rule.offpeak_multiplier_micro)}</dd>
+            {(rule.peak_multiplier_micro != null || rule.offpeak_multiplier_micro != null) && (
+              <>
+                <dt className="text-muted">高峰倍率</dt>
+                <dd className="num text-right font-mono text-mono-sm">{fmtMult(rule.peak_multiplier_micro)}</dd>
+                <dt className="text-muted">闲时倍率</dt>
+                <dd className="num text-right font-mono text-mono-sm">{fmtMult(rule.offpeak_multiplier_micro)}</dd>
+              </>
+            )}
+            {OFFPEAK_PRICE_FIELDS.map((f) => (
+              <div key={f} className="contents">
+                <dt className="text-muted">{FIELD_LABELS[f]}</dt>
+                <dd className="num text-right font-mono text-mono-sm">
+                  {rule[f] == null ? <NullText /> : <PriceValue micro={rule[f]} rule={rule} digits={4} />} <span className="font-sans text-label-md text-muted">/ 百万</span>
+                </dd>
+              </div>
+            ))}
           </>
         )}
       </dl>

@@ -22,7 +22,10 @@ export type MicroField =
   | 'batch_input_micro'
   | 'batch_output_micro'
   | 'peak_multiplier_micro'
-  | 'offpeak_multiplier_micro';
+  | 'offpeak_multiplier_micro'
+  | 'offpeak_input_micro'
+  | 'offpeak_output_micro'
+  | 'offpeak_cache_hit_micro';
 
 export const MICRO_FIELDS: MicroField[] = [
   'input_price_micro',
@@ -33,6 +36,9 @@ export const MICRO_FIELDS: MicroField[] = [
   'batch_output_micro',
   'peak_multiplier_micro',
   'offpeak_multiplier_micro',
+  'offpeak_input_micro',
+  'offpeak_output_micro',
+  'offpeak_cache_hit_micro',
 ];
 
 export interface SourceRef {
@@ -60,6 +66,10 @@ export interface PricingRule {
   batch_output_micro: number | null;
   peak_multiplier_micro: number | null;
   offpeak_multiplier_micro: number | null;
+  /** 只核到闲时某一维度的显式闲时价（D07）；没填的维度按「高峰价 × 闲时倍率」或记缺口 */
+  offpeak_input_micro: number | null;
+  offpeak_output_micro: number | null;
+  offpeak_cache_hit_micro: number | null;
   free_quota_desc: string | null;
   currency: Currency;
   fx_rate_micro: number;

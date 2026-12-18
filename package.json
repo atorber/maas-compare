@@ -21,10 +21,16 @@
     "collect": "tsx scripts/collect.ts",
     "retire": "tsx scripts/retire-provider.ts",
     "test:worker": "tsx scripts/test-worker.ts",
+    "test:migrations": "tsx scripts/test-migrations.ts",
+    "test:seed": "tsx scripts/test-seed.ts",
+    "test:pricing": "tsx scripts/test-pricing.ts",
+    "test": "npm run test:worker && npm run test:migrations && npm run test:seed && npm run test:pricing",
     "dev": "npm run pipeline && next dev",
     "build": "npm run pipeline && next build",
+    "build:web": "npm run prepare:data && next build",
+    "prepare:data": "tsx scripts/ensure-data.ts",
     "preview": "npx serve@latest out",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "npm run prepare:data && tsc --noEmit"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

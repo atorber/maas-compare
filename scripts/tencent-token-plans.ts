@@ -1,12 +1,15 @@
-import { readJson, writeJsonStable, SEED_PATH } from '../src/db/export';
 import type { SeedFile } from '../src/db/seed';
 import { defaultFetcher, isAllowedByRobots, buildGrid, stripTags } from '../src/db/worker';
-import { upsertTokenPlanSeries, type UpsertSeries } from './token-plan-seed';
+import { applyPlanSeries, type PlanCollectResult, type UpsertSeries } from './token-plan-seed';
 
 const PROVIDER_ORG = 'org:tencent';
 const PERSONAL_SOURCE = 'src:tencent-personal-plans';
 const PRO_SOURCE = 'src:tencent-enterprise-pro-plans';
 const LITE_SOURCE = 'src:tencent-enterprise-lite-plans';
+/** 套餐页面没有独立的 Worker 配置：对应的按量报价来源启用时才采集 */
+export const TENCENT_PLAN_TRIGGER = 'src:tencent-pricing';
+/** 本采集器负责的来源，采集入口据此判断整轮失败时把哪些来源记为 stale */
+export const TENCENT_PLAN_SOURCES = [PERSONAL_SOURCE, PRO_SOURCE, LITE_SOURCE] as const;
 
 function assertH1(page: string, title: string) {
   const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(page);
@@ -115,11 +118,11 @@ export function parseTencentEnterpriseLite(page: string) {
 
 /**
  * 抓腾讯云个人版 / 企业版专业套餐 / 企业版轻享套餐三个页面，解析出的档位 upsert 进
- * data/seed.json 的 token_plans（REVIEW：Token Plan 不再落独立快照文件），
- * 失败的分节保留 seed.json 里的现有档位。
+ * seed.token_plans（REVIEW：Token Plan 不再落独立快照文件），失败的分节保留种子里现有的档位。
+ * 只修改传入的种子对象，不落盘：data/*.json 由采集入口在所有来源跑完后一次性发布。
+ * 返回逐源结果（成功 = 该来源本轮解析出的档位数），供采集入口写回采集状态。
  */
-export async function collectTencentTokenPlans() {
-  const seed = readJson<SeedFile>(SEED_PATH);
+export async function collectTencentTokenPlans(seed: SeedFile): Promise<PlanCollectResult[]> {
   const personalUrl = seed.sources.find((s) => s._key === PERSONAL_SOURCE)?.url;
   const proUrl = seed.sources.find((s) => s._key === PRO_SOURCE)?.url;
   const liteUrl = seed.sources.find((s) => s._key === LITE_SOURCE)?.url;
@@ -142,37 +145,27 @@ export async function collectTencentTokenPlans() {
   ]);
 
   const specs: UpsertSeries[] = [];
+  const results: PlanCollectResult[] = [];
   if (personal.status === 'fulfilled') {
-    console.log(`✓ 腾讯 Token Plan 个人版：通用 ${personal.value.general_plans.length} + Hy ${personal.value.hy_plans.length} 档`);
+    results.push({ source: PERSONAL_SOURCE, status: 'ok', factCount: personal.value.general_plans.length + personal.value.hy_plans.length, lastError: null, verifiedAt: null });
     specs.push(
       { provider_org: PROVIDER_ORG, audience: 'personal', series: '个人版 · 通用 Token Plan', source: PERSONAL_SOURCE, keyPrefix: 'plan:tencent-general-', rows: personal.value.general_plans },
       { provider_org: PROVIDER_ORG, audience: 'personal', series: '个人版 · Hy Token Plan', source: PERSONAL_SOURCE, keyPrefix: 'plan:tencent-hy-', rows: personal.value.hy_plans },
     );
   } else {
-    console.warn(`✗ 腾讯 Token Plan 个人版：${personal.reason instanceof Error ? personal.reason.message : personal.reason}，保留 seed.json 现有档位`);
+    results.push({ source: PERSONAL_SOURCE, status: 'stale', factCount: 0, lastError: personal.reason instanceof Error ? personal.reason.message : String(personal.reason), verifiedAt: null });
   }
   if (enterprisePro.status === 'fulfilled') {
-    console.log(`✓ 腾讯 Token Plan 企业版专业套餐：${enterprisePro.value.plans.length} 档`);
+    results.push({ source: PRO_SOURCE, status: 'ok', factCount: enterprisePro.value.plans.length, lastError: null, verifiedAt: null });
     specs.push({ provider_org: PROVIDER_ORG, audience: 'enterprise', series: '企业版 · 专业套餐（积分池）', source: PRO_SOURCE, keyPrefix: 'plan:tencent-enterprise-pro-', rows: enterprisePro.value.plans });
   } else {
-    console.warn(`✗ 腾讯 Token Plan 企业版专业套餐：${enterprisePro.reason instanceof Error ? enterprisePro.reason.message : enterprisePro.reason}，保留 seed.json 现有档位`);
+    results.push({ source: PRO_SOURCE, status: 'stale', factCount: 0, lastError: enterprisePro.reason instanceof Error ? enterprisePro.reason.message : String(enterprisePro.reason), verifiedAt: null });
   }
   if (enterpriseLite.status === 'fulfilled') {
-    console.log(`✓ 腾讯 Token Plan 企业版轻享套餐：${enterpriseLite.value.plans.length} 档`);
+    results.push({ source: LITE_SOURCE, status: 'ok', factCount: enterpriseLite.value.plans.length, lastError: null, verifiedAt: null });
     specs.push({ provider_org: PROVIDER_ORG, audience: 'enterprise', series: '企业版 · 轻享套餐（Token 池 · Auto）', source: LITE_SOURCE, keyPrefix: 'plan:tencent-enterprise-lite-', rows: enterpriseLite.value.plans });
   } else {
-    console.warn(`✗ 腾讯 Token Plan 企业版轻享套餐：${enterpriseLite.reason instanceof Error ? enterpriseLite.reason.message : enterpriseLite.reason}，保留 seed.json 现有档位`);
+    results.push({ source: LITE_SOURCE, status: 'stale', factCount: 0, lastError: enterpriseLite.reason instanceof Error ? enterpriseLite.reason.message : String(enterpriseLite.reason), verifiedAt: null });
   }
-
-  if (specs.length === 0) return false;
-  const verifiedAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const stats = upsertTokenPlanSeries(seed, specs, verifiedAt);
-  for (const spec of specs) {
-    const source = seed.sources.find((s) => s._key === spec.source);
-    if (source) source.captured_at = verifiedAt;
-  }
-  writeJsonStable(SEED_PATH, seed);
-  console.log(`↻ seed.json token_plans（腾讯）：新增 ${stats.added}、更新 ${stats.updated}、移除 ${stats.removed}`);
-  return true;
+  return applyPlanSeries(seed, specs, results, '腾讯');
 }
-

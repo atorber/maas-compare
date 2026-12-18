@@ -11,7 +11,13 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const p = getProvider(slug);
-  return { title: p ? `${p.org.name} - 词元社` : '供应商 - 词元社' };
+  // 供应商详情页缺少 description：补上在售报价数与计费方式
+  if (!p) return { title: '供应商 - 词元社' };
+  return {
+    title: `${p.org.name} - 词元社`,
+    description: `${p.org.name}（${p.billingModes.length} 种计费方式，${p.offers.length} 条在售报价）支持的模型、输入 / 输出价格、SLA、部署与开票条件，以及价格来源与变更记录。`,
+    alternates: { canonical: `/providers/${providerSlug(p.org)}/` },
+  };
 }
 
 export default async function ProviderSlugPage({ params }: { params: Promise<{ slug: string }> }) {

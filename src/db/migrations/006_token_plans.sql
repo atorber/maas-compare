@@ -47,6 +47,39 @@ CREATE TABLE token_plans (
 CREATE INDEX idx_token_plans_provider ON token_plans(provider_org_id);
 CREATE INDEX idx_token_plans_offer ON token_plans(offer_id);
 
+-- 删列之前先把旧的订阅报价搬进 token_plans，否则升级到本版本时这些套餐会随 plan_* 列一起静默丢失。
+-- 全新建库时 pricing_rules 为空，下面的语句不产生任何行。
+--   * billing_mode = 'subscription' 且有月费的规则 → 一个套餐档位（挂在原报价的供应商下）；
+--
+-- 名称含「企业」按企业版处理，其余按个人版；monthly_tokens / monthly_points 在旧结构里不存在，
+-- 保持 NULL（未核实），由月费满足「月费或月度额度至少一项有值」的导入校验。
+INSERT INTO token_plans (seed_key, provider_org_id, offer_id, audience, series, name,
+                         monthly_fee_micro, currency, fx_rate_micro, offpeak_multiplier_micro, offpeak_window,
+                         annual_discount_micro, stacked_discount_micro, overage_on_demand,
+                         source_id, verified_at, verified_by, created_at)
+SELECT COALESCE('plan:' || r.seed_key, 'plan:rule-' || r.id),
+       o.provider_org_id, r.offer_id,
+       CASE WHEN r.plan_name LIKE '%企业%' THEN 'enterprise' ELSE 'personal' END,
+       '订阅套餐', COALESCE(NULLIF(TRIM(r.plan_name), ''), '订阅套餐'),
+       r.plan_monthly_fee_micro, r.currency, r.fx_rate_micro, r.plan_offpeak_multiplier_micro, r.plan_offpeak_window,
+       r.plan_annual_discount_micro, r.plan_stacked_discount_micro, r.plan_overage_on_demand,
+       r.source_id, r.verified_at, r.verified_by, r.created_at
+FROM pricing_rules r
+JOIN offers o ON o.id = r.offer_id
+WHERE r.billing_mode = 'subscription' AND r.plan_monthly_fee_micro IS NOT NULL;
+
+-- 没有月费的订阅报价无法变成合法的套餐档位（Token Plan 要求月费或月度额度至少一项有值）。
+-- 与其静默丢弃，不如中止迁移并说明原因：先在 data/seed.json 里把它们改写成 token_plans 再升级。
+-- SQLite 只能在触发器里 RAISE，这里借一张临时表 + 临时触发器来中止事务。
+CREATE TEMP TABLE _006_unmigratable (id INTEGER);
+CREATE TEMP TRIGGER _006_abort BEFORE INSERT ON _006_unmigratable
+BEGIN
+  SELECT RAISE(ABORT, '006_token_plans：存在未填写月费（plan_monthly_fee_micro）的订阅报价，无法自动迁移为 Token Plan；请先把它们改写进 data/seed.json 的 token_plans 再升级');
+END;
+INSERT INTO _006_unmigratable SELECT r.id FROM pricing_rules r WHERE r.billing_mode = 'subscription' AND r.plan_monthly_fee_micro IS NULL;
+DROP TRIGGER _006_abort;
+DROP TABLE _006_unmigratable;
+
 ALTER TABLE pricing_rules DROP COLUMN plan_name;
 ALTER TABLE pricing_rules DROP COLUMN plan_monthly_fee_micro;
 ALTER TABLE pricing_rules DROP COLUMN plan_offpeak_multiplier_micro;
@@ -56,4 +89,3 @@ ALTER TABLE pricing_rules DROP COLUMN plan_stacked_discount_micro;
 ALTER TABLE pricing_rules DROP COLUMN plan_overage_on_demand;
 
 PRAGMA user_version = 6;
-

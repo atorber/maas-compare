@@ -39,7 +39,7 @@ export function runMigrations(db: DB, options: { backupDir?: string; migrationsD
   if (current > 0) {
     const backupDir = options.backupDir ?? path.resolve(process.cwd(), 'backups');
     fs.mkdirSync(backupDir, { recursive: true });
-    const target = path.join(backupDir, `pre-migrate-v${current}-${stamp()}.sqlite`);
+    const target = backupTarget(backupDir, current);
     db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
   }
 
@@ -58,6 +58,14 @@ export function runMigrations(db: DB, options: { backupDir?: string; migrationsD
     }
   }
   return pending;
+}
+
+/** 备份文件名精确到秒；同一秒内对同一版本的库再次迁移时追加序号，避免 VACUUM INTO 因目标已存在而失败。 */
+function backupTarget(backupDir: string, version: number): string {
+  const base = path.join(backupDir, `pre-migrate-v${version}-${stamp()}`);
+  let target = `${base}.sqlite`;
+  for (let n = 2; fs.existsSync(target); n++) target = `${base}.${n}.sqlite`;
+  return target;
 }
 
 function stamp(): string {

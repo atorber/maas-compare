@@ -36,8 +36,13 @@ jobs:
       - run: npm run pipeline
       - run: npm run typecheck
       - run: npm run test:worker
-      - name: Build (pipeline + static export)
-        run: npm run build
+      # 迁移、种子校验与定价引擎的回归测试都在临时库里跑，不依赖线上数据
+      - run: npm run test:migrations
+      - run: npm run test:seed
+      - run: npm run test:pricing
+      # 上面已经跑过 pipeline，这里只做前端构建，避免重复重建数据库与扫描 git 历史
+      - name: Build (static export)
+        run: npm run build:web
         env:
           # 项目站点位于 https://<user>.github.io/<repo>/，需带 basePath；若仓库命名为 <user>.github.io 请改为空字符串
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}

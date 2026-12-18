@@ -1,6 +1,6 @@
 name: Collect pricing
 
-# 定时采集：JSON → SQLite → Worker（抓取/提取/熔断/幂等写）→ 回写 JSON → 有变化则提交，并显式触发 deploy 工作流
+# 定时采集：data/*.json（唯一事实源）→ 重建 SQLite → 抓取 → 由数据库导出并一次性发布 → 有变化则提交，并显式触发 deploy 工作流
 # （GITHUB_TOKEN 推送的提交不会触发 push 事件，所以提交之后要用 gh workflow run 调起 deploy）
 on:
   schedule:
@@ -20,48 +20,53 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # 变更日志由 git 历史推导（对比 seed.json 相邻提交），需要完整历史
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Rebuild SQLite from JSON
-        run: npm run db:reset && npm run db:migrate && npm run db:import
-      - name: Run worker
+      # 采集入口每次都从 data/*.json 重建派生数据库（data/db.sqlite 不入库），无需提前建库。
+      # 报价与套餐两类来源的结果先入库再统一导出，seed.json / history / worker/state.json 同批发布；
+      # 全部来源失败时同样发布 stale 状态并以非零退出，供下面的提交步骤推上站点展示异常。
+      - name: Run collect
         id: collect
         run: npm run collect
       - name: Commit data changes
         id: commit
-        # 采集全部失败时 collect 以非零退出，但 state.json 已写成 stale —— 这正是需要提交、让站点显示异常的状态；
-        # 前面的安装/建库步骤失败时本步骤会被跳过（collect 未运行，data/ 不会有变化）。
+        # 采集失败（全部来源 stale）或进程中途崩溃时，state.json / seed.json 已落盘的结果仍需提交，让站点显示异常；
+        # 前面的安装等步骤失败时本步骤会被跳过（collect 未运行，data/ 不会有变化）。
         if: always() && steps.collect.conclusion != 'skipped'
+        env:
+          BRANCH: ${{ github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          BRANCH="${GITHUB_REF_NAME}"
-
-          # 先看远端有没有新提交。有的话，本次采集结果是基于旧 seed.json 算出来的，
+          # 先看远端有没有新提交。有的话，本次采集结果是基于旧 data/*.json 算出来的，
           # 直接 rebase 会冲突、强行覆盖又会丢掉别人在此期间的人工改动。
-          # 正确做法是回到最新远端，重新 import + collect，让采集结果基于最新数据。
+          # 正确做法是回到最新远端重新采集，让采集结果基于最新数据。
           git fetch origin
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
             echo "远端有新提交（$(git rev-parse --short HEAD) → $(git rev-parse --short "origin/$BRANCH")），基于最新数据重新采集"
             git reset --hard "origin/$BRANCH"
-            npm run db:reset && npm run db:migrate && npm run db:import
-            npm run collect
-          fi
-
-          if git diff --quiet -- data/seed.json data/history/change_events.json data/worker/state.json data/worker/sources.json; then
-            echo "No data changes"; exit 0;
+            # 重新采集全部失败时同样带着 stale 状态继续提交
+            npm run collect || echo "重新采集未成功，继续提交已发布的状态"
           fi
 
           git add data/seed.json data/history/change_events.json data/worker/state.json data/worker/sources.json
+          if git diff --cached --quiet; then
+            echo "没有数据变化，跳过提交"
+            exit 0
+          fi
+
           git commit -m "chore(data): 价格采集更新 $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push "origin" "HEAD:$BRANCH"
-          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          git push origin "HEAD:$BRANCH" && echo "pushed=true" >> "$GITHUB_OUTPUT"
       - name: Trigger deploy
-        if: steps.commit.outputs.pushed == 'true'
+        # 采集步骤失败但 stale 状态已提交时也要部署；仅在确有推送时触发
+        if: always() && steps.commit.conclusion != 'skipped' && steps.commit.outputs.pushed == 'true'
         run: gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
         env:
           GH_TOKEN: ${{ github.token }}

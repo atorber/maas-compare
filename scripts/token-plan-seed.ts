@@ -22,6 +22,24 @@ export interface UpsertStats {
   removed: number;
 }
 
+/** 一个套餐来源在一轮采集里的结果；采集入口把它写回 source_references，state.json 再由数据库导出。 */
+export interface PlanCollectResult {
+  /** seed.sources 的 _key */
+  source: string;
+  status: 'ok' | 'stale';
+  /** 本轮从该来源解析并写入的档位数；失败时为 0（数据库保留上次的 last_fact_count） */
+  factCount: number;
+  lastError: string | null;
+  /** 成功时写入 token_plans.verified_at 与 sources.captured_at 的时间（秒级 ISO）；失败为 null */
+  verifiedAt: string | null;
+}
+
+/** 整个采集器在抓取前就失败（如 seed.sources 缺 URL）时，把它负责的来源全部记为 stale。 */
+export function stalePlanResults(sources: readonly string[], error: unknown): PlanCollectResult[] {
+  const lastError = error instanceof Error ? error.message : String(error);
+  return sources.map((source) => ({ source, status: 'stale', factCount: 0, lastError, verifiedAt: null }));
+}
+
 const ORDER = [
   '_key',
   'provider_org',
@@ -131,3 +149,20 @@ export function upsertTokenPlanSeries(seed: SeedFile, specs: UpsertSeries[], ver
   return stats;
 }
 
+/**
+ * 把解析成功的系列写入种子，并把统一的核实时间回填到对应来源的结果上。
+ * 没有任何系列成功时不改动种子（失败的页面保留种子里现有的档位）。
+ */
+export function applyPlanSeries(seed: SeedFile, specs: UpsertSeries[], results: PlanCollectResult[], label: string): PlanCollectResult[] {
+  if (specs.length === 0) return results;
+  const verifiedAt = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const stats = upsertTokenPlanSeries(seed, specs, verifiedAt);
+  for (const spec of specs) {
+    const source = seed.sources.find((item) => item._key === spec.source);
+    if (source) source.captured_at = verifiedAt;
+    const result = results.find((item) => item.source === spec.source);
+    if (result) result.verifiedAt = verifiedAt;
+  }
+  console.log(`↻ seed.token_plans（${label}）：新增 ${stats.added}、更新 ${stats.updated}、移除 ${stats.removed}`);
+  return results;
+}

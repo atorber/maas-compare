@@ -5,7 +5,7 @@ import path from 'node:path';
 import { openDb, type DB } from '../src/db/index';
 import { runMigrations } from '../src/db/migrate';
 import { importSeed, type SeedFile } from '../src/db/seed';
-import { extractFacts, isExplicitEmpty, parseCellMicro, parsePlainNumber, parseTierRange, processSource, runWorker, type Fetcher, type WorkerSourceConfig } from '../src/db/worker';
+import { extractFacts, isAllowedByRobots, isExplicitEmpty, parseCellMicro, parsePlainNumber, parseTierRange, processSource, runWorker, type Fetcher, type WorkerSourceConfig } from '../src/db/worker';
 import { parseTencentEnterpriseLite, parseTencentEnterprisePro, parseTencentPersonal } from './tencent-token-plans';
 
 /**
@@ -131,6 +131,42 @@ assert.equal(r.status, 'ok');
 assert.equal((rule() as { input_price_micro: number }).input_price_micro, 8000000);
 console.log('✓ 模型名大小写不敏感匹配（GLM-5.4 → glm-5.4）');
 
+// 7c. 零匹配熔断：页面能提取出事实，但没有任何一条匹配本站报价（模型改名/报价下线）→ stale，不刷新报价核实时间与快照
+const verifiedAt = () => (db.prepare(`SELECT verified_at FROM pricing_rules WHERE seed_key = 'rule:test-glm54-ondemand'`).get() as { verified_at: string }).verified_at;
+const snapshotsBefore = db.prepare(`SELECT pricing_rule_id, field_name, value, observed_at FROM source_facts ORDER BY pricing_rule_id, field_name`).all();
+const verifiedBefore = verifiedAt();
+r = await processSource(db, cfg, deps(table('8', '2').replace('<td>glm-5.4</td>', '<td>unknown-model-x</td>')));
+assert.equal(r.status, 'stale');
+assert.equal(r.factCount, 3);
+assert.match(r.error!, /没有一条匹配本站报价/);
+assert.equal(verifiedAt(), verifiedBefore, '零匹配不应刷新报价的核实时间');
+assert.deepEqual(db.prepare(`SELECT pricing_rule_id, field_name, value, observed_at FROM source_facts ORDER BY pricing_rule_id, field_name`).all(), snapshotsBefore, '零匹配不应写快照');
+assert.equal((src() as { fetch_status: string }).fetch_status, 'stale');
+// 恢复：下一轮正常抓取后来源回到 ok
+r = await processSource(db, cfg, deps(table('8', '2')));
+assert.equal(r.status, 'ok');
+assert.equal((src() as { fetch_status: string }).fetch_status, 'ok');
+console.log('✓ 零匹配 → 熔断，不刷新报价核实时间与快照');
+
+// 7d. robots.txt 规则按路径求值：同一 origin 下 /private 被禁止、/pricing 允许（之前按域名缓存单一布尔值）
+{
+  const realFetch = globalThis.fetch;
+  const fetched: string[] = [];
+  globalThis.fetch = (async (input: string | URL) => {
+    fetched.push(String(input));
+    return new Response('User-agent: *\nDisallow: /private/\n\nUser-agent: bot\nDisallow: /\n', { status: 200 });
+  }) as typeof fetch;
+  try {
+    assert.equal(await isAllowedByRobots('https://robots.test/private/page'), false);
+    assert.equal(await isAllowedByRobots('https://robots.test/pricing/page'), true);
+    assert.equal(await isAllowedByRobots('https://robots.test/private/deep/page'), false);
+    assert.equal(await isAllowedByRobots('https://robots.test/public'), true, '不受 Disallow 前缀约束的路径应放行');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(fetched.filter((u) => u.endsWith('/robots.txt')).length, 1, '同一 origin 的 robots.txt 只应拉取一次');
+}
+
 // 8. 多源独立：一个失败一个成功
 const cfgOk: WorkerSourceConfig = { ...cfg, source: 'src:test', adapter: 'json', list_path: 'data', fields: { model: 'id', input_price_micro: 'input', output_price_micro: 'output' }, unit_scale: 1, enabled: true };
 delete (cfgOk as { columns?: unknown }).columns;
@@ -163,8 +199,11 @@ assert.equal(parseCellMicro('暂不支持'), null);
 assert.equal(parseCellMicro('不支持'), null);
 assert.equal(isExplicitEmpty('不支持'), true);
 assert.equal(parseCellMicro('免费'), 0);
-assert.equal(parseCellMicro('8 元/千 tokens'), 8000);
-assert.equal(parseCellMicro('¥2 / 1K tokens'), 2000);
+// 元/千 tokens → 元/百万 tokens 需 ×1000（之前误按 ×1/1000 换算，价格被压低一百万倍）
+assert.equal(parseCellMicro('8 元/千 tokens'), 8_000_000_000);
+assert.equal(parseCellMicro('¥2 / 1K tokens'), 2_000_000_000);
+assert.equal(parsePlainNumber('8元/千tokens'), 8_000);
+assert.equal(parsePlainNumber('0.004元/千tokens'), 4);
 assert.equal(parseCellMicro('价格面议'), null);
 assert.equal(isExplicitEmpty('--'), true);
 assert.equal(isExplicitEmpty('价格面议'), false);
