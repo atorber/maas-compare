@@ -4,14 +4,14 @@
     "last_fact_count": 135,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:26Z"
+    "last_fetched_at": "2026-12-19T05:56:03Z"
   },
   {
     "source": "src:deepseek-pricing",
     "last_fact_count": 6,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:28Z"
+    "last_fetched_at": "2026-12-19T05:56:04Z"
   },
   {
     "source": "src:moonshot-pricing",
@@ -24,7 +24,7 @@
     "source": "src:minimax-pricing",
     "last_fact_count": 25,
     "fetch_status": "stale",
-    "last_error": "fetch failed",
+    "last_error": "事实数 0 低于 minFacts 3，疑似页面改版",
     "last_fetched_at": "2026-12-12T06:22:39Z"
   },
   {
@@ -39,7 +39,7 @@
     "last_fact_count": 100,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:31Z"
+    "last_fetched_at": "2026-12-19T05:56:06Z"
   },
   {
     "source": "src:aliyun-sla",
@@ -60,7 +60,7 @@
     "last_fact_count": 141,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:28Z"
+    "last_fetched_at": "2026-12-19T05:56:04Z"
   },
   {
     "source": "src:tencent-sla",
@@ -81,7 +81,7 @@
     "last_fact_count": 108,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:30Z"
+    "last_fetched_at": "2026-12-19T05:56:05Z"
   },
   {
     "source": "src:mobile-pricing",
@@ -137,34 +137,34 @@
     "last_fact_count": 5,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:23Z"
+    "last_fetched_at": "2026-12-19T05:55:59Z"
   },
   {
     "source": "src:qianfan-enterprise-plans",
     "last_fact_count": 7,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:23Z"
+    "last_fetched_at": "2026-12-19T05:55:59Z"
   },
   {
     "source": "src:tencent-personal-plans",
     "last_fact_count": 8,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:26Z"
+    "last_fetched_at": "2026-12-19T05:56:02Z"
   },
   {
     "source": "src:tencent-enterprise-pro-plans",
     "last_fact_count": 1,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:26Z"
+    "last_fetched_at": "2026-12-19T05:56:02Z"
   },
   {
     "source": "src:tencent-enterprise-lite-plans",
     "last_fact_count": 2,
     "fetch_status": "ok",
     "last_error": null,
-    "last_fetched_at": "2026-12-18T17:59:26Z"
+    "last_fetched_at": "2026-12-19T05:56:02Z"
   }
 ]
